@@ -23,8 +23,10 @@ public sealed partial class SimulationWorld
         var enemy = new Enemy
         {
             Kind = kind,
-            X = x, PrevX = x,
-            Y = y, PrevY = y,
+            X = x,
+            PrevX = x,
+            Y = y,
+            PrevY = y,
             Width = width,
             Height = height,
             Health = health,
