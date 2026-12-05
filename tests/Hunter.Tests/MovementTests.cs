@@ -167,4 +167,67 @@ public class MovementTests
         Assert.Equal(30f, spawn.X, 0.01);
         Assert.Equal(0f, spawn.Y, 0.01);
     }
+
+    [Fact]
+    public void Hunter_right_edge_never_penetrates_solid_wall_while_pushing_right()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "..@....#..",
+            "##########");
+        w.Run(20, Idle);
+        var wallLeft = 7 * Tuning.TileSize;
+        var maxCenterX = wallLeft - Tuning.HunterWidth / 2f;
+        for (var i = 0; i < 180; i++)
+        {
+            w.Tick(Right);
+            Assert.True(w.Hunter.X <= maxCenterX + 0.01f,
+                $"tick {i}: hunter X={w.Hunter.X} penetrated wall (max {maxCenterX})");
+        }
+        Assert.Equal(maxCenterX, w.Hunter.X, 0.01f);
+        Assert.Equal(0, w.Hunter.VX, 0.01f);
+    }
+
+    [Fact]
+    public void Moving_horizontally_immediately_after_ceiling_bonk_is_not_blocked_by_ceiling()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "..####....",
+            "..........",
+            "..........",
+            "...@......",
+            "##########");
+        w.Run(30, Idle);
+        var bonked = false;
+        for (var i = 0; i < 30; i++)
+        {
+            w.Tick(Jump);
+            if (w.Hunter.VY == 0 && MathF.Abs(w.Hunter.Y - (3 * Tuning.TileSize + Tuning.HunterHeight)) < 0.01f)
+            {
+                bonked = true;
+                break;
+            }
+        }
+        Assert.True(bonked, "expected hunter to bonk ceiling at row 2");
+
+        var xBefore = w.Hunter.X;
+        w.Tick(Right);
+        Assert.True(w.Hunter.VX > 0, $"expected horizontal movement under ceiling, got VX={w.Hunter.VX}");
+        Assert.True(w.Hunter.X > xBefore, "expected X to advance under ceiling");
+    }
+
+    [Fact]
+    public void Aim_at_exact_threshold_length_preserves_previous_aim()
+    {
+        var w = Build(Flat);
+        w.Run(20, Idle);
+        Assert.Equal((1f, 0f), w.Aim);
+
+        w.Tick(new InputSnapshot { AimX = 0f, AimY = 0.0001f });
+        Assert.Equal(1f, w.Aim.X, 0.0001f);
+        Assert.Equal(0f, w.Aim.Y, 0.0001f);
+    }
 }

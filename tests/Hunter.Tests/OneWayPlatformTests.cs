@@ -107,4 +107,84 @@ public class OneWayPlatformTests
         w.Tick(new InputSnapshot { MoveX = 1, Down = true, JumpHeld = true });
         Assert.Equal(Tuning.AirAccel * Tuning.Dt, w.Hunter.VX, 0.01);
     }
+
+    [Fact]
+    public void Down_plus_jump_while_straddling_solid_left_and_one_way_right_keeps_ground_acceleration()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "....@.....",
+            "#####=====",
+            "..........",
+            "##########");
+        w.Run(30, Idle);
+        w.Run(2, Right);
+        w.Run(30, Idle);
+
+        w.Tick(new InputSnapshot { MoveX = 1, Down = true, JumpHeld = true });
+        Assert.True(w.Hunter.Grounded);
+        Assert.Equal(Tuning.GroundAccel * Tuning.Dt, w.Hunter.VX, 0.01f);
+    }
+
+    [Fact]
+    public void Down_plus_jump_while_straddling_one_way_left_and_solid_right_keeps_ground_acceleration()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            ".....@....",
+            "=====#####",
+            "..........",
+            "##########");
+        w.Run(30, Idle);
+        w.Run(2, Left);
+        w.Run(30, Idle);
+
+        w.Tick(new InputSnapshot { MoveX = -1, Down = true, JumpHeld = true });
+        Assert.True(w.Hunter.Grounded);
+        Assert.Equal(-Tuning.GroundAccel * Tuning.Dt, w.Hunter.VX, 0.01f);
+    }
+
+    [Fact]
+    public void Down_plus_jump_on_one_way_flush_with_left_solid_edge_drops_through()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "....@.....",
+            "####======",
+            "..........",
+            "##########");
+        w.Run(30, Idle);
+        // Spawn at col 4 center = 270; move left 10px to X = 260 (left edge 240 flush with col 4)
+        w.Run(10, new InputSnapshot { MoveX = -0.1f });
+        w.Run(10, Idle);
+        Assert.Equal(260f, w.Hunter.X, 0.01f);
+
+        w.Tick(new InputSnapshot { Down = true, JumpHeld = true });
+        Assert.False(w.Hunter.Grounded);
+        Assert.True(w.Hunter.VY > 0);
+    }
+
+    [Fact]
+    public void Down_plus_jump_on_one_way_flush_with_right_solid_edge_drops_through()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "....@.....",
+            "=====#####",
+            "..........",
+            "##########");
+        w.Run(30, Idle);
+        // Spawn at col 4 center = 270; move right 10px to X = 280 (right edge 300 flush with col 4)
+        w.Run(10, new InputSnapshot { MoveX = 0.1f });
+        w.Run(10, Idle);
+        Assert.Equal(280f, w.Hunter.X, 0.01f);
+
+        w.Tick(new InputSnapshot { Down = true, JumpHeld = true });
+        Assert.False(w.Hunter.Grounded);
+        Assert.True(w.Hunter.VY > 0);
+    }
 }

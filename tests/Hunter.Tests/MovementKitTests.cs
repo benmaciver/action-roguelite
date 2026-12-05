@@ -383,4 +383,124 @@ public class MovementKitTests
         Assert.True(w.Hunter.Grounded);
         Assert.Equal(0, w.Hunter.VY, 0.01);
     }
+
+    [Fact]
+    public void Wall_kick_flow_bonus_scales_with_flow_gain_rate_modifier()
+    {
+        var w = Landed(
+            "#.........",
+            "#.........",
+            "#.........",
+            "#.........",
+            "#.........",
+            "#.@.......",
+            "##########");
+        w.ApplyModifier(ModifierKind.FlowGainRate);
+
+        w.Run(1, new InputSnapshot { MoveX = -1, JumpHeld = true });
+        w.Run(Tuning.CoyoteTicks + 1, Left);
+        w.Run(1, new InputSnapshot { MoveX = -1, JumpHeld = true }); // spend double jump
+        w.Run(12, Left); // flush against left wall
+        var flowBefore = w.Hunter.Flow;
+
+        w.Tick(Jump);
+        var gain = w.Hunter.Flow - flowBefore;
+        var expectedKickBonus = Tuning.FlowWallKickBonus * (1f + Tuning.FlowGainRatePerStack);
+        Assert.InRange(gain, expectedKickBonus - 0.005f, expectedKickBonus + 0.03f);
+    }
+
+    [Fact]
+    public void Touching_wall_does_not_detect_wall_above_head_when_head_is_flush_with_tile_bottom()
+    {
+        // Ceiling at row 2 (cols 2..4); wall at row 2 col 1 (above head after bonk at Y=260, top=180).
+        // After bonking ceiling at row 2, Y == 260 (Y - 80 == 180 = 3*60), so row 2 must NOT count as wall.
+        var w = Landed(
+            "..........",
+            "..........",
+            ".####.....",
+            "..........",
+            "..........",
+            "..@.......",
+            "##########");
+        while (w.Hunter.X > 141) w.Tick(new InputSnapshot { MoveX = -0.2f });
+        w.Run(15, Idle);
+        Assert.InRange(w.Hunter.X, 138, 143);
+
+        // Jump up, spend double jump mid-air, and hold JumpHeld while rising to bonk row 2 (Y = 260)
+        w.Run(1, Jump);
+        w.Run(1, Idle);
+        var bonked = false;
+        for (var i = 0; i < 20; i++)
+        {
+            w.Tick(new InputSnapshot { MoveX = -1, JumpHeld = true });
+            if (w.Hunter.VY == 0 && MathF.Abs(w.Hunter.Y - (3 * Tuning.TileSize + Tuning.HunterHeight)) < 0.01f)
+            {
+                bonked = true;
+                break;
+            }
+        }
+        Assert.True(bonked, $"expected ceiling bonk at Y=260, got Y={w.Hunter.Y}");
+        Assert.False(w.Hunter.CanDoubleJump);
+
+        w.Tick(Idle);
+        var vyBefore = w.Hunter.VY;
+        w.Tick(Jump);
+        Assert.True(w.Hunter.VY > vyBefore, $"should not wall-kick off tile above head, VY={w.Hunter.VY}");
+    }
+
+    [Fact]
+    public void Touching_wall_does_not_detect_wall_below_feet_when_feet_are_at_tile_top()
+    {
+        // Single tile at [col 1, row 4] (y=240..300). Jump from Y=360 (row 6):
+        // Approach col 1 from X=170 so hunter only becomes flush (X <= 141) on tick 9 when Y == 240.
+        var w = Landed(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            ".#........",
+            "...@......",
+            "##########");
+        // Spawn at col 3 (X = 210); move left 40px to X = 170
+        w.Run(40, new InputSnapshot { MoveX = -0.1f });
+        w.Run(10, Idle);
+        Assert.Equal(170f, w.Hunter.X, 0.01f);
+
+        // Jump and hold Left for 9 ticks: at tick 9, Y == 240 and X == 140
+        w.Run(9, new InputSnapshot { MoveX = -1, JumpHeld = true });
+        Assert.Equal(4 * Tuning.TileSize, w.Hunter.Y, 0.01f);
+        Assert.InRange(w.Hunter.X, 139f, 141.5f);
+
+        // Release jump on tick 10, then press jump on tick 11:
+        // Original double-jumps (VX < 0, no wall-kick); mutant wall-kicks (VX == +600).
+        w.Tick(Idle);
+        w.Tick(Jump);
+        Assert.True(w.Hunter.VX < 0f, $"should not wall-kick off tile below feet, got VX={w.Hunter.VX}");
+    }
+
+    [Fact]
+    public void Wall_kick_works_when_single_tile_left_wall_touches_only_hunter_feet_row()
+    {
+        // Single-tile left wall at [col 1, row 4] (y=240..300); rows 0..3 empty.
+        var w = Landed(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            ".#........",
+            "...@......",
+            "##########");
+
+        w.Run(1, new InputSnapshot { MoveX = -1, JumpHeld = true });
+        w.Run(Tuning.CoyoteTicks + 1, Left);
+        w.Tick(new InputSnapshot { MoveX = -1, JumpHeld = true }); // spend double jump
+        while (w.Hunter.X > 2 * Tuning.TileSize + Tuning.HunterWidth / 2f + 0.5f && !w.Hunter.Grounded)
+            w.Tick(Left);
+        w.Run(3, Left);
+        Assert.False(w.Hunter.Grounded);
+        Assert.InRange(w.Hunter.Y, 245f, 299f); // feet in row 4, head in row 2..3 (empty)
+
+        w.Tick(Jump);
+        Assert.True(w.Hunter.VX > 300, $"expected wall-kick right off feet-row left wall, got VX={w.Hunter.VX}");
+    }
 }
