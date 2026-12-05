@@ -10,14 +10,72 @@ public sealed class SimulationWorld
     readonly TileMap _map;
     int _coyote, _buffer, _dropTimer;
     bool _prevJumpHeld;
+    int _sinceHit = int.MaxValue / 2, _invuln;
+    (float X, float Y) _safe;
 
     public HunterState Hunter { get; } = new();
     public long TickCount { get; private set; }
     public TileMap Map => _map;
+    public bool IsRunOver { get; private set; }
+
+    /// <summary>Raised when the hunter takes a hit (drives vignette, flash, blink, sound).</summary>
+    public event Action? HunterHit;
+    /// <summary>Raised once when Health reaches zero.</summary>
+    public event Action? RunEnded;
+
+    /// <summary>Damages the hunter: Shield absorbs first, overflow hits Health. Ignored while invulnerable.</summary>
+    public void DamageHunter(float amount) => ApplyDamage(amount, false);
+
+    void ApplyDamage(float amount, bool ignoreInvulnerability)
+    {
+        if (IsRunOver || amount <= 0) return;
+        if (_invuln > 0 && !ignoreInvulnerability) return;
+        var h = Hunter;
+        var absorbed = Math.Min(h.Shield, amount);
+        h.Shield -= absorbed;
+        h.Health = Math.Max(0, h.Health - (amount - absorbed));
+        _sinceHit = 0;
+        _invuln = Tuning.InvulnerabilityTicks;
+        h.Invulnerable = true;
+        HunterHit?.Invoke();
+        if (h.Health <= 0)
+        {
+            IsRunOver = true;
+            RunEnded?.Invoke();
+        }
+    }
+
+    void UpdateVitals()
+    {
+        var h = Hunter;
+        if (_invuln > 0) _invuln--;
+        h.Invulnerable = _invuln > 0;
+        if (_sinceHit < int.MaxValue / 2) _sinceHit++;
+        if (_sinceHit > Tuning.ShieldRechargeDelayTicks)
+            h.Shield = Math.Min(Tuning.MaxShield, h.Shield + Tuning.ShieldRechargePerSecond * Tuning.Dt);
+
+        if (h.Grounded)
+        {
+            var col = (int)Math.Floor(h.X / T);
+            var row = (int)Math.Floor((h.Y + 0.5f) / T);
+            if (_map[col, row] != Tile.Empty) _safe = ((col + 0.5f) * T, h.Y);
+        }
+        else if (h.Y > (_map.Height + 1) * T)
+        {
+            ApplyDamage(Tuning.PitDamage, true);
+            h.X = h.PrevX = _safe.X; h.Y = h.PrevY = _safe.Y;
+            h.VX = h.VY = 0;
+            h.Grounded = true;
+            _coyote = Tuning.CoyoteTicks;
+        }
+    }
 
     public SimulationWorld(TileMap map, (float X, float Y) spawn)
     {
         _map = map;
+        Hunter.Shield = Tuning.MaxShield;
+        Hunter.Health = Tuning.MaxHealth;
+        _safe = spawn;
         Hunter.X = Hunter.PrevX = spawn.X;
         Hunter.Y = Hunter.PrevY = spawn.Y;
     }
@@ -61,6 +119,7 @@ public sealed class SimulationWorld
         MoveY();
 
         _coyote = h.Grounded ? Tuning.CoyoteTicks : Math.Max(0, _coyote - 1);
+        UpdateVitals();
     }
 
     void HorizontalVelocity(float moveX)

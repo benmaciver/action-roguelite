@@ -37,6 +37,7 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
     SimulationWorld _world = null!;
     double _accumulator;
     TimeSpan _last;
+    int _hitFx = int.MaxValue / 2; // ticks since last hit (visual feedback only; no camera effects)
 
     public HunterGame()
     {
@@ -61,6 +62,7 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         _canvas = new RenderTarget2D(GraphicsDevice, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight);
         var map = TileMap.Parse(Room, out var spawn);
         _world = new SimulationWorld(map, spawn);
+        _world.HunterHit += () => _hitFx = 0;
     }
 
     CanvasViewport View => CanvasViewport.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth,
@@ -76,6 +78,7 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
             var h = _world.Hunter;
             _world.Tick(_input.Sample(new Vector2(h.X, h.Y - Tuning.HunterHeight / 2), View));
             _accumulator -= Tuning.Dt;
+            if (_hitFx < int.MaxValue / 2) _hitFx++;
         }
         base.Update(gameTime);
     }
@@ -99,8 +102,27 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         var hs = _world.Hunter;
         var x = MathHelper.Lerp(hs.PrevX, hs.X, alpha);
         var y = MathHelper.Lerp(hs.PrevY, hs.Y, alpha);
-        _batch.Draw(_pixel, new Rectangle((int)(x - Tuning.HunterWidth / 2), (int)(y - Tuning.HunterHeight),
-            (int)Tuning.HunterWidth, (int)Tuning.HunterHeight), new Color(255, 190, 80));
+        var blinkOff = hs.Invulnerable && _hitFx >= 6 && (_hitFx / 4) % 2 == 1;
+        var body = _hitFx < 6 ? Color.White : new Color(255, 190, 80); // white flash on hit
+        if (!blinkOff)
+            _batch.Draw(_pixel, new Rectangle((int)(x - Tuning.HunterWidth / 2), (int)(y - Tuning.HunterHeight),
+                (int)Tuning.HunterWidth, (int)Tuning.HunterHeight), body);
+
+        // HUD bars
+        _batch.Draw(_pixel, new Rectangle(40, 40, (int)(300 * hs.Health / Tuning.MaxHealth), 16), new Color(220, 60, 60));
+        _batch.Draw(_pixel, new Rectangle(40, 60, (int)(300 * hs.Shield / Tuning.MaxShield), 10), new Color(80, 170, 255));
+
+        // Red vignette on hit, fading out
+        if (_hitFx < 30)
+        {
+            var a = 0.5f * (1 - _hitFx / 30f);
+            var red = new Color(200, 0, 0) * a;
+            const int t = 120, W = CanvasViewport.CanvasWidth, H = CanvasViewport.CanvasHeight;
+            _batch.Draw(_pixel, new Rectangle(0, 0, W, t), red);
+            _batch.Draw(_pixel, new Rectangle(0, H - t, W, t), red);
+            _batch.Draw(_pixel, new Rectangle(0, t, t, H - 2 * t), red);
+            _batch.Draw(_pixel, new Rectangle(W - t, t, t, H - 2 * t), red);
+        }
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);
