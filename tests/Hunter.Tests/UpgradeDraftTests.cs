@@ -1,0 +1,127 @@
+using Hunter.Sim;
+using static Hunter.Tests.TestRoom;
+
+namespace Hunter.Tests;
+
+public class UpgradeDraftTests
+{
+    static void ClearActiveWave(SimulationWorld w)
+    {
+        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        {
+            var input = Idle;
+            if (w.Enemies.Count > 0)
+            {
+                var target = w.Enemies[0];
+                var dx = target.X - w.Hunter.X;
+                var dy = (target.Y - target.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
+                var len = MathF.Sqrt(dx * dx + dy * dy);
+                if (len > 0.001f)
+                {
+                    input = new InputSnapshot
+                    {
+                        MoveX = MathF.Abs(dx) > 40f ? MathF.Sign(dx) : 0f,
+                        JumpHeld = target.Y < w.Hunter.Y - 60f && tick % 20 == 0,
+                        Down = false,
+                        AimX = dx / len,
+                        AimY = dy / len,
+                        Fire = true,
+                    };
+                }
+            }
+            w.Tick(input);
+        }
+    }
+
+    [Fact]
+    public void Wave_clear_opens_paused_draft_with_three_distinct_choices_and_frozen_flow()
+    {
+        var room = RoomGenerator.Generate(seed: 202);
+        var w = new SimulationWorld(room.Map, room.Spawn, seed: 202, portal: room.Portal);
+        IReadOnlyList<ModifierKind>? openedChoices = null;
+        w.DraftOpened += choices => openedChoices = choices;
+
+        w.StartWave();
+        ClearActiveWave(w);
+
+        Assert.True(w.IsWaveCleared);
+        Assert.True(w.IsDraftOpen);
+        Assert.True(w.FlowFrozen);
+        Assert.NotNull(openedChoices);
+        Assert.Equal(3, w.DraftChoices.Count);
+        Assert.Equal(3, w.DraftChoices.Distinct().Count());
+        Assert.Equal(w.DraftChoices, openedChoices);
+
+        // Simulation is paused and Flow is frozen while draft is open
+        var pausedTick = w.TickCount;
+        var pausedX = w.Hunter.X;
+        var pausedY = w.Hunter.Y;
+        var pausedFlow = w.Hunter.Flow;
+        var pausedShots = w.ShotsFired;
+        var pausedSurvival = w.SurvivalTimeSeconds;
+
+        w.Run(30, new InputSnapshot { MoveX = 1, JumpHeld = true, Fire = true, AimX = 1 });
+
+        Assert.Equal(pausedTick, w.TickCount);
+        Assert.Equal(pausedX, w.Hunter.X);
+        Assert.Equal(pausedY, w.Hunter.Y);
+        Assert.Equal(pausedFlow, w.Hunter.Flow);
+        Assert.Equal(pausedShots, w.ShotsFired);
+        Assert.Equal(pausedSurvival, w.SurvivalTimeSeconds);
+
+        // Selecting a choice closes the draft and records the modifier stack
+        var chosen = w.DraftChoices[1];
+        w.SelectDraftChoice(1);
+
+        Assert.False(w.IsDraftOpen);
+        Assert.Empty(w.DraftChoices);
+        Assert.Equal(1, w.GetModifierStacks(chosen));
+    }
+
+    [Fact]
+    public void Portal_opens_after_draft_freezes_flow_during_transition_and_loads_next_wave_room()
+    {
+        var room1 = RoomGenerator.Generate(seed: 202);
+        var w = new SimulationWorld(room1.Map, room1.Spawn, seed: 202, portal: room1.Portal);
+        Assert.False(w.IsPortalOpen);
+
+        w.StartWave();
+        ClearActiveWave(w);
+
+        Assert.False(w.IsPortalOpen);
+        var chosen = w.DraftChoices[0];
+        w.SelectDraftChoice(0);
+
+        Assert.True(w.IsPortalOpen);
+        Assert.Equal(room1.Portal, w.PortalPosition);
+        Assert.True(w.PortalPosition.X > room1.Map.Width * Tuning.TileSize * 0.9f);
+        Assert.True(w.FlowFrozen);
+
+        var flowAfterDraft = w.Hunter.Flow;
+        w.Run(30, Idle);
+        Assert.Equal(flowAfterDraft, w.Hunter.Flow);
+
+        var transitionedWave = 0;
+        w.RoomTransitioned += wave => transitionedWave = wave;
+
+        // Walk/jump right to reach the portal at the right end of the room
+        for (var tick = 0; tick < 1800 && w.IsPortalOpen; tick++)
+        {
+            w.Tick(new InputSnapshot
+            {
+                MoveX = 1,
+                JumpHeld = tick % 25 < 10,
+            });
+        }
+
+        Assert.False(w.IsPortalOpen);
+        Assert.False(w.FlowFrozen);
+        Assert.Equal(2, w.WaveNumber);
+        Assert.Equal(2, transitionedWave);
+        Assert.True(w.IsWaveActive);
+        Assert.False(w.IsWaveCleared);
+        Assert.NotSame(room1.Map, w.Map);
+        Assert.True(w.Hunter.X < 4 * Tuning.TileSize, $"hunter should spawn on left of new room, got X={w.Hunter.X}");
+        Assert.Equal(1, w.GetModifierStacks(chosen));
+    }
+}
