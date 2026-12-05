@@ -15,4 +15,8 @@ public sealed class HunterState
     public float Health { get; internal set; }
     /// <summary>True during post-hit invulnerability (renderer blinks the hunter).</summary>
     public bool Invulnerable { get; internal set; }
+    /// <summary>Momentum meter in [0, 1] (0% to 100%).</summary>
+    public float Flow { get; internal set; }
+    /// <summary>True when Flow is at 100%.</summary>
+    public bool IsMaxFlow => Flow >= Tuning.MaxFlow;
 }
