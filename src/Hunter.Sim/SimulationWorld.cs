@@ -1,5 +1,8 @@
 namespace Hunter.Sim;
 
+/// <summary>End-of-run stats displayed on the end screen and compared against the best run.</summary>
+public readonly record struct RunSummary(float SurvivalTimeSeconds, int WavesCleared, int Seed);
+
 /// <summary>Headless, deterministic simulation driven by one <see cref="InputSnapshot"/> per tick.</summary>
 public sealed class SimulationWorld
 {
@@ -23,7 +26,9 @@ public sealed class SimulationWorld
     public HunterState Hunter { get; } = new();
     public IReadOnlyList<Enemy> Enemies => _enemies;
     public IReadOnlyList<PendingSpawn> PendingSpawns => _waveDirector.PendingSpawns;
+    public int Seed { get; }
     public int WaveNumber => _waveDirector.WaveNumber;
+    public int WavesCleared { get; private set; }
     public bool IsWaveActive => _waveDirector.IsWaveActive;
     public bool IsWaveCleared => _waveDirector.IsWaveCleared;
     public float SurvivalTimeSeconds => _waveDirector.SurvivalTimeSeconds;
@@ -38,6 +43,8 @@ public sealed class SimulationWorld
     public bool IsPortalOpen { get; private set; }
     /// <summary>The 3 non-duplicate modifier choices currently offered (empty when draft is closed).</summary>
     public IReadOnlyList<ModifierKind> DraftChoices => _draftChoices;
+
+    public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed);
 
     /// <summary>Raised when the hunter takes a hit (drives vignette, flash, blink, sound).</summary>
     public event Action? HunterHit;
@@ -150,6 +157,7 @@ public sealed class SimulationWorld
     public SimulationWorld(TileMap map, (float X, float Y) spawn, int seed = 0, (float X, float Y)? portal = null)
     {
         _map = map;
+        Seed = seed;
         _rng = new Random(seed);
         _waveDirector = new WaveDirector(map, seed);
         Hunter.Shield = Tuning.MaxShield;
@@ -275,7 +283,7 @@ public sealed class SimulationWorld
     {
         var h = Hunter;
         h.PrevX = h.X; h.PrevY = h.Y;
-        if (IsDraftOpen) return;
+        if (IsRunOver || IsDraftOpen) return;
         TickCount++;
 
         var jumpPressed = input.JumpHeld && !_prevJumpHeld;
@@ -355,6 +363,7 @@ public sealed class SimulationWorld
         UpdateEnemies();
         if (!IsRunOver && _waveDirector.Update(Hunter.X, Hunter.Y, _enemies.Count, SpawnByKind))
         {
+            WavesCleared++;
             var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
             if (healStacks > 0)
                 Hunter.Health = Math.Min(Tuning.MaxHealth, Hunter.Health + healStacks * Tuning.HealthRestorePerStack);
