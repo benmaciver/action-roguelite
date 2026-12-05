@@ -46,4 +46,13 @@ public static class Tuning
     public const float MuzzleDistance = 50;
     public const int MuzzleFlashTicks = 3;
     public const int ProjectilePoolSize = 32;
+
+    public const float WalkerWidth = 40;
+    public const float WalkerHeight = 64;
+    public const float WalkerHealth = 30;
+    public const float WalkerSpeed = 240;
+    public const float WalkerAccel = 1800;
+    public const float WalkerContactDamage = 15;
+    public const float WalkerHitKnockback = 360;
+    public const int EnemyHitFlashTicks = 4;
 }

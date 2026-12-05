@@ -38,6 +38,15 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
     double _accumulator;
     TimeSpan _last;
     int _hitFx = int.MaxValue / 2; // ticks since last hit (visual feedback only; no camera effects)
+    readonly List<Particle> _particles = new();
+    readonly Random _fxRng = new(1);
+
+    struct Particle
+    {
+        public float X, Y, VX, VY, Size;
+        public int Ticks, MaxTicks;
+        public Color Color;
+    }
 
     public HunterGame()
     {
@@ -62,7 +71,29 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         _canvas = new RenderTarget2D(GraphicsDevice, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight);
         var map = TileMap.Parse(Room, out var spawn);
         _world = new SimulationWorld(map, spawn);
+        _world.SpawnWalker(18 * Tuning.TileSize, 17 * Tuning.TileSize);
+        _world.SpawnWalker(23 * Tuning.TileSize, 17 * Tuning.TileSize);
         _world.HunterHit += () => _hitFx = 0;
+        _world.EnemyHit += (x, y, dx, dy) => SpawnBurst(x, y, dx, dy, 6, 320, 7, 12, new Color(255, 220, 120));
+        _world.EnemyKilled += (x, y, dx, dy) => SpawnBurst(x, y, dx, dy, 18, 520, 12, 22, new Color(255, 110, 70));
+    }
+
+    void SpawnBurst(float x, float y, float dirX, float dirY, int count, float speed, float size, int life, Color color)
+    {
+        var baseAng = MathF.Atan2(dirY, dirX);
+        for (var i = 0; i < count; i++)
+        {
+            var spread = ((float)_fxRng.NextDouble() - 0.5f) * MathF.PI * 1.1f;
+            var ang = baseAng + spread;
+            var spd = speed * (0.4f + 0.6f * (float)_fxRng.NextDouble());
+            _particles.Add(new Particle
+            {
+                X = x, Y = y,
+                VX = MathF.Cos(ang) * spd,
+                VY = MathF.Sin(ang) * spd,
+                Size = size, Ticks = life, MaxTicks = life, Color = color,
+            });
+        }
     }
 
     CanvasViewport View => CanvasViewport.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth,
@@ -79,6 +110,16 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
             _world.Tick(_input.Sample(new Vector2(h.X, h.Y - Tuning.HunterHeight / 2), View));
             _accumulator -= Tuning.Dt;
             if (_hitFx < int.MaxValue / 2) _hitFx++;
+            for (var i = _particles.Count - 1; i >= 0; i--)
+            {
+                var pt = _particles[i];
+                pt.X += pt.VX * Tuning.Dt;
+                pt.Y += pt.VY * Tuning.Dt;
+                pt.VX *= 0.9f;
+                pt.VY *= 0.9f;
+                if (--pt.Ticks <= 0) _particles.RemoveAt(i);
+                else _particles[i] = pt;
+            }
         }
         base.Update(gameTime);
     }
@@ -107,6 +148,23 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         if (!blinkOff)
             _batch.Draw(_pixel, new Rectangle((int)(x - Tuning.HunterWidth / 2), (int)(y - Tuning.HunterHeight),
                 (int)Tuning.HunterWidth, (int)Tuning.HunterHeight), body);
+
+        foreach (var e in _world.Enemies)
+        {
+            var ex = MathHelper.Lerp(e.PrevX, e.X, alpha);
+            var ey = MathHelper.Lerp(e.PrevY, e.Y, alpha);
+            var color = e.HitFlashTicks > 0 ? Color.White : new Color(235, 75, 75);
+            _batch.Draw(_pixel, new Rectangle((int)(ex - e.Width / 2), (int)(ey - e.Height),
+                (int)e.Width, (int)e.Height), color);
+        }
+
+        foreach (var pt in _particles)
+        {
+            var fade = (float)pt.Ticks / pt.MaxTicks;
+            var sz = pt.Size * fade;
+            _batch.Draw(_pixel, new Vector2(pt.X, pt.Y), null, pt.Color * fade, 0f,
+                new Vector2(0.5f, 0.5f), new Vector2(sz, sz), SpriteEffects.None, 0);
+        }
 
         foreach (var p in _world.Projectiles)
         {
