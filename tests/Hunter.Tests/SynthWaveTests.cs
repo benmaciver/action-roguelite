@@ -150,6 +150,25 @@ public class SynthWaveTests
     }
 
     [Fact]
+    public void Hunter_hit_triangle_sweeps_through_mid_low_band_and_grit_decays()
+    {
+        var pcm = SynthWave.CreateHunterHit();
+        var total = pcm.Length / 2;
+        var half = total / 2;
+        var quarter = total / 4;
+
+        var midLowPower = GoertzelPower(pcm, 0, half, 150f);
+        var subBassPower = GoertzelPower(pcm, 0, half, 30f);
+        Assert.True(midLowPower > subBassPower * 2,
+            $"Expected 150 Hz sweep energy > 2x 30 Hz sub-bass: 150Hz={midLowPower:F2} vs 30Hz={subBassPower:F2}");
+
+        var q1Step = MeanAbsStep(pcm, 0, quarter);
+        var q4Step = MeanAbsStep(pcm, quarter * 3, total - quarter * 3);
+        Assert.True(q1Step > q4Step * 3, $"Expected grit step to decay: Q1={q1Step:F1} vs Q4={q4Step:F1}");
+        Assert.True(q4Step < 400, $"Expected decayed Q4 grit step < 400, got {q4Step:F1}");
+    }
+
+    [Fact]
     public void Enemy_kill_has_downward_sweep_and_zero_mean_noise()
     {
         var pcm = SynthWave.CreateEnemyKill();
@@ -165,6 +184,42 @@ public class SynthWaveTests
 
         var meanStep = MeanAbsStep(pcm, 0, quarter);
         Assert.True(meanStep > 1500, $"Expected saw+noise step > 1500, got {meanStep:F1}");
+    }
+
+    [Fact]
+    public void Enemy_kill_saw_sweeps_from_high_to_low_without_subharmonic_collapse()
+    {
+        var pcm = SynthWave.CreateEnemyKill();
+        var total = pcm.Length / 2;
+        var quarter = total / 4;
+
+        var q1High = GoertzelPower(pcm, 0, quarter, 350f);
+        var q1Sub = GoertzelPower(pcm, 0, quarter, 50f);
+        Assert.True(q1High > q1Sub * 2,
+            $"Expected Q1 350 Hz saw energy > 2x 50 Hz sub-bass: 350Hz={q1High:F2} vs 50Hz={q1Sub:F2}");
+    }
+
+    [Fact]
+    public void Hunter_hit_and_enemy_kill_have_deterministic_grit_waveform()
+    {
+        var hit = SynthWave.CreateHunterHit();
+        short[] actualHit = { ReadSample(hit, 0), ReadSample(hit, 1), ReadSample(hit, 2), ReadSample(hit, 3) };
+        Assert.Equal(new short[] { -17237, -10178, -10723, -8741 }, actualHit);
+
+        var kill = SynthWave.CreateEnemyKill();
+        short[] actualKill = { ReadSample(kill, 0), ReadSample(kill, 1), ReadSample(kill, 2), ReadSample(kill, 3) };
+        Assert.Equal(new short[] { -5401, 1501, 1389, 5411 }, actualKill);
+    }
+
+    [Fact]
+    public void Music_loop_kick_sweeps_downward_at_expected_rate_and_polarity()
+    {
+        var pcm = SynthWave.CreateMusicLoop();
+        var beat1 = SynthWave.SampleRate / 2; // 0.50s
+        // Sample at +2ms, +10ms, +25ms, +50ms into beat 1 to pin kick polarity, frequency, and sweep
+        int[] offsets = { 44, 220, 551, 1102 };
+        short[] actual = offsets.Select(o => ReadSample(pcm, beat1 + o)).ToArray();
+        Assert.Equal(new short[] { 10792, -880, -2632, 2622 }, actual);
     }
 
     [Fact]
