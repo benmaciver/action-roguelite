@@ -135,4 +135,114 @@ public class JumpTests
         w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true });
         Assert.Equal(Tuning.AirAccel * Tuning.Dt, w.Hunter.VX, 0.01);
     }
+
+    [Fact]
+    public void Apex_tick_with_zero_vertical_velocity_does_not_corner_correct()
+    {
+        var w = Build(
+            "..........",
+            "....#.....",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "...@......",
+            "##########");
+        w.Run(30, Idle);
+        // Position hunter at X = 219.8 so right edge (239.8) is 0.2px clear of col 4 (240)
+        w.Run(98, new InputSnapshot { MoveX = 0.01f });
+        w.Run(15, Idle);
+        Assert.InRange(w.Hunter.X, 219.7f, 219.9f);
+
+        // Jump straight up for 24 ticks (VY = -40 at tick 24, Y = 160)
+        w.Run(24, Jump);
+        Assert.Equal(-40f, w.Hunter.VY, 0.01f);
+
+        // Tick 25: VY becomes 0 before MoveX/MoveY; MoveX nudges X past 220 into col 4 overhang
+        w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true });
+        Assert.True(w.Hunter.X > 220.2f, $"expected no corner correction when VY == 0, got X={w.Hunter.X}");
+    }
+
+    [Fact]
+    public void Landing_on_one_way_platform_at_exact_apex_grounds_hunter()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "==========",
+            "...@......",
+            "##########");
+        w.Run(30, Idle);
+        Assert.Equal(6 * 60f, w.Hunter.Y, 0.01f);
+
+        // Fire twice with exact upward-aimed recoil so VY == 0 at Y == 240 on tick 18
+        var aimY1 = -11f / 18f;
+        var aimX1 = MathF.Sqrt(1f - aimY1 * aimY1);
+        var aimY2 = -(400f / 3f - 1.5258789E-05f) / Tuning.AirRecoil;
+        var aimX2 = MathF.Sqrt(1f - aimY2 * aimY2);
+
+        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX1, AimY = aimY1 });
+        w.Run(5, Jump);
+        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX2, AimY = aimY2 });
+        w.Run(11, Jump);
+
+        Assert.True(w.Hunter.Grounded, $"expected hunter to land at apex on one-way platform, Y={w.Hunter.Y}, VY={w.Hunter.VY}");
+        Assert.Equal(4 * 60f, w.Hunter.Y, 0.01f);
+        Assert.Equal(0f, w.Hunter.VY);
+    }
+
+    [Fact]
+    public void Landing_with_nextY_exactly_equal_to_one_way_platform_top_grounds_hunter()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "==========",
+            "..........",
+            "...@......",
+            "##########");
+        w.Run(30, Idle);
+        // Normal jump from Y=420: at tick 40, y=230, vy=600, nextY=240 == floorY
+        w.Run(40, Jump);
+        Assert.True(w.Hunter.Grounded, $"expected landing at exact floorY, Y={w.Hunter.Y}");
+        Assert.Equal(4 * 60f, w.Hunter.Y, 0.01f);
+    }
+
+    [Fact]
+    public void Landing_with_y_at_floorY_plus_eps_still_catches_one_way_platform()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "==========",
+            "...@......",
+            "##########");
+        w.Run(30, Idle);
+
+        // Two upward-aimed shots so at tick 18 VY == -30 (< 0, so no landing yet) and Y == 240.01f (floorY + Eps)
+        var r1 = 1210.6f / 6f;
+        var r2 = 250f - r1;
+        var aimY1 = -r1 / Tuning.AirRecoil;
+        var aimX1 = MathF.Sqrt(1f - aimY1 * aimY1);
+        var aimY2 = -r2 / Tuning.AirRecoil;
+        var aimX2 = MathF.Sqrt(1f - aimY2 * aimY2);
+
+        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX1, AimY = aimY1 });
+        w.Run(5, Jump);
+        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX2, AimY = aimY2 });
+        w.Run(11, Jump);
+        Assert.True(w.Hunter.VY < 0, $"expected VY < 0 at tick 18, got {w.Hunter.VY}");
+        Assert.False(w.Hunter.Grounded);
+        Assert.InRange(w.Hunter.Y, 240.0099f, 240.01001f);
+
+        w.Tick(Jump);
+        Assert.True(w.Hunter.Grounded, $"expected hunter at floorY+Eps to land on one-way platform, Y={w.Hunter.Y}");
+        Assert.Equal(4 * 60f, w.Hunter.Y, 0.01f);
+    }
 }
