@@ -8,12 +8,24 @@ public sealed class SimulationWorld
     const int T = Tuning.TileSize;
 
     readonly TileMap _map;
-    int _coyote, _buffer, _dropTimer;
+    int _coyote, _buffer, _dropTimer, _fireCooldown;
+    readonly Projectile[] _projectiles = CreatePool();
     bool _prevJumpHeld;
 
     public HunterState Hunter { get; } = new();
     public long TickCount { get; private set; }
     public TileMap Map => _map;
+
+    /// <summary>The fixed projectile pool (active and free slots).</summary>
+    public IReadOnlyList<Projectile> Projectiles => _projectiles;
+    public int ShotsFired { get; private set; }
+    /// <summary>Ticks of muzzle flash remaining; MuzzleX/MuzzleY is where it is drawn.</summary>
+    public int MuzzleFlashTicks { get; private set; }
+    public float MuzzleX { get; private set; }
+    public float MuzzleY { get; private set; }
+
+    /// <summary>Unit aim direction from the hunter; keeps the last aim when input is unaimed.</summary>
+    public (float X, float Y) Aim { get; private set; } = (1, 0);
 
     public SimulationWorld(TileMap map, (float X, float Y) spawn)
     {
@@ -53,6 +65,7 @@ public sealed class SimulationWorld
 
         if (!input.JumpHeld && h.VY < -Tuning.JumpCutSpeed) h.VY = -Tuning.JumpCutSpeed;
 
+        UpdateAim(input);
         HorizontalVelocity(input.MoveX);
         h.VY = Math.Min(h.VY + Tuning.Gravity * Tuning.Dt, Tuning.MaxFallSpeed);
         if (_dropTimer > 0) _dropTimer--;
@@ -61,6 +74,87 @@ public sealed class SimulationWorld
         MoveY();
 
         _coyote = h.Grounded ? Tuning.CoyoteTicks : Math.Max(0, _coyote - 1);
+
+        UpdateProjectiles();
+        UpdateWeapon(input);
+    }
+
+    static Projectile[] CreatePool()
+    {
+        var pool = new Projectile[Tuning.ProjectilePoolSize];
+        for (var i = 0; i < pool.Length; i++) pool[i] = new Projectile();
+        return pool;
+    }
+
+    void UpdateWeapon(InputSnapshot input)
+    {
+        if (MuzzleFlashTicks > 0) MuzzleFlashTicks--;
+        if (_fireCooldown > 0) _fireCooldown--;
+        if (!input.Fire || _fireCooldown > 0) return;
+        _fireCooldown = Tuning.PulseFireInterval;
+        ShotsFired++;
+
+        var cx = Hunter.X;
+        var cy = Hunter.Y - Tuning.HunterHeight / 2;
+        var mx = cx + Aim.X * Tuning.MuzzleDistance;
+        var my = cy + Aim.Y * Tuning.MuzzleDistance;
+        MuzzleX = mx; MuzzleY = my;
+        MuzzleFlashTicks = Tuning.MuzzleFlashTicks;
+
+        var slot = Array.Find(_projectiles, p => !p.Active);
+        if (slot == null) return; // pool exhausted: shot is dropped
+        if (SegmentHitsSolid(cx, cy, mx, my, out _, out _)) return; // muzzle is inside a wall
+        slot.Active = true;
+        slot.X = slot.PrevX = mx;
+        slot.Y = slot.PrevY = my;
+        slot.VX = Aim.X * Tuning.PulseSpeed;
+        slot.VY = Aim.Y * Tuning.PulseSpeed;
+        slot.Damage = Tuning.PulseDamage;
+    }
+
+    void UpdateProjectiles()
+    {
+        var bottom = _map.Height * T + T;
+        foreach (var p in _projectiles)
+        {
+            if (!p.Active) continue;
+            p.PrevX = p.X; p.PrevY = p.Y;
+            var nx = p.X + p.VX * Tuning.Dt;
+            var ny = p.Y + p.VY * Tuning.Dt;
+            if (SegmentHitsSolid(p.X, p.Y, nx, ny, out var hx, out var hy))
+            {
+                p.X = hx; p.Y = hy;
+                p.Active = false;
+                continue;
+            }
+            p.X = nx; p.Y = ny;
+            if (ny > bottom) p.Active = false;
+        }
+    }
+
+    /// <summary>Samples the segment finely (finer than a tile); only solid tiles block, one-way platforms never do.</summary>
+    bool SegmentHitsSolid(float x0, float y0, float x1, float y1, out float hitX, out float hitY)
+    {
+        var dx = x1 - x0; var dy = y1 - y0;
+        var steps = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(dx * dx + dy * dy) / 8f));
+        for (var i = 1; i <= steps; i++)
+        {
+            var f = (float)i / steps;
+            var x = x0 + dx * f; var y = y0 + dy * f;
+            if (_map[(int)Math.Floor(x / T), (int)Math.Floor(y / T)] == Tile.Solid)
+            {
+                hitX = x; hitY = y;
+                return true;
+            }
+        }
+        hitX = x1; hitY = y1;
+        return false;
+    }
+
+    void UpdateAim(InputSnapshot input)
+    {
+        var len = MathF.Sqrt(input.AimX * input.AimX + input.AimY * input.AimY);
+        if (len > 0.0001f) Aim = (input.AimX / len, input.AimY / len);
     }
 
     void HorizontalVelocity(float moveX)
