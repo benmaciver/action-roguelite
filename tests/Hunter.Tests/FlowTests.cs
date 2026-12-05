@@ -20,8 +20,15 @@ public class FlowTests
         w.Run(10, Idle);
         Assert.Equal(0f, w.Hunter.Flow);
 
-        w.Tick(Right); // VX reaches exact FlowMinMoveSpeed (100 px/s) on tick 1
+        w.Tick(Right); // VX reaches ~FlowMinMoveSpeed (100 px/s) on tick 1
         Assert.True(w.Hunter.Flow > 0f, "moving at minimum Flow speed should build Flow");
+
+        // Exact FlowMinMoveSpeed (100f) via MoveX = 100f / RunSpeed
+        var wExact = Build(Flat);
+        wExact.Run(10, Idle);
+        wExact.Tick(new InputSnapshot { MoveX = Tuning.FlowMinMoveSpeed / Tuning.RunSpeed });
+        Assert.Equal(Tuning.FlowMinMoveSpeed, wExact.Hunter.VX);
+        Assert.True(wExact.Hunter.Flow > 0f, "exact FlowMinMoveSpeed should build Flow");
 
         w.Run(59, Right);
         Assert.True(w.Hunter.Flow > 0f, "running should build Flow");

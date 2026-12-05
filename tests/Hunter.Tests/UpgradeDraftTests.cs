@@ -154,9 +154,10 @@ public class UpgradeDraftTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Portal_triggers_at_exact_horizontal_and_vertical_boundaries(bool testHorizontalBoundary)
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Portal_triggers_at_exact_horizontal_and_vertical_boundaries(int boundaryCase)
     {
         var map = TileMap.Parse(new[]
         {
@@ -169,9 +170,12 @@ public class UpgradeDraftTests
         var wallRightEdge = Tuning.TileSize;
         var hunterWallX = wallRightEdge + Tuning.HunterWidth / 2f;
         var floorY = 3 * Tuning.TileSize;
-        var portal = testHorizontalBoundary
-            ? (hunterWallX + Tuning.PortalRadius + Tuning.HunterWidth / 2f, floorY)
-            : (hunterWallX, floorY + Tuning.PortalHeight);
+        var portal = boundaryCase switch
+        {
+            0 => (hunterWallX + Tuning.PortalRadius + Tuning.HunterWidth / 2f, floorY),
+            1 => (hunterWallX, floorY + Tuning.PortalHeight),
+            _ => (hunterWallX, floorY - Tuning.HunterHeight),
+        };
 
         var w = new SimulationWorld(map, spawn, seed: 7, portal: portal);
         w.StartWave();
