@@ -127,4 +127,50 @@ public class WalkerTests
 
         Assert.Empty(w.Enemies);
     }
+
+    [Fact]
+    public void Walker_remains_active_while_falling_above_bottom_and_is_removed_immediately_past_bottom()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "..@.............",
+            "#####.....######");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(7.5f * Tuning.TileSize, 3 * Tuning.TileSize);
+
+        var sawBelowFloor = false;
+        var removedOnDeathTick = false;
+        for (var i = 0; i < 120; i++)
+        {
+            w.Tick(Idle);
+            if (walker.Alive)
+            {
+                if (walker.Y > (w.Map.Height - 1) * Tuning.TileSize)
+                    sawBelowFloor = true;
+                Assert.Single(w.Enemies);
+            }
+            else
+            {
+                Assert.Empty(w.Enemies);
+                removedOnDeathTick = true;
+                break;
+            }
+        }
+
+        Assert.True(sawBelowFloor, "walker should remain alive while falling between floor and map bottom");
+        Assert.True(removedOnDeathTick, "walker should be removed on the exact tick it crosses map bottom");
+    }
+
+    [Fact]
+    public void Walker_does_not_accelerate_when_within_four_pixels_horizontally()
+    {
+        var w = Build(Arena);
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(w.Hunter.X - 4f, 3 * Tuning.TileSize);
+
+        w.Tick(Idle);
+
+        Assert.Equal(0f, walker.VX);
+    }
 }

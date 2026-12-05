@@ -116,6 +116,8 @@ public class UpgradeDraftTests
 
         Assert.False(w.IsPortalOpen);
         Assert.False(w.FlowFrozen);
+        Assert.False(w.Hunter.Grounded);
+        Assert.Empty(w.EnemyProjectiles.Where(p => p.Active));
         Assert.Equal(2, w.WaveNumber);
         Assert.Equal(2, transitionedWave);
         Assert.True(w.IsWaveActive);
@@ -123,5 +125,92 @@ public class UpgradeDraftTests
         Assert.NotSame(room1.Map, w.Map);
         Assert.True(w.Hunter.X < 4 * Tuning.TileSize, $"hunter should spawn on left of new room, got X={w.Hunter.X}");
         Assert.Equal(1, w.GetModifierStacks(chosen));
+    }
+
+    [Fact]
+    public void Default_portal_position_is_placed_near_right_edge_of_map()
+    {
+        var w = Build(
+            "........",
+            "..@.....",
+            "########");
+        Assert.Equal((w.Map.Width - 1.5f) * Tuning.TileSize, w.PortalPosition.X);
+        Assert.Equal(2 * Tuning.TileSize, w.PortalPosition.Y);
+    }
+
+    [Fact]
+    public void SelectDraftChoice_validates_state_and_index_bounds()
+    {
+        var room = RoomGenerator.Generate(seed: 202);
+        var w = new SimulationWorld(room.Map, room.Spawn, seed: 202, portal: room.Portal);
+
+        Assert.Throws<InvalidOperationException>(() => w.SelectDraftChoice(0));
+
+        w.StartWave();
+        ClearActiveWave(w);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => w.SelectDraftChoice(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => w.SelectDraftChoice(3));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Portal_triggers_at_exact_horizontal_and_vertical_boundaries(bool testHorizontalBoundary)
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "#..................#",
+            "#..................#",
+            "#.@................#",
+            "####################",
+        }, out var spawn);
+
+        var wallRightEdge = Tuning.TileSize;
+        var hunterWallX = wallRightEdge + Tuning.HunterWidth / 2f;
+        var floorY = 3 * Tuning.TileSize;
+        var portal = testHorizontalBoundary
+            ? (hunterWallX + Tuning.PortalRadius + Tuning.HunterWidth / 2f, floorY)
+            : (hunterWallX, floorY + Tuning.PortalHeight);
+
+        var w = new SimulationWorld(map, spawn, seed: 7, portal: portal);
+        w.StartWave();
+
+        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        {
+            var input = Left;
+            if (w.Enemies.Count > 0)
+            {
+                var target = w.Enemies[0];
+                var dx = target.X - w.Hunter.X;
+                var dy = (target.Y - target.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
+                var len = MathF.Sqrt(dx * dx + dy * dy);
+                if (len > 0.001f)
+                {
+                    input = new InputSnapshot
+                    {
+                        MoveX = -1,
+                        AimX = dx / len,
+                        AimY = dy / len,
+                        Fire = true,
+                    };
+                }
+            }
+            w.Tick(input);
+        }
+
+        Assert.True(w.IsDraftOpen);
+        Assert.Equal(hunterWallX, w.Hunter.X, 0.001);
+        Assert.Equal(floorY, w.Hunter.Y, 0.001);
+
+        w.SelectDraftChoice(0);
+        Assert.True(w.IsPortalOpen);
+
+        w.Tick(new InputSnapshot { Fire = true, AimY = -1 });
+        Assert.False(w.IsPortalOpen);
+        Assert.False(w.Hunter.Grounded);
+        Assert.Empty(w.Projectiles.Where(p => p.Active));
+        Assert.Empty(w.EnemyProjectiles.Where(p => p.Active));
+        Assert.Equal(2, w.WaveNumber);
     }
 }

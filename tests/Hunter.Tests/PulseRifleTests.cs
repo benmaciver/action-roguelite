@@ -139,4 +139,47 @@ public class PulseRifleTests
         w.Tick(Shoot(1, 0));
         Assert.Equal(Tuning.PulseDamage, w.Projectiles.Single(p => p.Active).Damage);
     }
+
+    [Fact]
+    public void Projectile_remains_active_below_floor_until_passing_map_bottom()
+    {
+        var w = Build(
+            "..........",
+            ".@........",
+            "##...#####");
+        w.Run(15, Idle);
+        // Run right over the pit at col 2..4
+        w.Run(15, Right);
+        w.Tick(Shoot(0, 1));
+
+        var p = Assert.Single(w.Projectiles, proj => proj.Active);
+        Assert.True(p.Y > (w.Map.Height - 1) * Tuning.TileSize);
+
+        // Step until projectile passes (Height + 1) * TileSize
+        var sawBelowFloorActive = false;
+        for (var i = 0; i < 15 && p.Active; i++)
+        {
+            if (p.Y > (w.Map.Height - 1) * Tuning.TileSize)
+                sawBelowFloorActive = true;
+            w.Tick(new InputSnapshot { AimY = 1 });
+        }
+
+        Assert.True(sawBelowFloorActive);
+        Assert.False(p.Active);
+    }
+
+    [Fact]
+    public void Projectile_hits_first_enemy_when_two_enemies_share_exact_hit_distance()
+    {
+        var w = Build(Corridor);
+        w.Run(20, Idle);
+        var first = w.SpawnWalker(10 * Tuning.TileSize, 3 * Tuning.TileSize);
+        var second = w.SpawnWalker(10 * Tuning.TileSize, 3 * Tuning.TileSize);
+
+        w.Tick(Shoot(1, 0));
+        w.Run(15, new InputSnapshot { AimX = 1 });
+
+        Assert.True(first.Health < first.MaxHealth);
+        Assert.Equal(second.MaxHealth, second.Health);
+    }
 }
