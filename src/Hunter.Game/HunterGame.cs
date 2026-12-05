@@ -1,6 +1,5 @@
 using Hunter.Sim;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace Hunter.Game;
@@ -10,24 +9,24 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
 {
     static readonly string[] Room =
     {
-        "................................",
-        "................................",
-        "................................",
-        "................................",
-        "................................",
-        "................................",
-        "................................",
-        "................................",
-        "................................",
-        "..............====..............",
-        "................................",
-        "...........................#....",
-        "......=====...............##....",
-        "..........................##....",
-        "...@......................##....",
-        "................====....###.....",
-        "................................",
-        "################################",
+        "................................................................................................",
+        "................................................................................................",
+        "................................................................................................",
+        "................................................................................................",
+        "................................................................................................",
+        "................................................................................................",
+        "................................................................................................",
+        "................................................................................................",
+        "................................................................................................",
+        "..............====.........................====.................................................",
+        ".................................................................===............................",
+        "...........................#....................................................................",
+        "......=====...............##...............=====................................................",
+        "..........................##........................................###.........................",
+        "...@......................##........................................###.........................",
+        "................====....###.........====....................====....###.............====........",
+        "................................................................................................",
+        "################################################################################################",
     };
 
     readonly GraphicsDeviceManager _graphics;
@@ -36,14 +35,15 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
     Texture2D _pixel = null!;
     RenderTarget2D _canvas = null!;
     SimulationWorld _world = null!;
+    Camera2D _camera = null!;
+    AudioBank _audio = null!;
     double _accumulator;
-    TimeSpan _last;
     int _hitFx = int.MaxValue / 2; // ticks since last hit (visual feedback only; no camera effects)
     readonly List<Particle> _particles = new();
     readonly List<(float X, float Y)> _trail = new();
     const int MaxTrail = 12;
-    SoundEffect? _shotSfx;
     readonly Random _fxRng = new(1);
+    float _lastAimX = 1f, _lastAimY;
 
     struct Particle
     {
@@ -75,40 +75,34 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         _canvas = new RenderTarget2D(GraphicsDevice, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight);
         var map = TileMap.Parse(Room, out var spawn);
         _world = new SimulationWorld(map, spawn);
+        _camera = new Camera2D(map.Width * Tuning.TileSize, map.Height * Tuning.TileSize);
+        _camera.Snap(spawn.X, spawn.Y);
         _world.SpawnWalker(18 * Tuning.TileSize, 17 * Tuning.TileSize);
         _world.SpawnDrone(15 * Tuning.TileSize, 7 * Tuning.TileSize);
         _world.SpawnTurret(26 * Tuning.TileSize - Tuning.TurretWidth / 2f, 12 * Tuning.TileSize);
         _world.SpawnBrute(23 * Tuning.TileSize, 17 * Tuning.TileSize);
-        _world.HunterHit += () => _hitFx = 0;
-        _world.EnemyHit += (x, y, dx, dy) => SpawnBurst(x, y, dx, dy, 6, 320, 7, 12, new Color(255, 220, 120));
-        _world.EnemyKilled += (x, y, dx, dy) => SpawnBurst(x, y, dx, dy, 18, 520, 12, 22, new Color(255, 110, 70));
-        _shotSfx = CreatePulseShotSfx();
-        _world.ShotFired += (pitch, volume) => _shotSfx?.Play(volume, pitch, 0f);
+        _world.SpawnWalker(48 * Tuning.TileSize, 17 * Tuning.TileSize);
+        _world.SpawnDrone(55 * Tuning.TileSize, 6 * Tuning.TileSize);
+
+        _audio = new AudioBank();
+        _world.HunterHit += () => { _hitFx = 0; _audio.PlayHunterHit(); };
+        _world.EnemyHit += (x, y, dx, dy) =>
+        {
+            SpawnBurst(x, y, dx, dy, 6, 320, 7, 12, new Color(255, 220, 120));
+            _audio.PlayEnemyHit();
+        };
+        _world.EnemyKilled += (x, y, dx, dy) =>
+        {
+            SpawnBurst(x, y, dx, dy, 18, 520, 12, 22, new Color(255, 110, 70));
+            _audio.PlayEnemyKill();
+        };
+        _world.ShotFired += (pitch, volume) => _audio.PlayShot(pitch, volume);
     }
 
-    static SoundEffect? CreatePulseShotSfx()
+    protected override void UnloadContent()
     {
-        try
-        {
-            const int sampleRate = 22050;
-            const int samples = sampleRate / 16; // ~62 ms crisp pulse chirp
-            var pcm = new byte[samples * 2];
-            for (var i = 0; i < samples; i++)
-            {
-                var t = (float)i / samples;
-                var freq = MathHelper.Lerp(660f, 220f, t);
-                var env = (1f - t) * (1f - t);
-                var wave = MathF.Sin(2f * MathF.PI * freq * i / sampleRate) >= 0 ? 1f : -1f;
-                var val = (short)(wave * env * 10000f);
-                pcm[i * 2] = (byte)(val & 0xFF);
-                pcm[i * 2 + 1] = (byte)((val >> 8) & 0xFF);
-            }
-            return new SoundEffect(pcm, sampleRate, AudioChannels.Mono);
-        }
-        catch
-        {
-            return null;
-        }
+        _audio?.Dispose();
+        base.UnloadContent();
     }
 
     void SpawnBurst(float x, float y, float dirX, float dirY, int count, float speed, float size, int life, Color color)
@@ -142,7 +136,10 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
             var h = _world.Hunter;
             _trail.Add((h.X, h.Y));
             if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
-            _world.Tick(_input.Sample(new Vector2(h.X, h.Y - Tuning.HunterHeight / 2), View));
+            var snap = _input.Sample(new Vector2(h.X, h.Y - Tuning.HunterHeight / 2f), View, _camera);
+            if (snap.AimX != 0f || snap.AimY != 0f) { _lastAimX = snap.AimX; _lastAimY = snap.AimY; }
+            _world.Tick(snap);
+            _camera.Update(_world.Hunter.X, _world.Hunter.VX, snap.AimX, _world.Hunter.Flow, Tuning.Dt);
             _accumulator -= Tuning.Dt;
             if (_hitFx < int.MaxValue / 2) _hitFx++;
             for (var i = _particles.Count - 1; i >= 0; i--)
@@ -159,22 +156,60 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         base.Update(gameTime);
     }
 
+    Matrix CameraMatrix =>
+        Matrix.CreateTranslation(-_camera.X, -_camera.Y, 0f) *
+        Matrix.CreateScale(_camera.Zoom, _camera.Zoom, 1f) *
+        Matrix.CreateTranslation(CanvasViewport.CanvasWidth / 2f, CanvasViewport.CanvasHeight / 2f, 0f);
+
     protected override void Draw(GameTime gameTime)
     {
         var alpha = (float)(_accumulator / Tuning.Dt);
         GraphicsDevice.SetRenderTarget(_canvas);
-        GraphicsDevice.Clear(new Color(18, 20, 32));
-        _batch.Begin(samplerState: SamplerState.PointClamp);
+        GraphicsDevice.Clear(new Color(10, 12, 22));
+
+        // World-space pass with smooth-damped camera (no shake, no hitstop)
+        _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CameraMatrix);
+
         var map = _world.Map;
+        var worldW = map.Width * Tuning.TileSize;
+        var worldH = map.Height * Tuning.TileSize;
+
+        // Subtle dark background grid for speed readability
+        var gridColor = new Color(20, 24, 40);
+        for (var gx = 0; gx <= worldW; gx += Tuning.TileSize * 4)
+            _batch.Draw(_pixel, new Rectangle(gx, 0, 2, worldH), gridColor);
+        for (var gy = 0; gy <= worldH; gy += Tuning.TileSize * 4)
+            _batch.Draw(_pixel, new Rectangle(0, gy, worldW, 2), gridColor);
+
+        // Terrain: dark interior + bright exposed edges
+        var solidBody = new Color(26, 30, 48);
+        var solidEdge = new Color(100, 165, 240);
+        var oneWayGlow = new Color(100, 225, 250);
         for (var r = 0; r < map.Height; r++)
             for (var c = 0; c < map.Width; c++)
             {
                 var t = map[c, r];
                 if (t == Tile.Empty) continue;
-                var rect = new Rectangle(c * Tuning.TileSize, r * Tuning.TileSize, Tuning.TileSize,
-                    t == Tile.OneWay ? 14 : Tuning.TileSize);
-                _batch.Draw(_pixel, rect, t == Tile.Solid ? new Color(70, 78, 110) : new Color(120, 200, 220));
+                var px = c * Tuning.TileSize;
+                var py = r * Tuning.TileSize;
+                if (t == Tile.OneWay)
+                {
+                    _batch.Draw(_pixel, new Rectangle(px, py - 2, Tuning.TileSize, 14), oneWayGlow * 0.25f);
+                    _batch.Draw(_pixel, new Rectangle(px, py, Tuning.TileSize, 8), oneWayGlow);
+                    continue;
+                }
+
+                _batch.Draw(_pixel, new Rectangle(px, py, Tuning.TileSize, Tuning.TileSize), solidBody);
+                if (map[c, r - 1] != Tile.Solid)
+                    _batch.Draw(_pixel, new Rectangle(px, py, Tuning.TileSize, 4), solidEdge);
+                if (map[c, r + 1] != Tile.Solid)
+                    _batch.Draw(_pixel, new Rectangle(px, py + Tuning.TileSize - 3, Tuning.TileSize, 3), solidEdge * 0.55f);
+                if (map[c - 1, r] != Tile.Solid)
+                    _batch.Draw(_pixel, new Rectangle(px, py, 3, Tuning.TileSize), solidEdge * 0.75f);
+                if (map[c + 1, r] != Tile.Solid)
+                    _batch.Draw(_pixel, new Rectangle(px + Tuning.TileSize - 3, py, 3, Tuning.TileSize), solidEdge * 0.75f);
             }
+
         var hs = _world.Hunter;
         var x = MathHelper.Lerp(hs.PrevX, hs.X, alpha);
         var y = MathHelper.Lerp(hs.PrevY, hs.Y, alpha);
@@ -201,12 +236,55 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
                 (int)Tuning.HunterWidth + pad * 2, (int)Tuning.HunterHeight + pad * 2), glowColor * (0.35f * hs.Flow));
         }
 
+        // Squash-and-stretch + multi-part hunter + aim-rotated pulse rifle
+        var stretch = hs.Grounded ? 0f : Math.Clamp(-hs.VY / Tuning.JumpSpeed * 0.16f, -0.14f, 0.16f);
+        var drawW = Tuning.HunterWidth * (1f - stretch * 0.6f);
+        var drawH = Tuning.HunterHeight * (1f + stretch);
         var blinkOff = hs.Invulnerable && _hitFx >= 6 && (_hitFx / 4) % 2 == 1;
-        var body = _hitFx < 6 ? Color.White : new Color(255, 190, 80); // white flash on hit
+        var bodyColor = _hitFx < 6 ? Color.White : new Color(255, 190, 80);
         if (!blinkOff)
-            _batch.Draw(_pixel, new Rectangle((int)(x - Tuning.HunterWidth / 2), (int)(y - Tuning.HunterHeight),
-                (int)Tuning.HunterWidth, (int)Tuning.HunterHeight), body);
+        {
+            _batch.Draw(_pixel, new Rectangle((int)(x - drawW / 2 - 4), (int)(y - drawH - 4),
+                (int)drawW + 8, (int)drawH + 8), bodyColor * 0.22f);
+            _batch.Draw(_pixel, new Rectangle((int)(x - drawW / 2), (int)(y - drawH),
+                (int)drawW, (int)drawH), bodyColor);
+            // Visor accent
+            var aimAng = MathF.Atan2(_lastAimY, _lastAimX);
+            var facing = _lastAimX >= 0f ? 1f : -1f;
+            _batch.Draw(_pixel, new Rectangle((int)(x + facing * 4 - 8), (int)(y - drawH + 12), 16, 8),
+                new Color(120, 240, 255));
+            // Aim-rotated pulse rifle
+            var center = new Vector2(x, y - drawH * 0.52f);
+            _batch.Draw(_pixel, center, null, new Color(180, 220, 245), aimAng,
+                new Vector2(0.15f, 0.5f), new Vector2(44, 10), SpriteEffects.None, 0);
+        }
 
+        // Gamepad ring reticle around hunter
+        if (_input.ActiveDevice == InputDeviceKind.Gamepad)
+        {
+            var hc = new Vector2(x, y - Tuning.HunterHeight / 2f);
+            var r = _input.RingRadius;
+            var aimLen = MathF.Sqrt(_lastAimX * _lastAimX + _lastAimY * _lastAimY);
+            var dx = aimLen > 0.001f ? _lastAimX / aimLen : 1f;
+            var dy = aimLen > 0.001f ? _lastAimY / aimLen : 0f;
+            var reticlePos = hc + new Vector2(dx * r, dy * r);
+            // Faint orbit ring
+            const int ringDots = 24;
+            for (var i = 0; i < ringDots; i++)
+            {
+                var a = i * (2f * MathF.PI / ringDots);
+                var p = hc + new Vector2(MathF.Cos(a) * r, MathF.Sin(a) * r);
+                _batch.Draw(_pixel, p, null, new Color(90, 220, 255) * 0.22f, 0f,
+                    new Vector2(0.5f, 0.5f), new Vector2(4, 4), SpriteEffects.None, 0);
+            }
+            // Bright ring reticle
+            _batch.Draw(_pixel, reticlePos, null, new Color(90, 220, 255) * 0.45f, 0f,
+                new Vector2(0.5f, 0.5f), new Vector2(26, 26), SpriteEffects.None, 0);
+            _batch.Draw(_pixel, reticlePos, null, new Color(220, 250, 255), 0f,
+                new Vector2(0.5f, 0.5f), new Vector2(12, 12), SpriteEffects.None, 0);
+        }
+
+        // Enemies with soft glow
         foreach (var e in _world.Enemies)
         {
             var ex = MathHelper.Lerp(e.PrevX, e.X, alpha);
@@ -219,6 +297,8 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
                 _ => new Color(235, 75, 75),
             };
             var color = e.HitFlashTicks > 0 ? Color.White : baseColor;
+            _batch.Draw(_pixel, new Rectangle((int)(ex - e.Width / 2 - 5), (int)(ey - e.Height - 5),
+                (int)e.Width + 10, (int)e.Height + 10), baseColor * 0.28f);
             _batch.Draw(_pixel, new Rectangle((int)(ex - e.Width / 2), (int)(ey - e.Height),
                 (int)e.Width, (int)e.Height), color);
 
@@ -252,7 +332,8 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
             var px = MathHelper.Lerp(p.PrevX, p.X, alpha);
             var py = MathHelper.Lerp(p.PrevY, p.Y, alpha);
             var ang = MathF.Atan2(p.VY, p.VX);
-            _batch.Draw(_pixel, new Vector2(px, py), null, new Color(90, 220, 255), ang, new Vector2(0.5f, 0.5f), new Vector2(36, 8), SpriteEffects.None, 0);
+            _batch.Draw(_pixel, new Vector2(px, py), null, new Color(90, 220, 255) * 0.35f, ang, new Vector2(0.5f, 0.5f), new Vector2(44, 16), SpriteEffects.None, 0);
+            _batch.Draw(_pixel, new Vector2(px, py), null, new Color(170, 245, 255), ang, new Vector2(0.5f, 0.5f), new Vector2(36, 8), SpriteEffects.None, 0);
         }
         foreach (var p in _world.EnemyProjectiles)
         {
@@ -265,7 +346,11 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         }
         if (_world.MuzzleFlashTicks > 0)
             _batch.Draw(_pixel, new Vector2(_world.MuzzleX, _world.MuzzleY), null, new Color(200, 245, 255), 0f, new Vector2(0.5f, 0.5f), new Vector2(28, 28), SpriteEffects.None, 0);
-        // HUD bars
+
+        _batch.End();
+
+        // Screen-space HUD pass
+        _batch.Begin(samplerState: SamplerState.PointClamp);
         _batch.Draw(_pixel, new Rectangle(40, 40, (int)(300 * hs.Health / Tuning.MaxHealth), 16), new Color(220, 60, 60));
         _batch.Draw(_pixel, new Rectangle(40, 60, (int)(300 * hs.Shield / Tuning.MaxShield), 10), new Color(80, 170, 255));
         _batch.Draw(_pixel, new Rectangle(40, 74, 300, 10), new Color(30, 36, 56));
