@@ -8,7 +8,7 @@ public sealed class SimulationWorld
     const int T = Tuning.TileSize;
 
     readonly TileMap _map;
-    int _coyote, _buffer, _dropTimer, _fireCooldown;
+    int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown;
     readonly Projectile[] _projectiles = CreatePool();
     readonly List<Enemy> _enemies = new();
     bool _prevJumpHeld;
@@ -143,6 +143,19 @@ public sealed class SimulationWorld
             _buffer = 0; _coyote = 0;
             h.Grounded = false;
         }
+        else if (_buffer > 0 && !h.Grounded && _wallGrace > 0)
+        {
+            h.VX = -_wallDir * Tuning.WallKickSpeedX;
+            h.VY = -Tuning.WallKickSpeedY;
+            h.CanDoubleJump = true;
+            _buffer = 0; _wallGrace = 0;
+        }
+        else if (_buffer > 0 && !h.Grounded && h.CanDoubleJump)
+        {
+            h.VY = -Tuning.DoubleJumpSpeed;
+            h.CanDoubleJump = false;
+            _buffer = 0;
+        }
         else if (_buffer > 0) _buffer--;
 
         if (!input.JumpHeld && h.VY < -Tuning.JumpCutSpeed) h.VY = -Tuning.JumpCutSpeed;
@@ -156,6 +169,22 @@ public sealed class SimulationWorld
         MoveY();
 
         _coyote = h.Grounded ? Tuning.CoyoteTicks : Math.Max(0, _coyote - 1);
+        if (h.Grounded)
+        {
+            h.CanDoubleJump = true;
+            _wallGrace = 0;
+            _wallDir = 0;
+        }
+        else
+        {
+            var wall = TouchingWall();
+            if (wall != 0)
+            {
+                _wallDir = wall;
+                _wallGrace = Tuning.WallKickGraceTicks;
+            }
+            else if (_wallGrace > 0) _wallGrace--;
+        }
         UpdateVitals();
 
         UpdateProjectiles();
@@ -216,6 +245,15 @@ public sealed class SimulationWorld
         if (!input.Fire || _fireCooldown > 0) return;
         _fireCooldown = Tuning.PulseFireInterval;
         ShotsFired++;
+        if (Hunter.Grounded)
+        {
+            Hunter.VX -= Aim.X * Tuning.GroundRecoil;
+        }
+        else
+        {
+            Hunter.VX -= Aim.X * Tuning.AirRecoil;
+            Hunter.VY = Math.Min(Hunter.VY - Aim.Y * Tuning.AirRecoil, Tuning.MaxFallSpeed);
+        }
 
         var cx = Hunter.X;
         var cy = Hunter.Y - Tuning.HunterHeight / 2;
@@ -352,7 +390,11 @@ public sealed class SimulationWorld
             if (target == 0) accel = Tuning.GroundDecel;
             else accel = Math.Sign(target) != Math.Sign(h.VX) && h.VX != 0 ? Tuning.GroundTurnAccel : Tuning.GroundAccel;
         }
-        else accel = target == 0 ? Tuning.AirDrag : Tuning.AirAccel;
+        else
+        {
+            var overspeedSameDir = target != 0 && Math.Sign(h.VX) == Math.Sign(target) && Math.Abs(h.VX) > Math.Abs(target);
+            accel = target == 0 || overspeedSameDir ? Tuning.AirDrag : Tuning.AirAccel;
+        }
         var step = accel * Tuning.Dt;
         h.VX = h.VX < target ? Math.Min(h.VX + step, target) : Math.Max(h.VX - step, target);
     }
@@ -367,6 +409,19 @@ public sealed class SimulationWorld
     void MoveY()
     {
         var h = Hunter;
+        if (h.VY < 0)
+        {
+            var nyPre = h.Y + h.VY * Tuning.Dt;
+            var row = (int)Math.Floor((nyPre - Tuning.HunterHeight) / T);
+            var c0 = (int)Math.Floor((h.X - Half + Eps) / T);
+            var c1 = (int)Math.Floor((h.X + Half - Eps) / T);
+            for (var c = c0; c <= c1; c++)
+                if (_map[c, row] == Tile.Solid)
+                {
+                    TryCornerCorrect(row, nyPre);
+                    break;
+                }
+        }
         var (ny, nvy, grounded) = MoveBodyY(h.X, h.Y, h.VY, Half, Tuning.HunterHeight, _dropTimer == 0);
         h.Y = ny; h.VY = nvy; h.Grounded = grounded;
     }
@@ -422,6 +477,74 @@ public sealed class SimulationWorld
                 }
         }
         return (ny, vy, grounded);
+    }
+
+    bool TryCornerCorrect(int ceilingRow, float ny)
+    {
+        var h = Hunter;
+        var c0 = (int)Math.Floor((h.X - Half + Eps) / T);
+        var c1 = (int)Math.Floor((h.X + Half - Eps) / T);
+        var topRow = ceilingRow;
+        var botRow = (int)Math.Floor((h.Y - Eps) / T);
+
+        float? bestX = null;
+        var bestDist = Tuning.CornerCorrectionPx + Eps;
+
+        // Try nudging left past the leftmost blocking tile in ceilingRow
+        for (var c = c0; c <= c1; c++)
+        {
+            if (_map[c, ceilingRow] != Tile.Solid) continue;
+            var candX = c * T - Half;
+            var dist = h.X - candX;
+            if (dist > 0 && dist <= bestDist && SpanClear(candX, topRow, botRow))
+            {
+                bestX = candX;
+                bestDist = dist;
+            }
+            break;
+        }
+
+        // Try nudging right past the rightmost blocking tile in ceilingRow
+        for (var c = c1; c >= c0; c--)
+        {
+            if (_map[c, ceilingRow] != Tile.Solid) continue;
+            var candX = (c + 1) * T + Half;
+            var dist = candX - h.X;
+            if (dist > 0 && dist <= bestDist && SpanClear(candX, topRow, botRow))
+            {
+                bestX = candX;
+                bestDist = dist;
+            }
+            break;
+        }
+
+        if (!bestX.HasValue) return false;
+        h.X = bestX.Value;
+        return true;
+    }
+
+    bool SpanClear(float centerX, int topRow, int botRow)
+    {
+        var c0 = (int)Math.Floor((centerX - Half + Eps) / T);
+        var c1 = (int)Math.Floor((centerX + Half - Eps) / T);
+        for (var r = topRow; r <= botRow; r++)
+            for (var c = c0; c <= c1; c++)
+                if (_map[c, r] == Tile.Solid) return false;
+        return true;
+    }
+
+    int TouchingWall()
+    {
+        var h = Hunter;
+        var top = (int)Math.Floor((h.Y - Tuning.HunterHeight + Eps) / T);
+        var bottom = (int)Math.Floor((h.Y - Eps) / T);
+        var leftCol = (int)Math.Floor((h.X - Half - 1f) / T);
+        for (var r = top; r <= bottom; r++)
+            if (_map[leftCol, r] == Tile.Solid) return -1;
+        var rightCol = (int)Math.Floor((h.X + Half + 1f) / T);
+        for (var r = top; r <= bottom; r++)
+            if (_map[rightCol, r] == Tile.Solid) return 1;
+        return 0;
     }
 
     bool StandingOnlyOnOneWay()
