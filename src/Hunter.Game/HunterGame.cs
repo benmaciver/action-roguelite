@@ -1,5 +1,6 @@
 using Hunter.Sim;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace Hunter.Game;
@@ -39,6 +40,9 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
     TimeSpan _last;
     int _hitFx = int.MaxValue / 2; // ticks since last hit (visual feedback only; no camera effects)
     readonly List<Particle> _particles = new();
+    readonly List<(float X, float Y)> _trail = new();
+    const int MaxTrail = 12;
+    SoundEffect? _shotSfx;
     readonly Random _fxRng = new(1);
 
     struct Particle
@@ -76,6 +80,33 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         _world.HunterHit += () => _hitFx = 0;
         _world.EnemyHit += (x, y, dx, dy) => SpawnBurst(x, y, dx, dy, 6, 320, 7, 12, new Color(255, 220, 120));
         _world.EnemyKilled += (x, y, dx, dy) => SpawnBurst(x, y, dx, dy, 18, 520, 12, 22, new Color(255, 110, 70));
+        _shotSfx = CreatePulseShotSfx();
+        _world.ShotFired += (pitch, volume) => _shotSfx?.Play(volume, pitch, 0f);
+    }
+
+    static SoundEffect? CreatePulseShotSfx()
+    {
+        try
+        {
+            const int sampleRate = 22050;
+            const int samples = sampleRate / 16; // ~62 ms crisp pulse chirp
+            var pcm = new byte[samples * 2];
+            for (var i = 0; i < samples; i++)
+            {
+                var t = (float)i / samples;
+                var freq = MathHelper.Lerp(660f, 220f, t);
+                var env = (1f - t) * (1f - t);
+                var wave = MathF.Sin(2f * MathF.PI * freq * i / sampleRate) >= 0 ? 1f : -1f;
+                var val = (short)(wave * env * 10000f);
+                pcm[i * 2] = (byte)(val & 0xFF);
+                pcm[i * 2 + 1] = (byte)((val >> 8) & 0xFF);
+            }
+            return new SoundEffect(pcm, sampleRate, AudioChannels.Mono);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     void SpawnBurst(float x, float y, float dirX, float dirY, int count, float speed, float size, int life, Color color)
@@ -107,6 +138,8 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         while (_accumulator >= Tuning.Dt)
         {
             var h = _world.Hunter;
+            _trail.Add((h.X, h.Y));
+            if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
             _world.Tick(_input.Sample(new Vector2(h.X, h.Y - Tuning.HunterHeight / 2), View));
             _accumulator -= Tuning.Dt;
             if (_hitFx < int.MaxValue / 2) _hitFx++;
@@ -143,6 +176,29 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         var hs = _world.Hunter;
         var x = MathHelper.Lerp(hs.PrevX, hs.X, alpha);
         var y = MathHelper.Lerp(hs.PrevY, hs.Y, alpha);
+
+        // Flow-scaled hunter trail
+        var trailLen = (int)MathF.Round(hs.Flow * MaxTrail);
+        var trailStart = Math.Max(0, _trail.Count - trailLen);
+        var trailColor = hs.IsMaxFlow ? new Color(255, 225, 100) : new Color(90, 220, 255);
+        for (var i = trailStart; i < _trail.Count; i++)
+        {
+            var frac = (float)(i - trailStart + 1) / (trailLen + 1);
+            var (tx, ty) = _trail[i];
+            _batch.Draw(_pixel, new Rectangle((int)(tx - Tuning.HunterWidth / 2), (int)(ty - Tuning.HunterHeight),
+                (int)Tuning.HunterWidth, (int)Tuning.HunterHeight), trailColor * (0.28f * frac * hs.Flow));
+        }
+
+        // Flow-scaled hunter glow (plus 100% Flow pulse)
+        if (hs.Flow > 0.02f)
+        {
+            var pulse = hs.IsMaxFlow ? 1f + 0.25f * MathF.Sin(_world.TickCount * 0.35f) : 1f;
+            var pad = (int)(10 + 18 * hs.Flow * pulse);
+            var glowColor = hs.IsMaxFlow ? new Color(255, 230, 110) : new Color(90, 220, 255);
+            _batch.Draw(_pixel, new Rectangle((int)(x - Tuning.HunterWidth / 2 - pad), (int)(y - Tuning.HunterHeight - pad),
+                (int)Tuning.HunterWidth + pad * 2, (int)Tuning.HunterHeight + pad * 2), glowColor * (0.35f * hs.Flow));
+        }
+
         var blinkOff = hs.Invulnerable && _hitFx >= 6 && (_hitFx / 4) % 2 == 1;
         var body = _hitFx < 6 ? Color.White : new Color(255, 190, 80); // white flash on hit
         if (!blinkOff)
@@ -179,6 +235,13 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         // HUD bars
         _batch.Draw(_pixel, new Rectangle(40, 40, (int)(300 * hs.Health / Tuning.MaxHealth), 16), new Color(220, 60, 60));
         _batch.Draw(_pixel, new Rectangle(40, 60, (int)(300 * hs.Shield / Tuning.MaxShield), 10), new Color(80, 170, 255));
+        _batch.Draw(_pixel, new Rectangle(40, 74, 300, 10), new Color(30, 36, 56));
+        var flowBarColor = hs.IsMaxFlow
+            ? Color.Lerp(new Color(255, 210, 70), Color.White, 0.5f + 0.5f * MathF.Sin(_world.TickCount * 0.35f))
+            : new Color(80, 230, 255);
+        _batch.Draw(_pixel, new Rectangle(40, 74, (int)(300 * hs.Flow), 10), flowBarColor);
+        if (hs.IsMaxFlow)
+            _batch.Draw(_pixel, new Rectangle(38, 72, 304, 14), new Color(255, 235, 130) * 0.35f);
 
         // Red vignette on hit, fading out
         if (_hitFx < 30)

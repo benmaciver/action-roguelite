@@ -55,4 +55,14 @@ public static class Tuning
     public const float WalkerContactDamage = 15;
     public const float WalkerHitKnockback = 360;
     public const int EnemyHitFlashTicks = 4;
+
+    public const float MaxFlow = 1f;
+    public const float FlowMinMoveSpeed = 100f;
+    public const float FlowSpeedGainPerSecond = 0.25f;
+    public const float FlowAirGainPerSecond = 0.20f;
+    public const float FlowWallKickBonus = 0.15f;
+    public const float FlowDecayPerSecond = 0.20f;
+    public const float FlowDamageBonus = 0.50f;
+    public const float FlowReloadBonus = 1.00f;
+    public const float FlowHitLoss = 0.15f;
 }
