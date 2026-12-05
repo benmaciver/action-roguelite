@@ -61,4 +61,43 @@ public class Geometry2DTests
         Assert.True(Geometry2D.SegmentHitsBox(new Segment(0f, 20f, 50f, 20f), box, out _));
         Assert.True(Geometry2D.SegmentHitsBox(new Segment(0f, 40f, 50f, 40f), box, out _));
     }
+
+    [Fact]
+    public void Segment_length_and_point_interpolation_match_euclidean_geometry()
+    {
+        var seg = new Segment(10f, 20f, 40f, 60f);
+        Assert.Equal(50f, seg.Length, 0.001f);
+
+        var (px, py) = seg.PointAt(0.25f);
+        Assert.Equal(17.5f, px, 0.001f);
+        Assert.Equal(30f, py, 0.001f);
+    }
+
+    [Fact]
+    public void Segment_entering_box_from_right_and_at_delta_threshold_clips_accurately()
+    {
+        var box = new Aabb(10f, 10f, 30f, 30f);
+        var fromRight = new Segment(35f, 15f, 25f, 15f);
+        Assert.True(Geometry2D.SegmentHitsBox(fromRight, box, out var tFromRight));
+        Assert.Equal(0.5f, tFromRight, 0.001f);
+
+        // Delta == 1e-6f must still clip along the axis rather than being treated as zero-delta
+        var tinyBox = new Aabb(0.5e-6f, 10f, 1f, 20f);
+        var tinySeg = new Segment(0f, 15f, 1e-6f, 15f);
+        Assert.True(Geometry2D.SegmentHitsBox(tinySeg, tinyBox, out var tTiny));
+        Assert.Equal(0.5f, tTiny, 0.001f);
+    }
+
+    [Fact]
+    public void Segment_hits_solid_tiles_at_eight_pixel_step_resolution_and_ignores_one_way()
+    {
+        var map = new TileMap(4, 2);
+        map[1, 0] = Tile.OneWay;
+        map[2, 0] = Tile.Solid;
+
+        var seg = new Segment(1f, 30f, 161f, 30f);
+        Assert.True(Geometry2D.SegmentHitsSolid(map, seg, out var hitX, out var hitY));
+        Assert.Equal(121f, hitX, 0.01f);
+        Assert.Equal(30f, hitY, 0.01f);
+    }
 }

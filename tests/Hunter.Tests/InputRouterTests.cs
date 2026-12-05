@@ -72,10 +72,13 @@ public class InputRouterTests
     public void Stick_exactly_at_deadzone_boundary_updates_gamepad_aim_angle()
     {
         var router = new InputRouter(ringRadius: 140f);
-        router.Update(
+        var (ax0, ay0) = router.Update(
             kbMouseActive: false, gamepadActive: true,
             mouseDeltaX: 0f, mouseDeltaY: 0f,
             stickAimX: 1f, stickAimY: 0f);
+
+        Assert.Equal(140f, ax0, 1);
+        Assert.Equal(0f, ay0, 1);
 
         var (ax, ay) = router.Update(
             kbMouseActive: false, gamepadActive: true,

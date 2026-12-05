@@ -303,7 +303,9 @@ public class ChunkGeneratorTests
                 Assert.NotEqual(r1.Chunks[i].Variant, r1.Chunks[i + 1].Variant);
         }
 
-        // Portal is at the right end of the last chunk
+        // Spawn is at the left anchor of the first chunk; portal is at the right end of the last chunk
+        Assert.Equal(90f, r1.Spawn.X);
+        Assert.Equal(r1.Chunks[0].AnchorRow * 60f, r1.Spawn.Y);
         Assert.True(r1.Portal.X > (96 - 3) * Tuning.TileSize);
         Assert.Equal(r1.Spawn.Y, r1.Portal.Y);
 
