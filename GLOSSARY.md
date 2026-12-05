@@ -31,3 +31,31 @@ _Avoid_: HP, life, vitality
 **Chunk**:
 A 32×18-tile procedurally generated block of level, either an arena chunk or a traversal chunk. Three chunks stitched left to right form the room for one **Wave**.
 _Avoid_: Tile, screen, segment
+
+**Hunter**:
+The player-controlled kinetic sci-fi character with a pulse rifle, 360-degree aiming, jump, wall-kick, and double jump.
+_Avoid_: Player character, avatar, protagonist
+
+**Walker**:
+A ground enemy that patrols and pursues the **Hunter** on foot.
+_Avoid_: Grunt, zombie
+
+**Drone**:
+A flying enemy that hovers and closes in on the **Hunter**.
+_Avoid_: Flyer, bat
+
+**Turret**:
+A stationary enemy fixed to a surface that fires at the **Hunter** in range.
+_Avoid_: Sentry, cannon
+
+**Brute**:
+A slow, heavily armoured enemy that deals heavy damage up close.
+_Avoid_: Tank, boss
+
+**Modifier**:
+An upgrade offered in an **Upgrade Draft** whose effect stacks on the **Hunter** for the rest of the **Run**.
+_Avoid_: Perk, power-up, buff
+
+**Portal**:
+The exit that opens after a **Wave** is cleared and the **Upgrade Draft** is resolved, leading to the next room.
+_Avoid_: Door, exit gate, teleporter
