@@ -6,7 +6,7 @@
 
 **Blocked by:** 01 (Walking hunter in a tile room)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Aim vector follows the mouse in all directions
 - [ ] Projectiles are pooled, fast, and hit solid tiles

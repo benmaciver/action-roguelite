@@ -6,7 +6,7 @@
 
 **Blocked by:** 01 (Walking hunter in a tile room)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Shield absorbs damage first and recharges after the delay
 - [ ] Health zero ends the Run (event emitted)

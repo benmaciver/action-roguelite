@@ -6,7 +6,7 @@
 
 **Blocked by:** 03 (Wall-kick, double jump, air recoil), 04 (Health, Shield, damage feedback, pit falls)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Flow rises with speed, wall-kicks, airtime and decays when still
 - [ ] Damage and reload scale with Flow

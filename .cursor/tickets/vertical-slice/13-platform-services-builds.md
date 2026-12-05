@@ -6,7 +6,7 @@
 
 **Blocked by:** 01 (Walking hunter in a tile room)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Game runs with and without Steam client
 - [ ] Crash writes log and shows message

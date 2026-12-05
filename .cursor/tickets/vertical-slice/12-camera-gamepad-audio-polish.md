@@ -6,7 +6,7 @@
 
 **Blocked by:** 02 (Aim and pulse rifle), 05 (Flow meter)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Camera follows with look-ahead and zooms with speed/Flow
 - [ ] Gamepad plays the full game incl. ring reticle

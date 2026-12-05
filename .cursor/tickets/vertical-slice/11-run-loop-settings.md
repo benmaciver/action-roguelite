@@ -6,7 +6,7 @@
 
 **Blocked by:** 04 (Health, Shield, damage feedback, pit falls), 09 (Wave director and Wave clear)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Game starts directly into a Run
 - [ ] End screen shows time, Waves cleared, seed

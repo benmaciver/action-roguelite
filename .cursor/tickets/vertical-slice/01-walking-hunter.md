@@ -6,7 +6,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Game launches straight into a playable room on Windows and Linux
 - [ ] Simulation runs headless in tests from scripted input snapshots

@@ -6,7 +6,7 @@
 
 **Blocked by:** 01 (Walking hunter in a tile room), 02 (Aim and pulse rifle)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Player can climb a shaft by wall-kicking
 - [ ] Double jump resets on landing and wall-kick

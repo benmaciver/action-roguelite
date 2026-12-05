@@ -6,7 +6,7 @@
 
 **Blocked by:** 02 (Aim and pulse rifle), 04 (Health, Shield, damage feedback, pit falls)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Walker chases and damages the hunter
 - [ ] Walker takes damage from shots and dies

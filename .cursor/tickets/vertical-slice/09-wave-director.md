@@ -6,7 +6,7 @@
 
 **Blocked by:** 07 (Drone, Turret, Brute), 08 (Procedural Chunk generator and room)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Telegraphed sub-wave spawns appear around the hunter
 - [ ] Spawn rate and tier scale with survival time

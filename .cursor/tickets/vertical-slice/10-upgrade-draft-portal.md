@@ -6,7 +6,7 @@
 
 **Blocked by:** 05 (Flow meter), 09 (Wave director and Wave clear)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Draft shows 3 non-duplicate choices; simulation paused
 - [ ] All 12 modifiers work and stack

@@ -6,7 +6,7 @@
 
 **Blocked by:** 01 (Walking hunter in a tile room), 03 (Wall-kick, double jump, air recoil)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Rooms generate and are playable end to end
 - [ ] Reachability check validates every Chunk; failures regenerate

@@ -6,7 +6,7 @@
 
 **Blocked by:** 06 (Walker enemy with combat)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Each enemy shows its core behavior
 - [ ] Enemy shots are telegraphed, slow, warm, glowing
