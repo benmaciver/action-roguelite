@@ -1,0 +1,125 @@
+using Hunter.Sim;
+using static Hunter.Tests.TestRoom;
+
+namespace Hunter.Tests;
+
+public class JumpTests
+{
+    static readonly string[] Tall =
+    {
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "....................",
+        "..@.................",
+        "####################",
+    };
+
+    static SimulationWorld Landed()
+    {
+        var w = Build(Tall);
+        w.Run(30, Idle);
+        Assert.True(w.Hunter.Grounded);
+        return w;
+    }
+
+    [Fact]
+    public void Pressing_jump_on_ground_launches_upward()
+    {
+        var w = Landed();
+        var y0 = w.Hunter.Y;
+        w.Run(1, Jump);
+        Assert.False(w.Hunter.Grounded);
+        Assert.True(w.Hunter.VY < 0);
+        w.Run(10, Jump);
+        Assert.True(w.Hunter.Y < y0 - 50);
+    }
+
+    [Fact]
+    public void Holding_jump_does_not_rejump_after_landing()
+    {
+        var w = Landed();
+        w.Run(200, Jump); // held the whole time
+        // exactly one jump: afterwards hunter rests on ground, not bouncing
+        Assert.True(w.Hunter.Grounded);
+        w.Run(5, Jump);
+        Assert.True(w.Hunter.Grounded);
+    }
+
+    [Fact]
+    public void Coyote_time_allows_jump_shortly_after_walking_off_a_ledge()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "....................",
+            "....@...............",
+            "######..............");
+        w.Run(20, Idle);
+        Assert.True(w.Hunter.Grounded);
+        // walk off the right edge of the ledge
+        while (w.Hunter.Grounded) w.Tick(Right);
+        w.Run(Tuning.CoyoteTicks - 2, Right);
+        w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true });
+        Assert.True(w.Hunter.VY < 0, "should have jumped within coyote window");
+    }
+
+    [Fact]
+    public void Jump_after_coyote_window_does_nothing()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "....................",
+            "....@...............",
+            "######..............");
+        w.Run(20, Idle);
+        while (w.Hunter.Grounded) w.Tick(Right);
+        w.Run(Tuning.CoyoteTicks + 3, Right);
+        w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true });
+        Assert.True(w.Hunter.VY > 0, "no jump after coyote expired");
+    }
+
+    [Fact]
+    public void Jump_buffering_triggers_jump_on_landing_if_pressed_just_before()
+    {
+        var w = Landed();
+        w.Run(1, Jump);
+        w.Run(2, Idle);
+        // fall until just before landing, press jump a few ticks early
+        while (w.Hunter.Y < 7 * 60 - 20 || w.Hunter.VY < 0) w.Tick(Idle);
+        var buffered = false;
+        w.Tick(Jump);
+        for (var i = 0; i < Tuning.JumpBufferTicks + 4; i++)
+        {
+            w.Tick(Idle);
+            if (w.Hunter.VY < 0) buffered = true;
+        }
+        Assert.True(buffered, "buffered jump should fire on landing");
+    }
+
+    [Fact]
+    public void Jump_pressed_too_early_before_landing_is_dropped()
+    {
+        var w = Landed();
+        w.Run(1, Jump);
+        w.Run(2, Idle);
+        // press at apex: far from ground, buffer expires well before landing
+        while (w.Hunter.VY < 0) w.Tick(Idle);
+        w.Tick(Jump);
+        w.Run(100, Idle);
+        Assert.True(w.Hunter.Grounded);
+        Assert.Equal(0, w.Hunter.VY, 0.01);
+    }
+
+    [Fact]
+    public void Releasing_jump_early_cuts_the_jump_short()
+    {
+        var a = Landed(); var b = Landed();
+        a.Run(1, Jump); a.Run(40, Jump);
+        b.Run(1, Jump); b.Run(40, Idle);
+        Assert.True(a.Hunter.Y < b.Hunter.Y, "held jump goes higher");
+    }
+}

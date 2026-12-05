@@ -1,0 +1,13 @@
+namespace Hunter.Sim;
+
+/// <summary>Read-only view of the hunter. X is horizontal center, Y is the feet.</summary>
+public sealed class HunterState
+{
+    public float X { get; internal set; }
+    public float Y { get; internal set; }
+    public float PrevX { get; internal set; }
+    public float PrevY { get; internal set; }
+    public float VX { get; internal set; }
+    public float VY { get; internal set; }
+    public bool Grounded { get; internal set; }
+}
