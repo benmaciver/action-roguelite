@@ -8,6 +8,7 @@ public sealed class SimulationWorld
     const int T = Tuning.TileSize;
 
     readonly TileMap _map;
+    readonly WaveDirector _waveDirector;
     int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown;
     readonly Projectile[] _projectiles = CreatePool();
     readonly Projectile[] _enemyProjectiles = CreatePool();
@@ -18,6 +19,11 @@ public sealed class SimulationWorld
 
     public HunterState Hunter { get; } = new();
     public IReadOnlyList<Enemy> Enemies => _enemies;
+    public IReadOnlyList<PendingSpawn> PendingSpawns => _waveDirector.PendingSpawns;
+    public int WaveNumber => _waveDirector.WaveNumber;
+    public bool IsWaveActive => _waveDirector.IsWaveActive;
+    public bool IsWaveCleared => _waveDirector.IsWaveCleared;
+    public float SurvivalTimeSeconds => _waveDirector.SurvivalTimeSeconds;
     public long TickCount { get; private set; }
     public TileMap Map => _map;
     public bool IsRunOver { get; private set; }
@@ -32,6 +38,8 @@ public sealed class SimulationWorld
     public event Action<float, float, float, float>? EnemyHit;
     /// <summary>Raised when an enemy is killed: (centerX, centerY, dirX, dirY).</summary>
     public event Action<float, float, float, float>? EnemyKilled;
+    /// <summary>Raised when all enemies in the active wave are defeated.</summary>
+    public event Action<int>? WaveCleared;
     /// <summary>Raised when the hunter fires: (pitch in [-1, 1], volume in [0, 1]), scaling with Flow.</summary>
     public event Action<float, float>? ShotFired;
 
@@ -117,15 +125,20 @@ public sealed class SimulationWorld
     /// <summary>Unit aim direction from the hunter; keeps the last aim when input is unaimed.</summary>
     public (float X, float Y) Aim { get; private set; } = (1, 0);
 
-    public SimulationWorld(TileMap map, (float X, float Y) spawn)
+    public SimulationWorld(TileMap map, (float X, float Y) spawn, int seed = 0)
     {
         _map = map;
+        _waveDirector = new WaveDirector(map, seed);
         Hunter.Shield = Tuning.MaxShield;
         Hunter.Health = Tuning.MaxHealth;
         _safe = spawn;
         Hunter.X = Hunter.PrevX = spawn.X;
         Hunter.Y = Hunter.PrevY = spawn.Y;
     }
+
+    /// <summary>Starts a wave (or the next wave when <paramref name="waveNumber"/> is omitted).</summary>
+    public void StartWave(int? waveNumber = null) =>
+        _waveDirector.StartWave(waveNumber, Hunter.X, Hunter.Y);
 
     internal SimulationWorld CloneForReachability()
     {
@@ -268,6 +281,19 @@ public sealed class SimulationWorld
         UpdateEnemyProjectiles();
         UpdateWeapon(input);
         UpdateEnemies();
+        if (!IsRunOver && _waveDirector.Update(Hunter.X, Hunter.Y, _enemies.Count, SpawnByKind))
+            WaveCleared?.Invoke(_waveDirector.WaveNumber);
+    }
+
+    void SpawnByKind(EnemyKind kind, float x, float y)
+    {
+        switch (kind)
+        {
+            case EnemyKind.Walker: SpawnWalker(x, y); break;
+            case EnemyKind.Drone: SpawnDrone(x, y); break;
+            case EnemyKind.Turret: SpawnTurret(x, y); break;
+            case EnemyKind.Brute: SpawnBrute(x, y); break;
+        }
     }
 
     void UpdateEnemies()
