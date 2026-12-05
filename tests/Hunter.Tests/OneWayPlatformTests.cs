@@ -76,4 +76,35 @@ public class OneWayPlatformTests
         w.Run(30, new InputSnapshot { Down = true });
         Assert.Equal(5 * 60, w.Hunter.Y, 0.01);
     }
+
+    [Fact]
+    public void Down_plus_jump_while_straddling_solid_and_one_way_does_not_drop()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "....@.....",
+            "#####=====",
+            "..........",
+            "##########");
+        w.Run(30, Idle);
+        // Move slightly right so hunter feet straddle col 4 (#) and col 5 (=)
+        w.Run(2, Right);
+        w.Run(30, Idle);
+        var yBefore = w.Hunter.Y;
+
+        w.Run(1, new InputSnapshot { Down = true, JumpHeld = true });
+        w.Run(10, Idle);
+        Assert.True(w.Hunter.Grounded);
+        Assert.Equal(yBefore, w.Hunter.Y, 0.01);
+    }
+
+    [Fact]
+    public void Dropping_through_one_way_platform_uses_air_acceleration_immediately()
+    {
+        var w = Build(Room);
+        w.Run(30, Idle);
+        w.Tick(new InputSnapshot { MoveX = 1, Down = true, JumpHeld = true });
+        Assert.Equal(Tuning.AirAccel * Tuning.Dt, w.Hunter.VX, 0.01);
+    }
 }

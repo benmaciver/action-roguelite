@@ -127,4 +127,12 @@ public class JumpTests
         b.Run(1, Jump); b.Run(40, Idle);
         Assert.True(a.Hunter.Y < b.Hunter.Y, "held jump goes higher");
     }
+
+    [Fact]
+    public void Jumping_from_ground_uses_air_acceleration_on_the_jump_tick()
+    {
+        var w = Landed();
+        w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true });
+        Assert.Equal(Tuning.AirAccel * Tuning.Dt, w.Hunter.VX, 0.01);
+    }
 }
