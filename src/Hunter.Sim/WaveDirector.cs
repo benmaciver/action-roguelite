@@ -15,7 +15,7 @@ public sealed class PendingSpawn
 /// </summary>
 internal sealed class WaveDirector
 {
-    readonly TileMap _map;
+    TileMap _map;
     readonly Random _rng;
     readonly List<PendingSpawn> _pending = new();
     int _subWavesRemaining;
@@ -33,6 +33,8 @@ internal sealed class WaveDirector
         _map = map;
         _rng = new Random(seed);
     }
+
+    public void SetMap(TileMap map) => _map = map;
 
     public void StartWave(int? waveNumber, float hunterX, float hunterY)
     {

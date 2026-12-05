@@ -10,8 +10,11 @@ public sealed class SimulationWorld
     const float Half = Tuning.HunterWidth / 2;
     const int T = Tuning.TileSize;
 
-    readonly TileMap _map;
+    TileMap _map;
     readonly WaveDirector _waveDirector;
+    readonly Random _rng;
+    readonly Dictionary<ModifierKind, int> _modifiers = new();
+    readonly List<ModifierKind> _draftChoices = new(3);
     int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown;
     readonly Projectile[] _projectiles = CreatePool();
     readonly Projectile[] _enemyProjectiles = CreatePool();
@@ -34,6 +37,12 @@ public sealed class SimulationWorld
     public bool IsRunOver { get; private set; }
     /// <summary>When true, Flow is held constant (used during Upgrade Draft and room transitions).</summary>
     public bool FlowFrozen { get; set; }
+    /// <summary>True while the simulation is paused for an Upgrade Draft.</summary>
+    public bool IsDraftOpen { get; private set; }
+    /// <summary>True when the exit portal is open at <see cref="PortalPosition"/>.</summary>
+    public bool IsPortalOpen { get; private set; }
+    /// <summary>The 3 non-duplicate modifier choices currently offered (empty when draft is closed).</summary>
+    public IReadOnlyList<ModifierKind> DraftChoices => _draftChoices;
 
     public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed);
 
@@ -47,6 +56,10 @@ public sealed class SimulationWorld
     public event Action<float, float, float, float>? EnemyKilled;
     /// <summary>Raised when all enemies in the active wave are defeated.</summary>
     public event Action<int>? WaveCleared;
+    /// <summary>Raised when an Upgrade Draft opens with 3 distinct modifier choices.</summary>
+    public event Action<IReadOnlyList<ModifierKind>>? DraftOpened;
+    /// <summary>Raised when the hunter enters the exit portal and loads the next Wave room.</summary>
+    public event Action<int>? RoomTransitioned;
     /// <summary>Raised when the hunter fires: (pitch in [-1, 1], volume in [0, 1]), scaling with Flow.</summary>
     public event Action<float, float>? ShotFired;
 
@@ -81,7 +94,10 @@ public sealed class SimulationWorld
         h.Invulnerable = _invuln > 0;
         if (_sinceHit < int.MaxValue / 2) _sinceHit++;
         if (_sinceHit > Tuning.ShieldRechargeDelayTicks)
-            h.Shield = Math.Min(Tuning.MaxShield, h.Shield + Tuning.ShieldRechargePerSecond * Tuning.Dt);
+        {
+            var rechargeMult = 1f + GetModifierStacks(ModifierKind.ShieldRecharge) * Tuning.ShieldRechargePerStack;
+            h.Shield = Math.Min(MaxShield, h.Shield + Tuning.ShieldRechargePerSecond * rechargeMult * Tuning.Dt);
+        }
 
         if (h.Grounded)
         {
@@ -103,20 +119,24 @@ public sealed class SimulationWorld
     {
         if (FlowFrozen) return;
         var h = Hunter;
+        var gainMult = 1f + GetModifierStacks(ModifierKind.FlowGainRate) * Tuning.FlowGainRatePerStack;
         var speed = MathF.Abs(h.VX);
         var gain = 0f;
         if (speed >= Tuning.FlowMinMoveSpeed)
         {
             var ratio = Math.Min(speed / Tuning.RunSpeed, 1.5f);
-            gain += ratio * Tuning.FlowSpeedGainPerSecond;
+            gain += ratio * Tuning.FlowSpeedGainPerSecond * gainMult;
         }
         if (!h.Grounded)
-            gain += Tuning.FlowAirGainPerSecond;
+            gain += Tuning.FlowAirGainPerSecond * gainMult;
 
         if (gain > 0f)
             h.Flow = Math.Min(Tuning.MaxFlow, h.Flow + gain * Tuning.Dt);
         else
-            h.Flow = Math.Max(0f, h.Flow - Tuning.FlowDecayPerSecond * Tuning.Dt);
+        {
+            var decayMult = MathF.Pow(Tuning.FlowDecayFactorPerStack, GetModifierStacks(ModifierKind.FlowDecayReduction));
+            h.Flow = Math.Max(0f, h.Flow - Tuning.FlowDecayPerSecond * decayMult * Tuning.Dt);
+        }
     }
 
     /// <summary>The fixed projectile pool (active and free slots).</summary>
@@ -132,16 +152,64 @@ public sealed class SimulationWorld
     /// <summary>Unit aim direction from the hunter; keeps the last aim when input is unaimed.</summary>
     public (float X, float Y) Aim { get; private set; } = (1, 0);
 
-    public SimulationWorld(TileMap map, (float X, float Y) spawn, int seed = 0)
+    public (float X, float Y) PortalPosition { get; private set; }
+
+    public SimulationWorld(TileMap map, (float X, float Y) spawn, int seed = 0, (float X, float Y)? portal = null)
     {
         _map = map;
         Seed = seed;
+        _rng = new Random(seed);
         _waveDirector = new WaveDirector(map, seed);
         Hunter.Shield = Tuning.MaxShield;
         Hunter.Health = Tuning.MaxHealth;
         _safe = spawn;
+        PortalPosition = portal ?? ((map.Width - 1.5f) * Tuning.TileSize, spawn.Y);
         Hunter.X = Hunter.PrevX = spawn.X;
         Hunter.Y = Hunter.PrevY = spawn.Y;
+    }
+
+    /// <summary>Returns the number of stacks of a modifier currently held by the hunter.</summary>
+    public int GetModifierStacks(ModifierKind kind) =>
+        _modifiers.TryGetValue(kind, out var count) ? count : 0;
+
+    /// <summary>Applies a stack of the given modifier to the hunter.</summary>
+    public void ApplyModifier(ModifierKind kind)
+    {
+        _modifiers[kind] = GetModifierStacks(kind) + 1;
+        if (kind == ModifierKind.ShieldCapacity)
+            Hunter.Shield = Math.Min(MaxShield, Hunter.Shield + Tuning.ShieldCapacityPerStack);
+    }
+
+    public float MaxShield => Tuning.MaxShield + GetModifierStacks(ModifierKind.ShieldCapacity) * Tuning.ShieldCapacityPerStack;
+
+    /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
+    public void SelectDraftChoice(int index)
+    {
+        if (!IsDraftOpen)
+            throw new InvalidOperationException("Upgrade Draft is not open.");
+        if ((uint)index >= (uint)_draftChoices.Count)
+            throw new ArgumentOutOfRangeException(nameof(index));
+
+        var chosen = _draftChoices[index];
+        ApplyModifier(chosen);
+        _draftChoices.Clear();
+        IsDraftOpen = false;
+        IsPortalOpen = true;
+    }
+
+    void OpenDraft()
+    {
+        _draftChoices.Clear();
+        var pool = ModifierCatalog.All.ToArray();
+        for (var i = 0; i < 3; i++)
+        {
+            var swap = _rng.Next(i, pool.Length);
+            (pool[i], pool[swap]) = (pool[swap], pool[i]);
+            _draftChoices.Add(pool[i]);
+        }
+        IsDraftOpen = true;
+        FlowFrozen = true;
+        DraftOpened?.Invoke(_draftChoices);
     }
 
     /// <summary>Starts a wave (or the next wave when <paramref name="waveNumber"/> is omitted).</summary>
@@ -215,7 +283,7 @@ public sealed class SimulationWorld
     {
         var h = Hunter;
         h.PrevX = h.X; h.PrevY = h.Y;
-        if (IsRunOver) return;
+        if (IsRunOver || IsDraftOpen) return;
         TickCount++;
 
         var jumpPressed = input.JumpHeld && !_prevJumpHeld;
@@ -246,11 +314,14 @@ public sealed class SimulationWorld
             h.CanDoubleJump = true;
             _buffer = 0; _wallGrace = 0;
             if (!FlowFrozen)
-                h.Flow = Math.Min(Tuning.MaxFlow, h.Flow + Tuning.FlowWallKickBonus);
+            {
+                var gainMult = 1f + GetModifierStacks(ModifierKind.FlowGainRate) * Tuning.FlowGainRatePerStack;
+                h.Flow = Math.Min(Tuning.MaxFlow, h.Flow + Tuning.FlowWallKickBonus * gainMult);
+            }
         }
         else if (_buffer > 0 && !h.Grounded && h.CanDoubleJump)
         {
-            h.VY = -Tuning.DoubleJumpSpeed;
+            h.VY = -Tuning.DoubleJumpSpeed * (1f + GetModifierStacks(ModifierKind.DoubleJumpHeight) * Tuning.DoubleJumpSpeedPerStack);
             h.CanDoubleJump = false;
             _buffer = 0;
         }
@@ -279,7 +350,7 @@ public sealed class SimulationWorld
             if (wall != 0)
             {
                 _wallDir = wall;
-                _wallGrace = Tuning.WallKickGraceTicks;
+                _wallGrace = Tuning.WallKickGraceTicks + GetModifierStacks(ModifierKind.WallKickResetWindow) * Tuning.WallKickGraceTicksPerStack;
             }
             else if (_wallGrace > 0) _wallGrace--;
         }
@@ -293,8 +364,42 @@ public sealed class SimulationWorld
         if (!IsRunOver && _waveDirector.Update(Hunter.X, Hunter.Y, _enemies.Count, SpawnByKind))
         {
             WavesCleared++;
+            var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
+            if (healStacks > 0)
+                Hunter.Health = Math.Min(Tuning.MaxHealth, Hunter.Health + healStacks * Tuning.HealthRestorePerStack);
             WaveCleared?.Invoke(_waveDirector.WaveNumber);
+            OpenDraft();
         }
+        if (IsPortalOpen && IsHunterInPortal())
+            EnterPortal();
+    }
+
+    bool IsHunterInPortal() =>
+        MathF.Abs(Hunter.X - PortalPosition.X) <= Tuning.PortalRadius + Half &&
+        Hunter.Y >= PortalPosition.Y - Tuning.PortalHeight &&
+        Hunter.Y - Tuning.HunterHeight <= PortalPosition.Y;
+
+    void EnterPortal()
+    {
+        var nextRoom = RoomGenerator.Generate(_rng.Next());
+        _map = nextRoom.Map;
+        _waveDirector.SetMap(_map);
+        PortalPosition = nextRoom.Portal;
+        IsPortalOpen = false;
+        FlowFrozen = false;
+
+        Hunter.X = Hunter.PrevX = nextRoom.Spawn.X;
+        Hunter.Y = Hunter.PrevY = nextRoom.Spawn.Y;
+        Hunter.VX = Hunter.VY = 0;
+        Hunter.Grounded = false;
+        _safe = nextRoom.Spawn;
+
+        _enemies.Clear();
+        foreach (var p in _projectiles) p.Active = false;
+        foreach (var p in _enemyProjectiles) p.Active = false;
+
+        _waveDirector.StartWave(null, Hunter.X, Hunter.Y);
+        RoomTransitioned?.Invoke(_waveDirector.WaveNumber);
     }
 
     void SpawnByKind(EnemyKind kind, float x, float y)
@@ -495,7 +600,10 @@ public sealed class SimulationWorld
         if (_fireCooldown > 0) _fireCooldown--;
         if (!input.Fire || _fireCooldown > 0) return;
         var flow = Hunter.Flow;
-        _fireCooldown = Math.Max(1, (int)MathF.Round(Tuning.PulseFireInterval / (1f + Tuning.FlowReloadBonus * flow)));
+        var maxFlowStacks = Hunter.IsMaxFlow ? GetModifierStacks(ModifierKind.FlowMaxBonus) : 0;
+        var reloadMult = (1f + Tuning.FlowReloadBonus * flow + maxFlowStacks * Tuning.FlowMaxReloadBonusPerStack)
+            * (1f + GetModifierStacks(ModifierKind.WeaponFireRate) * Tuning.WeaponFireRatePerStack);
+        _fireCooldown = Math.Max(1, (int)MathF.Round(Tuning.PulseFireInterval / reloadMult));
         ShotsFired++;
         ShotFired?.Invoke(-0.15f + 0.65f * flow, 0.45f + 0.55f * flow);
         if (Hunter.Grounded)
@@ -504,8 +612,9 @@ public sealed class SimulationWorld
         }
         else
         {
-            Hunter.VX -= Aim.X * Tuning.AirRecoil;
-            Hunter.VY = Math.Min(Hunter.VY - Aim.Y * Tuning.AirRecoil, Tuning.MaxFallSpeed);
+            var recoil = Tuning.AirRecoil * (1f + GetModifierStacks(ModifierKind.AirRecoilStrength) * Tuning.AirRecoilPerStack);
+            Hunter.VX -= Aim.X * recoil;
+            Hunter.VY = Math.Min(Hunter.VY - Aim.Y * recoil, Tuning.MaxFallSpeed);
         }
 
         var cx = Hunter.X;
@@ -521,9 +630,12 @@ public sealed class SimulationWorld
         slot.Active = true;
         slot.X = slot.PrevX = mx;
         slot.Y = slot.PrevY = my;
-        slot.VX = Aim.X * Tuning.PulseSpeed;
-        slot.VY = Aim.Y * Tuning.PulseSpeed;
-        slot.Damage = Tuning.PulseDamage * (1f + Tuning.FlowDamageBonus * flow);
+        var projSpeed = Tuning.PulseSpeed * (1f + GetModifierStacks(ModifierKind.WeaponProjectileSpeed) * Tuning.WeaponProjectileSpeedPerStack);
+        slot.VX = Aim.X * projSpeed;
+        slot.VY = Aim.Y * projSpeed;
+        var dmgMult = (1f + Tuning.FlowDamageBonus * flow + maxFlowStacks * Tuning.FlowMaxDamageBonusPerStack)
+            * (1f + GetModifierStacks(ModifierKind.WeaponDamage) * Tuning.WeaponDamagePerStack);
+        slot.Damage = Tuning.PulseDamage * dmgMult;
     }
 
     void UpdateProjectiles()

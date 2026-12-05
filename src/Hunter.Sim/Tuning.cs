@@ -102,4 +102,21 @@ public static class Tuning
     public const int BaseSubWaveIntervalTicks = 240;
     public const int MinSubWaveIntervalTicks = 90;
     public const int SubWavesPerWave = 3;
+
+    public const float PortalRadius = 48;
+    public const float PortalHeight = 100;
+
+    public const float WeaponDamagePerStack = 0.20f;
+    public const float WeaponFireRatePerStack = 0.25f;
+    public const float WeaponProjectileSpeedPerStack = 0.25f;
+    public const float FlowGainRatePerStack = 0.30f;
+    public const float FlowDecayFactorPerStack = 0.70f;
+    public const float FlowMaxDamageBonusPerStack = 0.25f;
+    public const float FlowMaxReloadBonusPerStack = 0.50f;
+    public const float ShieldRechargePerStack = 0.35f;
+    public const float ShieldCapacityPerStack = 25f;
+    public const float HealthRestorePerStack = 15f;
+    public const float AirRecoilPerStack = 0.30f;
+    public const int WallKickGraceTicksPerStack = 4;
+    public const float DoubleJumpSpeedPerStack = 0.15f;
 }

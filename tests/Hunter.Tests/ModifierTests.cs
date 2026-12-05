@@ -1,0 +1,275 @@
+using Hunter.Sim;
+using static Hunter.Tests.TestRoom;
+
+namespace Hunter.Tests;
+
+public class ModifierTests
+{
+    static readonly string[] Flat =
+    {
+        "........................................",
+        "........................................",
+        "..@.....................................",
+        "########################################",
+    };
+
+    [Fact]
+    public void Weapon_modifiers_work_and_stack()
+    {
+        var baseW = Build(Flat);
+        baseW.Tick(new InputSnapshot { Fire = true, AimX = 1 });
+        var baseProj = Assert.Single(baseW.Projectiles, p => p.Active);
+        var baseSpeed = baseProj.VX;
+        var baseStart = baseW.ShotsFired;
+        baseW.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
+        var baseShots = baseW.ShotsFired - baseStart;
+
+        var oneW = Build(Flat);
+        oneW.ApplyModifier(ModifierKind.WeaponDamage);
+        oneW.ApplyModifier(ModifierKind.WeaponFireRate);
+        oneW.ApplyModifier(ModifierKind.WeaponProjectileSpeed);
+        oneW.Tick(new InputSnapshot { Fire = true, AimX = 1 });
+        var oneProj = Assert.Single(oneW.Projectiles, p => p.Active);
+        var oneStart = oneW.ShotsFired;
+        oneW.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
+        var oneShots = oneW.ShotsFired - oneStart;
+
+        var twoW = Build(Flat);
+        twoW.ApplyModifier(ModifierKind.WeaponDamage);
+        twoW.ApplyModifier(ModifierKind.WeaponDamage);
+        twoW.ApplyModifier(ModifierKind.WeaponFireRate);
+        twoW.ApplyModifier(ModifierKind.WeaponFireRate);
+        twoW.ApplyModifier(ModifierKind.WeaponProjectileSpeed);
+        twoW.ApplyModifier(ModifierKind.WeaponProjectileSpeed);
+        twoW.Tick(new InputSnapshot { Fire = true, AimX = 1 });
+        var twoProj = Assert.Single(twoW.Projectiles, p => p.Active);
+        var twoStart = twoW.ShotsFired;
+        twoW.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
+        var twoShots = twoW.ShotsFired - twoStart;
+
+        Assert.True(oneProj.Damage > baseProj.Damage);
+        Assert.True(twoProj.Damage > oneProj.Damage);
+
+        Assert.True(oneShots > baseShots);
+        Assert.True(twoShots > oneShots);
+
+        Assert.True(oneProj.VX > baseSpeed);
+        Assert.True(twoProj.VX > oneProj.VX);
+    }
+
+    [Fact]
+    public void Flow_modifiers_work_and_stack()
+    {
+        // FlowGainRate
+        var gain0 = Build(Flat);
+        var gain1 = Build(Flat);
+        gain1.ApplyModifier(ModifierKind.FlowGainRate);
+        var gain2 = Build(Flat);
+        gain2.ApplyModifier(ModifierKind.FlowGainRate);
+        gain2.ApplyModifier(ModifierKind.FlowGainRate);
+
+        gain0.Run(45, Right);
+        gain1.Run(45, Right);
+        gain2.Run(45, Right);
+
+        Assert.True(gain1.Hunter.Flow > gain0.Hunter.Flow);
+        Assert.True(gain2.Hunter.Flow > gain1.Hunter.Flow);
+
+        // FlowDecayReduction
+        var dec0 = Build(Flat);
+        var dec1 = Build(Flat);
+        dec1.ApplyModifier(ModifierKind.FlowDecayReduction);
+        var dec2 = Build(Flat);
+        dec2.ApplyModifier(ModifierKind.FlowDecayReduction);
+        dec2.ApplyModifier(ModifierKind.FlowDecayReduction);
+
+        dec0.Run(120, Right);
+        dec1.Run(120, Right);
+        dec2.Run(120, Right);
+        var f0Before = dec0.Hunter.Flow;
+        var f1Before = dec1.Hunter.Flow;
+        var f2Before = dec2.Hunter.Flow;
+
+        dec0.Run(60, Idle);
+        dec1.Run(60, Idle);
+        dec2.Run(60, Idle);
+
+        var loss0 = f0Before - dec0.Hunter.Flow;
+        var loss1 = f1Before - dec1.Hunter.Flow;
+        var loss2 = f2Before - dec2.Hunter.Flow;
+        Assert.True(loss1 < loss0);
+        Assert.True(loss2 < loss1);
+
+        // FlowMaxBonus (active at 100% Flow)
+        static (float dmg, int shots) MeasureAtMaxFlow(int stacks)
+        {
+            var w = Build(Flat);
+            for (var i = 0; i < stacks; i++) w.ApplyModifier(ModifierKind.FlowMaxBonus);
+            for (var i = 0; i < 600 && !w.Hunter.IsMaxFlow; i++)
+                w.Tick((i / 40) % 2 == 0 ? Right : Left);
+            Assert.True(w.Hunter.IsMaxFlow);
+            w.FlowFrozen = true;
+            w.Tick(new InputSnapshot { Fire = true, AimX = 1 });
+            var dmg = w.Projectiles.First(p => p.Active).Damage;
+            var start = w.ShotsFired;
+            w.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
+            return (dmg, w.ShotsFired - start);
+        }
+
+        var max0 = MeasureAtMaxFlow(0);
+        var max1 = MeasureAtMaxFlow(1);
+        var max2 = MeasureAtMaxFlow(2);
+        Assert.True(max1.dmg > max0.dmg);
+        Assert.True(max2.dmg > max1.dmg);
+        Assert.True(max1.shots > max0.shots);
+        Assert.True(max2.shots >= max1.shots);
+    }
+
+    [Fact]
+    public void Survival_modifiers_work_and_stack()
+    {
+        // ShieldCapacity
+        var cap0 = Build(Flat);
+        var cap1 = Build(Flat);
+        cap1.ApplyModifier(ModifierKind.ShieldCapacity);
+        var cap2 = Build(Flat);
+        cap2.ApplyModifier(ModifierKind.ShieldCapacity);
+        cap2.ApplyModifier(ModifierKind.ShieldCapacity);
+
+        Assert.True(cap1.Hunter.Shield > cap0.Hunter.Shield);
+        Assert.True(cap2.Hunter.Shield > cap1.Hunter.Shield);
+        Assert.Equal(cap1.MaxShield, cap1.Hunter.Shield);
+        Assert.Equal(cap2.MaxShield, cap2.Hunter.Shield);
+
+        // ShieldRecharge
+        static float MeasureShieldRecharge(int stacks)
+        {
+            var w = Build(Flat);
+            for (var i = 0; i < stacks; i++) w.ApplyModifier(ModifierKind.ShieldRecharge);
+            w.DamageHunter(Tuning.MaxShield);
+            Assert.Equal(0f, w.Hunter.Shield);
+            w.Run(Tuning.ShieldRechargeDelayTicks + 30, Idle);
+            return w.Hunter.Shield;
+        }
+
+        var rec0 = MeasureShieldRecharge(0);
+        var rec1 = MeasureShieldRecharge(1);
+        var rec2 = MeasureShieldRecharge(2);
+        Assert.True(rec1 > rec0);
+        Assert.True(rec2 > rec1);
+
+        // HealthRestoreOnWaveClear
+        static float MeasureWaveClearHeal(int stacks)
+        {
+            var room = RoomGenerator.Generate(seed: 202);
+            var w = new SimulationWorld(room.Map, room.Spawn, seed: 202, portal: room.Portal);
+            for (var i = 0; i < stacks; i++) w.ApplyModifier(ModifierKind.HealthRestoreOnWaveClear);
+            w.DamageHunter(Tuning.MaxShield + 40f);
+            var damagedHealth = w.Hunter.Health;
+            Assert.True(damagedHealth < Tuning.MaxHealth);
+
+            w.StartWave();
+            for (var tick = 0; tick < 3600 && !w.IsWaveCleared; tick++)
+            {
+                var input = Idle;
+                if (w.Enemies.Count > 0)
+                {
+                    var target = w.Enemies[0];
+                    var dx = target.X - w.Hunter.X;
+                    var dy = (target.Y - target.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
+                    var len = MathF.Sqrt(dx * dx + dy * dy);
+                    if (len > 0.001f)
+                    {
+                        input = new InputSnapshot
+                        {
+                            MoveX = MathF.Abs(dx) > 40f ? MathF.Sign(dx) : 0f,
+                            JumpHeld = target.Y < w.Hunter.Y - 60f && tick % 20 == 0,
+                            AimX = dx / len,
+                            AimY = dy / len,
+                            Fire = true,
+                        };
+                    }
+                }
+                w.Tick(input);
+            }
+            Assert.True(w.IsWaveCleared);
+            return w.Hunter.Health - damagedHealth;
+        }
+
+        var heal0 = MeasureWaveClearHeal(0);
+        var heal1 = MeasureWaveClearHeal(1);
+        var heal2 = MeasureWaveClearHeal(2);
+        Assert.Equal(0f, heal0);
+        Assert.True(heal1 > 0f);
+        Assert.True(heal2 > heal1);
+    }
+
+    [Fact]
+    public void Air_recoil_modifiers_work_and_stack()
+    {
+        // AirRecoilStrength
+        static float MeasureAirRecoilVx(int stacks)
+        {
+            var w = Build(Flat);
+            for (var i = 0; i < stacks; i++) w.ApplyModifier(ModifierKind.AirRecoilStrength);
+            w.Run(2, Idle);
+            w.Tick(Jump);
+            w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+            return -w.Hunter.VX;
+        }
+
+        var air0 = MeasureAirRecoilVx(0);
+        var air1 = MeasureAirRecoilVx(1);
+        var air2 = MeasureAirRecoilVx(2);
+        Assert.True(air1 > air0);
+        Assert.True(air2 > air1);
+
+        // DoubleJumpHeight
+        static float MeasureDoubleJumpVy(int stacks)
+        {
+            var w = Build(Flat);
+            for (var i = 0; i < stacks; i++) w.ApplyModifier(ModifierKind.DoubleJumpHeight);
+            w.Run(2, Idle);
+            w.Tick(Jump);
+            w.Tick(Idle); // release jump
+            w.Tick(Jump); // double jump
+            return -w.Hunter.VY;
+        }
+
+        var dj0 = MeasureDoubleJumpVy(0);
+        var dj1 = MeasureDoubleJumpVy(1);
+        var dj2 = MeasureDoubleJumpVy(2);
+        Assert.True(dj1 > dj0);
+        Assert.True(dj2 > dj1);
+
+        // WallKickResetWindow: wider grace window after leaving a wall
+        var shaft = new[]
+        {
+            "#........#",
+            "#........#",
+            "#........#",
+            "#........#",
+            "#...@....#",
+            "##########",
+        };
+        bool CanWallKickAfterLeavingWall(int stacks, int awayTicks)
+        {
+            var w = Build(shaft);
+            for (var i = 0; i < stacks; i++) w.ApplyModifier(ModifierKind.WallKickResetWindow);
+            w.Run(5, Idle);
+            w.Tick(Jump);
+            var moveLeftHeld = new InputSnapshot { MoveX = -1, JumpHeld = true };
+            for (var i = 0; i < 40 && w.Hunter.X > 60 + Tuning.HunterWidth / 2 + 0.5f; i++)
+                w.Tick(moveLeftHeld);
+            w.Run(awayTicks, Right); // move away from left wall for awayTicks without JumpHeld
+            w.Tick(Jump); // attempt wall-kick
+            return w.Hunter.CanDoubleJump && w.Hunter.VX > 0;
+        }
+
+        // At 0 stacks, awayTicks = Tuning.WallKickGraceTicks + 2 is past the base grace window
+        Assert.False(CanWallKickAfterLeavingWall(0, Tuning.WallKickGraceTicks + 2));
+        Assert.True(CanWallKickAfterLeavingWall(1, Tuning.WallKickGraceTicks + 2));
+        Assert.False(CanWallKickAfterLeavingWall(1, Tuning.WallKickGraceTicks + Tuning.WallKickGraceTicksPerStack + 2));
+        Assert.True(CanWallKickAfterLeavingWall(2, Tuning.WallKickGraceTicks + Tuning.WallKickGraceTicksPerStack + 2));
+    }
+}
