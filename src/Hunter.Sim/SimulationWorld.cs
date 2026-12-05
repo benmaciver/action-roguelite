@@ -10,6 +10,7 @@ public sealed class SimulationWorld
     readonly TileMap _map;
     int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown;
     readonly Projectile[] _projectiles = CreatePool();
+    readonly Projectile[] _enemyProjectiles = CreatePool();
     readonly List<Enemy> _enemies = new();
     bool _prevJumpHeld;
     int _sinceHit = int.MaxValue / 2, _invuln;
@@ -79,6 +80,8 @@ public sealed class SimulationWorld
 
     /// <summary>The fixed projectile pool (active and free slots).</summary>
     public IReadOnlyList<Projectile> Projectiles => _projectiles;
+    /// <summary>The fixed enemy projectile pool (active and free slots).</summary>
+    public IReadOnlyList<Projectile> EnemyProjectiles => _enemyProjectiles;
     public int ShotsFired { get; private set; }
     /// <summary>Ticks of muzzle flash remaining; MuzzleX/MuzzleY is where it is drawn.</summary>
     public int MuzzleFlashTicks { get; private set; }
@@ -128,18 +131,34 @@ public sealed class SimulationWorld
     }
 
     /// <summary>Spawns a Walker enemy with horizontal center X and feet at Y.</summary>
-    public Enemy SpawnWalker(float x, float y)
+    public Enemy SpawnWalker(float x, float y) =>
+        AddEnemy(EnemyKind.Walker, x, y, Tuning.WalkerWidth, Tuning.WalkerHeight, Tuning.WalkerHealth);
+
+    /// <summary>Spawns a flying Drone enemy with horizontal center X and bottom at Y.</summary>
+    public Enemy SpawnDrone(float x, float y) =>
+        AddEnemy(EnemyKind.Drone, x, y, Tuning.DroneWidth, Tuning.DroneHeight, Tuning.DroneHealth, Tuning.DroneFireInterval / 2);
+
+    /// <summary>Spawns a stationary Turret enemy with horizontal center X and bottom at Y.</summary>
+    public Enemy SpawnTurret(float x, float y) =>
+        AddEnemy(EnemyKind.Turret, x, y, Tuning.TurretWidth, Tuning.TurretHeight, Tuning.TurretHealth, Tuning.TurretFireInterval / 2);
+
+    /// <summary>Spawns a heavy, slow Brute enemy with horizontal center X and feet at Y.</summary>
+    public Enemy SpawnBrute(float x, float y) =>
+        AddEnemy(EnemyKind.Brute, x, y, Tuning.BruteWidth, Tuning.BruteHeight, Tuning.BruteHealth);
+
+    Enemy AddEnemy(EnemyKind kind, float x, float y, float width, float height, float health, int initialCooldown = 0)
     {
         var e = new Enemy
         {
-            Kind = EnemyKind.Walker,
+            Kind = kind,
             X = x, PrevX = x,
             Y = y, PrevY = y,
-            Width = Tuning.WalkerWidth,
-            Height = Tuning.WalkerHeight,
-            Health = Tuning.WalkerHealth,
-            MaxHealth = Tuning.WalkerHealth,
+            Width = width,
+            Height = height,
+            Health = health,
+            MaxHealth = health,
             Alive = true,
+            FireCooldown = initialCooldown,
         };
         _enemies.Add(e);
         return e;
@@ -217,6 +236,7 @@ public sealed class SimulationWorld
         UpdateVitals();
 
         UpdateProjectiles();
+        UpdateEnemyProjectiles();
         UpdateWeapon(input);
         UpdateEnemies();
     }
@@ -231,10 +251,25 @@ public sealed class SimulationWorld
             e.PrevX = e.X; e.PrevY = e.Y;
             if (e.HitFlashTicks > 0) e.HitFlashTicks--;
 
+            if (e.Kind == EnemyKind.Drone)
+            {
+                UpdateDrone(e);
+                continue;
+            }
+            if (e.Kind == EnemyKind.Turret)
+            {
+                UpdateEnemyRangedAttack(e, Tuning.TurretRange, Tuning.TurretFireInterval, Tuning.TurretShotDamage);
+                continue;
+            }
+
+            var isBrute = e.Kind == EnemyKind.Brute;
+            var maxSpeed = isBrute ? Tuning.BruteSpeed : Tuning.WalkerSpeed;
+            var accel = isBrute ? Tuning.BruteAccel : Tuning.WalkerAccel;
+            var contactDamage = isBrute ? Tuning.BruteContactDamage : Tuning.WalkerContactDamage;
+
             var dx = Hunter.X - e.X;
-            var targetVx = MathF.Abs(dx) > 4f ? MathF.Sign(dx) * Tuning.WalkerSpeed : 0f;
-            var step = Tuning.WalkerAccel * Tuning.Dt;
-            e.VX = e.VX < targetVx ? Math.Min(e.VX + step, targetVx) : Math.Max(e.VX - step, targetVx);
+            var targetVx = MathF.Abs(dx) > 4f ? MathF.Sign(dx) * maxSpeed : 0f;
+            e.VX = Approach(e.VX, targetVx, accel * Tuning.Dt);
             e.VY = Math.Min(e.VY + Tuning.Gravity * Tuning.Dt, Tuning.MaxFallSpeed);
 
             var (nx, nvx) = MoveBodyX(e.X, e.Y, e.VX, e.Width / 2, e.Height);
@@ -252,10 +287,130 @@ public sealed class SimulationWorld
             if (BoxesOverlap(Hunter.X - Half, Hunter.Y - Tuning.HunterHeight, Hunter.X + Half, Hunter.Y,
                 e.X - e.Width / 2, e.Y - e.Height, e.X + e.Width / 2, e.Y))
             {
-                DamageHunter(Tuning.WalkerContactDamage);
+                DamageHunter(contactDamage);
             }
         }
     }
+
+    void UpdateDrone(Enemy e)
+    {
+        var targetX = Hunter.X;
+        var targetY = Hunter.Y - Tuning.HunterHeight * 1.3f;
+        var dx = targetX - e.X;
+        var dy = targetY - (e.Y - e.Height / 2f);
+        var dist = MathF.Sqrt(dx * dx + dy * dy);
+        var targetVx = 0f;
+        var targetVy = 0f;
+        if (dist > Tuning.DronePreferredRange && dist > 1f)
+        {
+            targetVx = dx / dist * Tuning.DroneSpeed;
+            targetVy = dy / dist * Tuning.DroneSpeed;
+        }
+        var step = Tuning.DroneAccel * Tuning.Dt;
+        e.VX = Approach(e.VX, targetVx, step);
+        e.VY = Approach(e.VY, targetVy, step);
+
+        var (nx, nvx) = MoveBodyX(e.X, e.Y, e.VX, e.Width / 2, e.Height);
+        e.X = nx; e.VX = nvx;
+        var (ny, nvy, _) = MoveBodyY(e.X, e.Y, e.VY, e.Width / 2, e.Height, allowOneWay: false);
+        e.Y = ny; e.VY = nvy;
+        e.Grounded = false;
+
+        if (BoxesOverlap(Hunter.X - Half, Hunter.Y - Tuning.HunterHeight, Hunter.X + Half, Hunter.Y,
+            e.X - e.Width / 2, e.Y - e.Height, e.X + e.Width / 2, e.Y))
+        {
+            DamageHunter(Tuning.DroneContactDamage);
+        }
+
+        UpdateEnemyRangedAttack(e, Tuning.DroneFireRange, Tuning.DroneFireInterval, Tuning.DroneShotDamage);
+    }
+
+    void UpdateEnemyRangedAttack(Enemy e, float range, int fireInterval, float damage)
+    {
+        if (e.TelegraphTicks > 0)
+        {
+            e.TelegraphTicks--;
+            if (e.TelegraphTicks == 0)
+            {
+                SpawnEnemyProjectile(e.X, e.Y - e.Height / 2f, e.AimX, e.AimY, damage);
+                e.FireCooldown = fireInterval;
+            }
+            return;
+        }
+
+        if (e.FireCooldown > 0) { e.FireCooldown--; return; }
+
+        var ex = e.X;
+        var ey = e.Y - e.Height / 2f;
+        var hx = Hunter.X;
+        var hy = Hunter.Y - Tuning.HunterHeight / 2f;
+        var dx = hx - ex;
+        var dy = hy - ey;
+        var dist = MathF.Sqrt(dx * dx + dy * dy);
+        if (dist > range || dist < 1f) return;
+        if (SegmentHitsSolid(ex, ey, hx, hy, out _, out _)) return;
+
+        e.AimX = dx / dist;
+        e.AimY = dy / dist;
+        e.TelegraphTicks = Tuning.EnemyTelegraphTicks;
+    }
+
+    void SpawnEnemyProjectile(float x, float y, float dirX, float dirY, float damage)
+    {
+        var slot = Array.Find(_enemyProjectiles, p => !p.Active);
+        if (slot == null) return;
+        slot.Active = true;
+        slot.X = slot.PrevX = x;
+        slot.Y = slot.PrevY = y;
+        slot.VX = dirX * Tuning.EnemyShotSpeed;
+        slot.VY = dirY * Tuning.EnemyShotSpeed;
+        slot.Damage = damage;
+    }
+
+    void UpdateEnemyProjectiles()
+    {
+        var bottom = _map.Height * T + T;
+        var hMinX = Hunter.X - Half;
+        var hMaxX = Hunter.X + Half;
+        var hMinY = Hunter.Y - Tuning.HunterHeight;
+        var hMaxY = Hunter.Y;
+
+        foreach (var p in _enemyProjectiles)
+        {
+            if (!p.Active) continue;
+            p.PrevX = p.X; p.PrevY = p.Y;
+            var nx = p.X + p.VX * Tuning.Dt;
+            var ny = p.Y + p.VY * Tuning.Dt;
+            var dx = nx - p.X; var dy = ny - p.Y;
+            var segLen = MathF.Sqrt(dx * dx + dy * dy);
+            var hitSolid = SegmentHitsSolid(p.X, p.Y, nx, ny, out var hx, out var hy);
+            var maxT = hitSolid && segLen > 0.0001f
+                ? MathF.Sqrt((hx - p.X) * (hx - p.X) + (hy - p.Y) * (hy - p.Y)) / segLen
+                : 1f;
+
+            if (SegmentHitsBox(p.X, p.Y, nx, ny, hMinX, hMinY, hMaxX, hMaxY, out var hitT) && hitT < maxT)
+            {
+                p.X += dx * hitT;
+                p.Y += dy * hitT;
+                p.Active = false;
+                DamageHunter(p.Damage);
+                continue;
+            }
+
+            if (hitSolid)
+            {
+                p.X = hx; p.Y = hy;
+                p.Active = false;
+                continue;
+            }
+
+            p.X = nx; p.Y = ny;
+            if (ny > bottom || nx < -T || nx > (_map.Width + 1) * T || ny < -T) p.Active = false;
+        }
+    }
+
+    static float Approach(float current, float target, float step) =>
+        current < target ? Math.Min(current + step, target) : Math.Max(current - step, target);
 
     static bool BoxesOverlap(float ax0, float ay0, float ax1, float ay1, float bx0, float by0, float bx1, float by1) =>
         ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0;
@@ -339,7 +494,15 @@ public sealed class SimulationWorld
                 var speed = MathF.Sqrt(p.VX * p.VX + p.VY * p.VY);
                 var dirX = speed > 0.0001f ? p.VX / speed : 1f;
                 var dirY = speed > 0.0001f ? p.VY / speed : 0f;
-                hitEnemy.VX += dirX * Tuning.WalkerHitKnockback;
+                var kbScale = hitEnemy.Kind switch
+                {
+                    EnemyKind.Turret => 0f,
+                    EnemyKind.Brute => Tuning.BruteKnockbackMultiplier,
+                    _ => 1f,
+                };
+                hitEnemy.VX += dirX * Tuning.WalkerHitKnockback * kbScale;
+                if (hitEnemy.Kind == EnemyKind.Drone)
+                    hitEnemy.VY += dirY * Tuning.WalkerHitKnockback * kbScale;
                 hitEnemy.HitFlashTicks = Tuning.EnemyHitFlashTicks;
                 hitEnemy.Health = Math.Max(0, hitEnemy.Health - p.Damage);
                 EnemyHit?.Invoke(p.X, p.Y, dirX, dirY);
