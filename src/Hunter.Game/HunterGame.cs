@@ -1,34 +1,13 @@
 using Hunter.Sim;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 
 namespace Hunter.Game;
 
 /// <summary>Custom fixed 60 Hz loop with render interpolation; draws into a 1920x1080 letterboxed canvas.</summary>
 public sealed class HunterGame : Microsoft.Xna.Framework.Game
 {
-    static readonly string[] Room =
-    {
-        "................................................................................................",
-        "................................................................................................",
-        "................................................................................................",
-        "................................................................................................",
-        "................................................................................................",
-        "................................................................................................",
-        "................................................................................................",
-        "................................................................................................",
-        "................................................................................................",
-        "..............====.........................====.................................................",
-        ".................................................................===............................",
-        "...........................#....................................................................",
-        "......=====...............##...............=====................................................",
-        "..........................##........................................###.........................",
-        "...@......................##........................................###.........................",
-        "................====....###.........====....................====....###.............====........",
-        "................................................................................................",
-        "################################################################################################",
-    };
-
     readonly GraphicsDeviceManager _graphics;
     readonly ActionInput _input = new();
     SpriteBatch _batch = null!;
@@ -45,6 +24,14 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
     readonly Random _fxRng = new(1);
     float _lastAimX = 1f, _lastAimY;
 
+    GameSettings _settings = null!;
+    BestRunRecord? _bestRun;
+    RunSummary? _endSummary;
+    bool _isNewBest;
+    bool _showSettings;
+    int _settingsIndex;
+    KeyboardState _prevKeys;
+
     struct Particle
     {
         public float X, Y, VX, VY, Size;
@@ -54,6 +41,9 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
 
     public HunterGame()
     {
+        _settings = UserDataStore.LoadSettings();
+        _bestRun = UserDataStore.LoadBestRun();
+
         _graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = 1280,
@@ -64,7 +54,7 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         IsMouseVisible = true;
         // We run our own fixed-step loop inside Update; MonoGame just paces frames.
         IsFixedTimeStep = false;
-        _graphics.SynchronizeWithVerticalRetrace = true;
+        ApplyDisplaySettings(applyChanges: false);
     }
 
     protected override void LoadContent()
@@ -73,18 +63,27 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
         _canvas = new RenderTarget2D(GraphicsDevice, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight);
-        var map = TileMap.Parse(Room, out var spawn);
-        _world = new SimulationWorld(map, spawn);
-        _camera = new Camera2D(map.Width * Tuning.TileSize, map.Height * Tuning.TileSize);
-        _camera.Snap(spawn.X, spawn.Y);
-        _world.SpawnWalker(18 * Tuning.TileSize, 17 * Tuning.TileSize);
-        _world.SpawnDrone(15 * Tuning.TileSize, 7 * Tuning.TileSize);
-        _world.SpawnTurret(26 * Tuning.TileSize - Tuning.TurretWidth / 2f, 12 * Tuning.TileSize);
-        _world.SpawnBrute(23 * Tuning.TileSize, 17 * Tuning.TileSize);
-        _world.SpawnWalker(48 * Tuning.TileSize, 17 * Tuning.TileSize);
-        _world.SpawnDrone(55 * Tuning.TileSize, 6 * Tuning.TileSize);
-
         _audio = new AudioBank();
+        ApplyDisplaySettings(applyChanges: true);
+        ApplyAudioSettings();
+        StartNewRun();
+    }
+
+    void StartNewRun(int? seed = null)
+    {
+        var runSeed = seed ?? Random.Shared.Next(1, int.MaxValue);
+        var room = RoomGenerator.Generate(runSeed);
+        _world = new SimulationWorld(room.Map, room.Spawn, runSeed);
+        _camera = new Camera2D(room.Map.Width * Tuning.TileSize, room.Map.Height * Tuning.TileSize);
+        _camera.Snap(room.Spawn.X, room.Spawn.Y);
+        _particles.Clear();
+        _trail.Clear();
+        _hitFx = int.MaxValue / 2;
+        _endSummary = null;
+        _isNewBest = false;
+        _showSettings = false;
+        _accumulator = 0;
+
         _world.HunterHit += () => { _hitFx = 0; _audio.PlayHunterHit(); };
         _world.EnemyHit += (x, y, dx, dy) =>
         {
@@ -97,6 +96,47 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
             _audio.PlayEnemyKill();
         };
         _world.ShotFired += (pitch, volume) => _audio.PlayShot(pitch, volume);
+        _world.WaveCleared += _ => _world.StartWave();
+        _world.RunEnded += OnRunEnded;
+
+        _world.StartWave();
+    }
+
+    void OnRunEnded()
+    {
+        _endSummary = _world.GetRunSummary();
+        var (best, isNew) = UserDataStore.RecordRunIfBest(_endSummary.Value);
+        _bestRun = best;
+        _isNewBest = isNew;
+    }
+
+    void ApplyDisplaySettings(bool applyChanges)
+    {
+        _graphics.SynchronizeWithVerticalRetrace = _settings.VSync;
+        var borderless = _settings.WindowMode == WindowMode.BorderlessFullscreen;
+        _graphics.HardwareModeSwitch = false;
+        _graphics.IsFullScreen = borderless;
+        if (borderless)
+        {
+            var mode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+            _graphics.PreferredBackBufferWidth = mode.Width;
+            _graphics.PreferredBackBufferHeight = mode.Height;
+        }
+        else
+        {
+            _graphics.PreferredBackBufferWidth = 1280;
+            _graphics.PreferredBackBufferHeight = 720;
+        }
+        if (applyChanges)
+            _graphics.ApplyChanges();
+    }
+
+    void ApplyAudioSettings()
+    {
+        if (_audio == null) return;
+        _audio.SfxVolume = Math.Clamp(_settings.MasterVolume * _settings.SfxVolume, 0f, 1f);
+        _audio.MusicVolume = Math.Clamp(_settings.MasterVolume * _settings.MusicVolume, 0f, 1f);
+        _audio.MusicEnabled = _settings.MusicEnabled;
     }
 
     protected override void UnloadContent()
@@ -126,9 +166,93 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
     CanvasViewport View => CanvasViewport.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth,
                                               GraphicsDevice.PresentationParameters.BackBufferHeight);
 
+    static bool JustPressed(KeyboardState cur, KeyboardState prev, Keys key) =>
+        cur.IsKeyDown(key) && !prev.IsKeyDown(key);
+
+    void HandleMenus(KeyboardState keys)
+    {
+        if (JustPressed(keys, _prevKeys, Keys.Tab) || JustPressed(keys, _prevKeys, Keys.F1))
+            _showSettings = !_showSettings;
+
+        if (_showSettings)
+        {
+            const int rowCount = 6;
+            if (JustPressed(keys, _prevKeys, Keys.Up) || JustPressed(keys, _prevKeys, Keys.W))
+                _settingsIndex = (_settingsIndex + rowCount - 1) % rowCount;
+            if (JustPressed(keys, _prevKeys, Keys.Down) || JustPressed(keys, _prevKeys, Keys.S))
+                _settingsIndex = (_settingsIndex + 1) % rowCount;
+
+            var delta = 0;
+            if (JustPressed(keys, _prevKeys, Keys.Left) || JustPressed(keys, _prevKeys, Keys.A)) delta = -1;
+            if (JustPressed(keys, _prevKeys, Keys.Right) || JustPressed(keys, _prevKeys, Keys.D)) delta = 1;
+            var toggle = delta != 0 || JustPressed(keys, _prevKeys, Keys.Enter) || JustPressed(keys, _prevKeys, Keys.Space);
+
+            var changed = false;
+            var displayChanged = false;
+            switch (_settingsIndex)
+            {
+                case 0 when delta != 0:
+                    _settings.MasterVolume = Math.Clamp(_settings.MasterVolume + delta * 0.05f, 0f, 1f);
+                    changed = true;
+                    break;
+                case 1 when delta != 0:
+                    _settings.SfxVolume = Math.Clamp(_settings.SfxVolume + delta * 0.05f, 0f, 1f);
+                    changed = true;
+                    break;
+                case 2 when delta != 0:
+                    _settings.MusicVolume = Math.Clamp(_settings.MusicVolume + delta * 0.05f, 0f, 1f);
+                    changed = true;
+                    break;
+                case 3 when toggle:
+                    _settings.MusicEnabled = !_settings.MusicEnabled;
+                    changed = true;
+                    break;
+                case 4 when toggle:
+                    _settings.WindowMode = _settings.WindowMode == WindowMode.Windowed
+                        ? WindowMode.BorderlessFullscreen
+                        : WindowMode.Windowed;
+                    changed = true;
+                    displayChanged = true;
+                    break;
+                case 5 when toggle:
+                    _settings.VSync = !_settings.VSync;
+                    changed = true;
+                    displayChanged = true;
+                    break;
+            }
+
+            if (changed)
+            {
+                ApplyAudioSettings();
+                if (displayChanged) ApplyDisplaySettings(applyChanges: true);
+                UserDataStore.SaveSettings(_settings);
+            }
+            return;
+        }
+
+        if (_world.IsRunOver)
+        {
+            if (JustPressed(keys, _prevKeys, Keys.R) || JustPressed(keys, _prevKeys, Keys.Enter))
+                StartNewRun();
+            else if (JustPressed(keys, _prevKeys, Keys.S) && _endSummary.HasValue)
+                StartNewRun(_endSummary.Value.Seed);
+        }
+    }
+
     protected override void Update(GameTime gameTime)
     {
         if (_input.ExitRequested) { Exit(); return; }
+
+        var keys = Keyboard.GetState();
+        HandleMenus(keys);
+        _prevKeys = keys;
+
+        if (_showSettings || _world.IsRunOver)
+        {
+            base.Update(gameTime);
+            return;
+        }
+
         // Cap the frame delta so a stall cannot cause a spiral of death.
         _accumulator += Math.Min(gameTime.ElapsedGameTime.TotalSeconds, 0.25);
         while (_accumulator >= Tuning.Dt)
@@ -156,6 +280,15 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         base.Update(gameTime);
     }
 
+    static string FormatTime(float seconds)
+    {
+        var totalCentis = (int)MathF.Round(Math.Max(0f, seconds) * 100f);
+        var mins = totalCentis / 6000;
+        var secs = (totalCentis / 100) % 60;
+        var centis = totalCentis % 100;
+        return $"{mins:D2}:{secs:D2}.{centis:D2}";
+    }
+
     Matrix CameraMatrix =>
         Matrix.CreateTranslation(-_camera.X, -_camera.Y, 0f) *
         Matrix.CreateScale(_camera.Zoom, _camera.Zoom, 1f) *
@@ -169,7 +302,6 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
 
         // World-space pass with smooth-damped camera (no shake, no hitstop)
         _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CameraMatrix);
-
         var map = _world.Map;
         var worldW = map.Width * Tuning.TileSize;
         var worldH = map.Height * Tuning.TileSize;
@@ -346,10 +478,9 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         }
         if (_world.MuzzleFlashTicks > 0)
             _batch.Draw(_pixel, new Vector2(_world.MuzzleX, _world.MuzzleY), null, new Color(200, 245, 255), 0f, new Vector2(0.5f, 0.5f), new Vector2(28, 28), SpriteEffects.None, 0);
-
         _batch.End();
 
-        // Screen-space HUD pass
+        // Screen-space HUD & Overlays pass
         _batch.Begin(samplerState: SamplerState.PointClamp);
         _batch.Draw(_pixel, new Rectangle(40, 40, (int)(300 * hs.Health / Tuning.MaxHealth), 16), new Color(220, 60, 60));
         _batch.Draw(_pixel, new Rectangle(40, 60, (int)(300 * hs.Shield / Tuning.MaxShield), 10), new Color(80, 170, 255));
@@ -360,6 +491,9 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         _batch.Draw(_pixel, new Rectangle(40, 74, (int)(300 * hs.Flow), 10), flowBarColor);
         if (hs.IsMaxFlow)
             _batch.Draw(_pixel, new Rectangle(38, 72, 304, 14), new Color(255, 235, 130) * 0.35f);
+
+        PixelFont.DrawString(_batch, _pixel, $"WAVE {_world.WaveNumber}   TIME {FormatTime(_world.SurvivalTimeSeconds)}", 40, 98, 3, Color.White * 0.85f);
+        PixelFont.DrawString(_batch, _pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
 
         // Red vignette on hit, fading out
         if (_hitFx < 30)
@@ -372,6 +506,13 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
             _batch.Draw(_pixel, new Rectangle(0, t, t, H - 2 * t), red);
             _batch.Draw(_pixel, new Rectangle(W - t, t, t, H - 2 * t), red);
         }
+
+        if (_world.IsRunOver && _endSummary.HasValue && !_showSettings)
+            DrawEndScreen(_endSummary.Value);
+
+        if (_showSettings)
+            DrawSettingsOverlay();
+
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);
@@ -383,5 +524,53 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
             Color.White);
         _batch.End();
         base.Draw(gameTime);
+    }
+
+    void DrawEndScreen(RunSummary summary)
+    {
+        const int cx = CanvasViewport.CanvasWidth / 2;
+        _batch.Draw(_pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.72f);
+
+        PixelFont.DrawCentered(_batch, _pixel, "RUN OVER", cx, 220, 8, new Color(255, 100, 90));
+        if (_isNewBest)
+            PixelFont.DrawCentered(_batch, _pixel, "NEW BEST RUN!", cx, 300, 4, new Color(255, 225, 100));
+
+        PixelFont.DrawCentered(_batch, _pixel, $"TIME: {FormatTime(summary.SurvivalTimeSeconds)}", cx, 390, 5, Color.White);
+        PixelFont.DrawCentered(_batch, _pixel, $"WAVES CLEARED: {summary.WavesCleared}", cx, 460, 5, Color.White);
+        PixelFont.DrawCentered(_batch, _pixel, $"SEED: {summary.Seed}", cx, 530, 5, new Color(150, 220, 255));
+
+        if (_bestRun != null)
+            PixelFont.DrawCentered(_batch, _pixel,
+                $"BEST: WAVES {_bestRun.WavesCleared}   TIME {FormatTime(_bestRun.SurvivalTimeSeconds)}",
+                cx, 620, 4, new Color(255, 220, 120));
+
+        PixelFont.DrawCentered(_batch, _pixel, "[R / ENTER] RESTART    [S] RETRY SEED    [TAB] SETTINGS", cx, 740, 4, new Color(180, 240, 255));
+    }
+
+    void DrawSettingsOverlay()
+    {
+        const int cx = CanvasViewport.CanvasWidth / 2;
+        _batch.Draw(_pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.8f);
+        PixelFont.DrawCentered(_batch, _pixel, "SETTINGS", cx, 180, 7, new Color(120, 220, 255));
+
+        string[] rows =
+        {
+            $"MASTER VOLUME: {(int)MathF.Round(_settings.MasterVolume * 100)}%",
+            $"SFX VOLUME:    {(int)MathF.Round(_settings.SfxVolume * 100)}%",
+            $"MUSIC VOLUME:  {(int)MathF.Round(_settings.MusicVolume * 100)}%",
+            $"MUSIC:         {(_settings.MusicEnabled ? "ON" : "OFF")}",
+            $"DISPLAY:       {(_settings.WindowMode == WindowMode.BorderlessFullscreen ? "BORDERLESS" : "WINDOWED")}",
+            $"VSYNC:         {(_settings.VSync ? "ON" : "OFF")}",
+        };
+
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var selected = i == _settingsIndex;
+            var color = selected ? new Color(255, 225, 100) : Color.White * 0.85f;
+            var prefix = selected ? "> " : "  ";
+            PixelFont.DrawString(_batch, _pixel, prefix + rows[i], cx - 340, 310 + i * 70, 4, color);
+        }
+
+        PixelFont.DrawCentered(_batch, _pixel, "[UP/DOWN] SELECT   [LEFT/RIGHT] ADJUST   [TAB] CLOSE", cx, 800, 3, Color.White * 0.7f);
     }
 }
