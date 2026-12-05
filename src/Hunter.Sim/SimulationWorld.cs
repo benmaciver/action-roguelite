@@ -98,6 +98,35 @@ public sealed class SimulationWorld
         Hunter.Y = Hunter.PrevY = spawn.Y;
     }
 
+    internal SimulationWorld CloneForReachability()
+    {
+        var copy = new SimulationWorld(_map, _safe)
+        {
+            _coyote = _coyote,
+            _buffer = _buffer,
+            _wallGrace = _wallGrace,
+            _wallDir = _wallDir,
+            _dropTimer = _dropTimer,
+            _prevJumpHeld = _prevJumpHeld,
+            _sinceHit = _sinceHit,
+            _invuln = _invuln,
+            TickCount = TickCount,
+            IsRunOver = IsRunOver,
+        };
+        copy.Hunter.X = Hunter.X;
+        copy.Hunter.Y = Hunter.Y;
+        copy.Hunter.PrevX = Hunter.PrevX;
+        copy.Hunter.PrevY = Hunter.PrevY;
+        copy.Hunter.VX = Hunter.VX;
+        copy.Hunter.VY = Hunter.VY;
+        copy.Hunter.Grounded = Hunter.Grounded;
+        copy.Hunter.CanDoubleJump = Hunter.CanDoubleJump;
+        copy.Hunter.Shield = Hunter.Shield;
+        copy.Hunter.Health = Hunter.Health;
+        copy.Hunter.Invulnerable = Hunter.Invulnerable;
+        return copy;
+    }
+
     /// <summary>Spawns a Walker enemy with horizontal center X and feet at Y.</summary>
     public Enemy SpawnWalker(float x, float y)
     {
