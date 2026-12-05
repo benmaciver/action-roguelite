@@ -26,5 +26,11 @@ public class ViewportTests
         var (cx, cy) = v.WindowToCanvas(960 + 960, 540);
         Assert.Equal(960, cx, 2);
         Assert.Equal(540, cy, 2);
+
+        // Scaled and letterboxed window (Scale = 2/3, OffsetY = 40)
+        var letterboxed = CanvasViewport.Fit(1280, 800);
+        var (lx, ly) = letterboxed.WindowToCanvas(640, 40 + 360);
+        Assert.Equal(960, lx, 2);
+        Assert.Equal(540, ly, 2);
     }
 }

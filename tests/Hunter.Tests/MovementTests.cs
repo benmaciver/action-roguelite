@@ -159,4 +159,12 @@ public class MovementTests
         Assert.True(drop < Tuning.AirAccel * 10 * Tuning.Dt * 0.5f,
             $"Expected gentle AirDrag decay, dropped by {drop}");
     }
+
+    [Fact]
+    public void Tile_map_without_spawn_marker_defaults_spawn_to_half_tile_from_top_left()
+    {
+        TileMap.Parse(["....", "####"], out var spawn);
+        Assert.Equal(30f, spawn.X, 0.01);
+        Assert.Equal(0f, spawn.Y, 0.01);
+    }
 }
