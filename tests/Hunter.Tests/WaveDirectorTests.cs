@@ -642,28 +642,31 @@ public class WaveDirectorTests
     public void Pass1_placement_accepts_exact_min_distance_column_before_falling_back_to_far_column()
     {
         // Hunter at col 1 (x = 90); col 4 center is 270 -> exact distance 180 == MinSpawnDistanceFromHunter.
-        // Col 18 is valid but beyond MaxSpawnDistanceFromHunter (only reachable by Pass 2).
-        // Pass 1 must accept col 4 on the first pass instead of falling through to Pass 2 (col 18).
+        // Cols 18..27 are valid but beyond MaxSpawnDistanceFromHunter (only reachable by Pass 2).
+        // Pass 1 must accept col 4 on the first pass instead of falling through to Pass 2 (10 far cols vs 1).
         var map = TileMap.Parse(new[]
         {
-            "....................",
-            "##.#.#############..",
-            "#@.#.#############..",
-            "####################",
+            "..............................",
+            "##.#.#############............",
+            "#@.#.#############............",
+            "##############################",
         }, out var spawn);
 
         var col4Hits = 0;
+        var totalSpawns = 0;
         for (var seed = 1; seed <= 15; seed++)
         {
             var w = new SimulationWorld(map, spawn, seed);
             w.StartWave();
             foreach (var p in w.PendingSpawns)
             {
+                totalSpawns++;
                 if ((int)MathF.Floor(p.X / Tuning.TileSize) == 4)
                     col4Hits++;
             }
         }
-        Assert.True(col4Hits > 0, "Expected Pass 1 to place at exact MinSpawnDistanceFromHunter column (col 4)");
+        Assert.True(col4Hits > totalSpawns / 2,
+            $"Expected Pass 1 to place majority at exact MinSpawnDistanceFromHunter (col 4), got {col4Hits}/{totalSpawns}");
     }
 
     [Fact]
@@ -692,10 +695,10 @@ public class WaveDirectorTests
     [Fact]
     public void Ceiling_turret_spawns_centered_in_column_and_hanging_from_ceiling()
     {
-        // Solid ceiling at row 0, open air at rows 1..3 so turrets can only attach to the ceiling at row 1.
+        // Alternating ceiling tiles at row 0 (cols 4, 6, 8) so a 1-tile shift left lands under Empty.
         var map = TileMap.Parse(new[]
         {
-            "##########",
+            "....#.#.#.",
             "@.........",
             "..........",
             "..........",
@@ -713,10 +716,41 @@ public class WaveDirectorTests
                 if (p.Kind != EnemyKind.Turret) continue;
                 ceilingTurrets++;
                 var col = (int)MathF.Floor(p.X / Tuning.TileSize);
+                Assert.Equal(Tile.Solid, map[col, 0]);
                 Assert.Equal((col + 0.5f) * Tuning.TileSize, p.X);
                 Assert.Equal(1 * Tuning.TileSize + Tuning.TurretHeight, p.Y);
             }
         }
         Assert.True(ceilingTurrets > 0, "Expected at least one ceiling Turret spawn");
+    }
+
+    [Fact]
+    public void Right_wall_turret_spawns_flush_against_right_wall_and_centered_vertically()
+    {
+        // Only col 9, row 2 is Solid so turrets can only attach on the right wall at (col 8, row 2).
+        var map = TileMap.Parse(new[]
+        {
+            "..........",
+            "..........",
+            "@........#",
+            "..........",
+        }, out var spawn);
+
+        var wallTurrets = 0;
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed);
+            w.StartWave();
+            w.Run(120 * Tuning.TickRate, Idle);
+            w.StartWave(waveNumber: 2);
+            foreach (var p in w.PendingSpawns)
+            {
+                if (p.Kind != EnemyKind.Turret) continue;
+                wallTurrets++;
+                Assert.Equal(9 * Tuning.TileSize - Tuning.TurretWidth / 2f, p.X);
+                Assert.Equal(2.5f * Tuning.TileSize + Tuning.TurretHeight / 2f, p.Y);
+            }
+        }
+        Assert.True(wallTurrets > 0, "Expected at least one right-wall Turret spawn");
     }
 }

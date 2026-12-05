@@ -178,4 +178,116 @@ public class ChunkReachabilityTests
         for (var r = 0; r <= 16; r++) blockedGoalMap[10, r] = Tile.Solid;
         Assert.False(ChunkReachability.IsReachable(blockedGoalMap, anchorRow: 16, startCol: 1, targetCol: 10));
     }
+
+    [Fact]
+    public void Requires_airborne_drift_right_without_burning_double_jump()
+    {
+        // Start at col 1, row 10; ceiling at cols 1..6, row 8 and overhang wall at col 6, rows 9..13.
+        // Must walk/drift right under col 6 without jumping, then double-jump up to cols 8..15, row 10.
+        var map = new TileMap(16, 18);
+        map[1, 10] = Tile.Solid;
+        for (var c = 1; c <= 6; c++) map[c, 8] = Tile.Solid;
+        for (var r = 9; r <= 13; r++) map[6, r] = Tile.Solid;
+        for (var c = 8; c < 16; c++) map[c, 10] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 10, startCol: 1));
+    }
+
+    [Fact]
+    public void Requires_airborne_drift_left_without_burning_double_jump()
+    {
+        // Mirror of drift-right: start at col 10, row 10; wall at col 11 blocks going right until row 6 bridge.
+        // Ceiling at cols 5..10, row 8 and overhang at col 5, rows 9..13.
+        // Must drift left under col 5 without jumping, then double-jump left onto cols 0..3, row 10 and cross row 6 bridge.
+        var map = new TileMap(16, 18);
+        map[10, 10] = Tile.Solid;
+        for (var r = 7; r <= 17; r++) map[11, r] = Tile.Solid;
+        for (var c = 5; c <= 10; c++) map[c, 8] = Tile.Solid;
+        for (var r = 9; r <= 13; r++) map[5, r] = Tile.Solid;
+        for (var c = 0; c <= 3; c++) map[c, 10] = Tile.Solid;
+        map[0, 7] = Tile.OneWay;
+        for (var c = 2; c < 16; c++) map[c, 6] = Tile.OneWay;
+        for (var c = 12; c < 16; c++) map[c, 10] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 10, startCol: 10));
+    }
+
+    [Fact]
+    public void Requires_immediate_held_jump_right_from_single_one_way_tile()
+    {
+        // Single OneWay tile at (1, 16) over an 18-tile pit to col 20 (exact max jump+double-jump reach).
+        // Must jump+right immediately (JumpFirstTick=true, HoldJump=true, Down=false).
+        var map = new TileMap(24, 18);
+        map[1, 16] = Tile.OneWay;
+        for (var c = 20; c < 24; c++) map[c, 16] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 1));
+    }
+
+    [Fact]
+    public void Requires_immediate_held_jump_left_from_single_one_way_tile()
+    {
+        // Mirrored 18-tile pit to the left: single OneWay tile at (20, 16), landing at cols 0..1, row 16,
+        // with OneWay ladder up to row 9 bridge over col 21 wall.
+        var map = new TileMap(26, 18);
+        map[20, 16] = Tile.OneWay;
+        for (var r = 10; r <= 17; r++) map[21, r] = Tile.Solid;
+        for (var c = 0; c <= 1; c++) map[c, 16] = Tile.Solid;
+        map[0, 13] = Tile.OneWay;
+        map[0, 10] = Tile.OneWay;
+        for (var c = 2; c < 26; c++) map[c, 9] = Tile.OneWay;
+        for (var c = 23; c < 26; c++) map[c, 16] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 20));
+    }
+
+    [Fact]
+    public void Requires_straight_up_held_jump_four_tiles_from_one_way_shaft()
+    {
+        // Open 1-tile OneWay pillar at (5, 16) and (5, 12) (4 tiles up), then high landing at cols 8..15, row 9.
+        // Moving left/right on takeoff misses (5, 12); tap jump or Down=true fails to reach (5, 12).
+        var map = new TileMap(16, 18);
+        map[5, 16] = Tile.OneWay;
+        map[5, 12] = Tile.OneWay;
+        for (var c = 8; c < 16; c++) map[c, 9] = Tile.Solid;
+        for (var c = 13; c < 16; c++) map[c, 16] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 5));
+    }
+
+    [Fact]
+    public void Requires_releasing_jump_after_one_way_drop_for_immediate_double_jump()
+    {
+        // OneWay floor cols 0..3 at row 10; col 2 wall (rows 0..8) blocks walking right (head 520 < 540).
+        // Must drop through OneWay+right (Y=634 clears col 2) and immediately double-jump on tick 8 to reach row 8 (480px).
+        // Waiting an extra 8 ticks to reset JumpHeld drops to Y=712, where double-jump peaks at 524px > 480px.
+        var map = new TileMap(16, 18);
+        for (var c = 0; c <= 3; c++) map[c, 10] = Tile.OneWay;
+        for (var r = 0; r <= 8; r++) map[2, r] = Tile.Solid;
+        for (var c = 4; c < 16; c++) map[c, 8] = Tile.OneWay;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 10, startCol: 1));
+    }
+
+    [Fact]
+    public void Distinguishes_leftward_and_rightward_velocity_in_state_key()
+    {
+        // Start at col 16, row 16; wall at col 15 (rows 14..17) and ceiling at cols 15..17, row 12 block jumping left.
+        // Must jump right onto OneWay at cols 19..22, row 13 (visiting col 19 with vxDir=+1),
+        // run right to col 22, then run left back across col 19 (requiring vxDir=-1 != +1) to build
+        // full leftward speed and clear the 18-tile gap to col 1, row 13, then cross row 9 bridge over col 23 wall.
+        var map = new TileMap(27, 18);
+        for (var c = 16; c <= 17; c++) map[c, 16] = Tile.Solid;
+        for (var r = 14; r <= 17; r++) map[15, r] = Tile.Solid;
+        for (var c = 15; c <= 17; c++) map[c, 12] = Tile.Solid;
+        for (var c = 19; c <= 22; c++) map[c, 13] = Tile.OneWay;
+        for (var r = 10; r <= 17; r++) map[23, r] = Tile.Solid;
+        map[1, 13] = Tile.Solid;
+        map[0, 13] = Tile.Solid;
+        map[0, 10] = Tile.OneWay;
+        for (var c = 2; c < 27; c++) map[c, 9] = Tile.OneWay;
+        for (var c = 24; c < 27; c++) map[c, 16] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 16));
+    }
 }
