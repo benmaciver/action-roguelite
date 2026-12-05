@@ -79,7 +79,12 @@ public class JumpTests
         while (w.Hunter.Grounded) w.Tick(Right);
         w.Run(Tuning.CoyoteTicks + 3, Right);
         w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true });
-        Assert.True(w.Hunter.VY > 0, "no jump after coyote expired");
+        // coyote expired, so this consumes the air double-jump rather than a coyote jump
+        Assert.False(w.Hunter.CanDoubleJump, "coyote expired so double-jump should be consumed");
+        w.Tick(Right);
+        while (w.Hunter.VY < 0) w.Tick(Right);
+        w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true });
+        Assert.True(w.Hunter.VY > 0, "no further jump after coyote and double-jump are spent");
     }
 
     [Fact]

@@ -13,6 +13,9 @@ public static class Tuning
     public const float Gravity = 2400;
     public const float MaxFallSpeed = 1500;
     public const float JumpSpeed = 1000;
+    public const float DoubleJumpSpeed = 950;
+    public const float WallKickSpeedX = 600;
+    public const float WallKickSpeedY = 950;
     public const float JumpCutSpeed = 300;
 
     public const float RunSpeed = 600;
@@ -24,6 +27,8 @@ public static class Tuning
 
     public const int CoyoteTicks = 6;
     public const int JumpBufferTicks = 6;
+    public const int WallKickGraceTicks = 6;
+    public const float CornerCorrectionPx = 12;
     public const int DropThroughTicks = 10;
     public const float DropThroughKick = 100;
 
@@ -36,6 +41,8 @@ public static class Tuning
     public const float PulseSpeed = 2400;
     public const float PulseDamage = 10;
     public const int PulseFireInterval = 6;
+    public const float AirRecoil = 240;
+    public const float GroundRecoil = 25;
     public const float MuzzleDistance = 50;
     public const int MuzzleFlashTicks = 3;
     public const int ProjectilePoolSize = 32;
