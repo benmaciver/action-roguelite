@@ -85,4 +85,11 @@ public static class Tuning
     public const int EnemyProjectilePoolSize = 32;
     public const float EnemyShotSpeed = 420;
     public const int EnemyTelegraphTicks = 30;
+
+    public const int SpawnTelegraphTicks = 45;
+    public const float MinSpawnDistanceFromHunter = 180;
+    public const float MaxSpawnDistanceFromHunter = 840;
+    public const int BaseSubWaveIntervalTicks = 240;
+    public const int MinSubWaveIntervalTicks = 90;
+    public const int SubWavesPerWave = 3;
 }
