@@ -21,6 +21,8 @@ public sealed class SimulationWorld
     public long TickCount { get; private set; }
     public TileMap Map => _map;
     public bool IsRunOver { get; private set; }
+    /// <summary>When true, Flow is held constant (used during Upgrade Draft and room transitions).</summary>
+    public bool FlowFrozen { get; set; }
 
     /// <summary>Raised when the hunter takes a hit (drives vignette, flash, blink, sound).</summary>
     public event Action? HunterHit;
@@ -30,6 +32,8 @@ public sealed class SimulationWorld
     public event Action<float, float, float, float>? EnemyHit;
     /// <summary>Raised when an enemy is killed: (centerX, centerY, dirX, dirY).</summary>
     public event Action<float, float, float, float>? EnemyKilled;
+    /// <summary>Raised when the hunter fires: (pitch in [-1, 1], volume in [0, 1]), scaling with Flow.</summary>
+    public event Action<float, float>? ShotFired;
 
     /// <summary>Damages the hunter: Shield absorbs first, overflow hits Health. Ignored while invulnerable.</summary>
     public void DamageHunter(float amount) => ApplyDamage(amount, false);
@@ -42,6 +46,8 @@ public sealed class SimulationWorld
         var absorbed = Math.Min(h.Shield, amount);
         h.Shield -= absorbed;
         h.Health = Math.Max(0, h.Health - (amount - absorbed));
+        if (!FlowFrozen)
+            h.Flow = Math.Max(0f, h.Flow - Tuning.FlowHitLoss);
         _sinceHit = 0;
         _invuln = Tuning.InvulnerabilityTicks;
         h.Invulnerable = true;
@@ -76,6 +82,26 @@ public sealed class SimulationWorld
             h.Grounded = true;
             _coyote = Tuning.CoyoteTicks;
         }
+    }
+
+    void UpdateFlow()
+    {
+        if (FlowFrozen) return;
+        var h = Hunter;
+        var speed = MathF.Abs(h.VX);
+        var gain = 0f;
+        if (speed >= Tuning.FlowMinMoveSpeed)
+        {
+            var ratio = Math.Min(speed / Tuning.RunSpeed, 1.5f);
+            gain += ratio * Tuning.FlowSpeedGainPerSecond;
+        }
+        if (!h.Grounded)
+            gain += Tuning.FlowAirGainPerSecond;
+
+        if (gain > 0f)
+            h.Flow = Math.Min(Tuning.MaxFlow, h.Flow + gain * Tuning.Dt);
+        else
+            h.Flow = Math.Max(0f, h.Flow - Tuning.FlowDecayPerSecond * Tuning.Dt);
     }
 
     /// <summary>The fixed projectile pool (active and free slots).</summary>
@@ -197,6 +223,8 @@ public sealed class SimulationWorld
             h.VY = -Tuning.WallKickSpeedY;
             h.CanDoubleJump = true;
             _buffer = 0; _wallGrace = 0;
+            if (!FlowFrozen)
+                h.Flow = Math.Min(Tuning.MaxFlow, h.Flow + Tuning.FlowWallKickBonus);
         }
         else if (_buffer > 0 && !h.Grounded && h.CanDoubleJump)
         {
@@ -234,6 +262,7 @@ public sealed class SimulationWorld
             else if (_wallGrace > 0) _wallGrace--;
         }
         UpdateVitals();
+        UpdateFlow();
 
         UpdateProjectiles();
         UpdateEnemyProjectiles();
@@ -427,8 +456,10 @@ public sealed class SimulationWorld
         if (MuzzleFlashTicks > 0) MuzzleFlashTicks--;
         if (_fireCooldown > 0) _fireCooldown--;
         if (!input.Fire || _fireCooldown > 0) return;
-        _fireCooldown = Tuning.PulseFireInterval;
+        var flow = Hunter.Flow;
+        _fireCooldown = Math.Max(1, (int)MathF.Round(Tuning.PulseFireInterval / (1f + Tuning.FlowReloadBonus * flow)));
         ShotsFired++;
+        ShotFired?.Invoke(-0.15f + 0.65f * flow, 0.45f + 0.55f * flow);
         if (Hunter.Grounded)
         {
             Hunter.VX -= Aim.X * Tuning.GroundRecoil;
@@ -454,7 +485,7 @@ public sealed class SimulationWorld
         slot.Y = slot.PrevY = my;
         slot.VX = Aim.X * Tuning.PulseSpeed;
         slot.VY = Aim.Y * Tuning.PulseSpeed;
-        slot.Damage = Tuning.PulseDamage;
+        slot.Damage = Tuning.PulseDamage * (1f + Tuning.FlowDamageBonus * flow);
     }
 
     void UpdateProjectiles()
