@@ -26,4 +26,11 @@ public static class Tuning
     public const int JumpBufferTicks = 6;
     public const int DropThroughTicks = 10;
     public const float DropThroughKick = 100;
+
+    public const float MaxHealth = 100;
+    public const float MaxShield = 50;
+    public const int ShieldRechargeDelayTicks = 180;
+    public const float ShieldRechargePerSecond = 25;
+    public const int InvulnerabilityTicks = 60;
+    public const float PitDamage = 10;
 }

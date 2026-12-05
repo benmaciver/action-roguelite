@@ -10,4 +10,8 @@ public sealed class HunterState
     public float VX { get; internal set; }
     public float VY { get; internal set; }
     public bool Grounded { get; internal set; }
+    public float Shield { get; internal set; }
+    public float Health { get; internal set; }
+    /// <summary>True during post-hit invulnerability (renderer blinks the hunter).</summary>
+    public bool Invulnerable { get; internal set; }
 }
