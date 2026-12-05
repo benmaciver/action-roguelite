@@ -194,4 +194,24 @@ public class HealthShieldTests
         Assert.True(w.Hunter.Invulnerable);
         Assert.Equal(Tuning.MaxShield - 10 - Tuning.PitDamage, w.Hunter.Shield, 0.001);
     }
+
+    [Fact]
+    public void Pit_damage_does_not_trigger_at_exact_bottom_boundary()
+    {
+        // Height = 8 => bottom = 9 * 60 = 540. Falling from row 1 (Y = 120) hits Y == 540.0f at tick 35.
+        var w = Build(
+            "..........",
+            "..@.......",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........");
+        w.Run(35, Idle);
+        Assert.Equal((w.Map.Height + 1) * Tuning.TileSize, w.Hunter.Y);
+        Assert.Equal(Tuning.MaxShield, w.Hunter.Shield);
+        w.Tick(Idle);
+        Assert.Equal(Tuning.MaxShield - Tuning.PitDamage, w.Hunter.Shield, 0.001);
+    }
 }

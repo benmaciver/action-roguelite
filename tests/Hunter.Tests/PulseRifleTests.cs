@@ -127,8 +127,11 @@ public class PulseRifleTests
         var w = Build(Corridor);
         Assert.Equal(0, w.MuzzleFlashTicks);
         w.Tick(Shoot(1, 0));
+        Assert.Equal(-Tuning.GroundRecoil, w.Hunter.VX, 0.01f);
         Assert.True(w.MuzzleFlashTicks > 0);
         w.Run(Tuning.MuzzleFlashTicks, Idle);
+        Assert.Equal(0, w.MuzzleFlashTicks);
+        w.Tick(Idle);
         Assert.Equal(0, w.MuzzleFlashTicks);
     }
 
@@ -166,6 +169,113 @@ public class PulseRifleTests
 
         Assert.True(sawBelowFloorActive);
         Assert.False(p.Active);
+    }
+
+    [Fact]
+    public void Projectile_stays_active_at_exact_bottom_boundary_and_deactivates_past_it()
+    {
+        // Height = 10 => bottom = 11 * 60 = 660.
+        // Standing on row 2 (Y = 180, centerY = 140), Aim(0.6, 0.8) => muzzleY = 180, VY = 1920 (32 px/tick).
+        // After 15 ticks: Y = 180 + 15 * 32 = 660 == bottom.
+        var w = Build(
+            "....................",
+            "....................",
+            ".@..................",
+            ".#..................",
+            "....................",
+            "....................",
+            "....................",
+            "....................",
+            "....................",
+            "....................");
+        w.Run(20, Idle);
+        w.Tick(Shoot(0.6f, 0.8f));
+        var p = Assert.Single(w.Projectiles, proj => proj.Active);
+
+        w.Run(15, new InputSnapshot { AimX = 0.6f, AimY = 0.8f });
+        Assert.Equal((w.Map.Height + 1) * Tuning.TileSize, p.Y, 0.01f);
+        Assert.True(p.Active);
+
+        w.Tick(new InputSnapshot { AimX = 0.6f, AimY = 0.8f });
+        Assert.False(p.Active);
+    }
+
+    [Fact]
+    public void Projectile_misses_enemy_outside_half_width_and_emits_unit_diagonal_hit_direction()
+    {
+        var w = Build(Corridor);
+        w.Run(20, Idle);
+        // Walker at X = hunter.X + 40 (> Width/2=20, < Width*2=80); shooting straight up must miss
+        var walker = w.SpawnWalker(w.Hunter.X + 40f, 3 * Tuning.TileSize);
+        w.Tick(Shoot(0, -1));
+        w.Run(10, new InputSnapshot { AimY = -1 });
+        Assert.Equal(walker.MaxHealth, walker.Health);
+
+        // Diagonal shot at a Drone must emit unit-length (dirX, dirY)
+        var drone = w.SpawnDrone(w.Hunter.X + 90f, w.Hunter.Y - Tuning.HunterHeight / 2f - 120f + Tuning.DroneHeight / 2f);
+        var hits = new List<(float DirX, float DirY)>();
+        w.EnemyHit += (_, _, dx, dy) => hits.Add((dx, dy));
+
+        w.Tick(Shoot(0.6f, -0.8f));
+        for (var i = 0; i < 15 && hits.Count == 0; i++)
+            w.Tick(new InputSnapshot { AimX = 0.6f, AimY = -0.8f });
+
+        Assert.Single(hits);
+        Assert.Equal(0.6f, hits[0].DirX, 0.01f);
+        Assert.Equal(-0.8f, hits[0].DirY, 0.01f);
+        _ = drone;
+    }
+
+    [Fact]
+    public void Projectile_respects_solid_wall_distance_within_same_tick_for_horizontal_and_vertical_shots()
+    {
+        // Horizontal: wall at col 4 (X = 240). Hunter at col 1 (X = 90), muzzle at 140 -> hits wall on tick 3 (220 -> 260).
+        var hFront = Build(
+            "..........",
+            "....#.....",
+            ".@..#.....",
+            "##########");
+        hFront.Run(20, Idle);
+        var frontWalker = hFront.SpawnWalker(245f, 3 * Tuning.TileSize); // [225..265], front edge 225 < wall 240
+        hFront.Tick(Shoot(1, 0));
+        hFront.Run(5, new InputSnapshot { AimX = 1 });
+        Assert.True(frontWalker.Health < frontWalker.MaxHealth, "enemy in front of wall within same step should be hit");
+
+        var hBehind = Build(
+            "..........",
+            "....#.....",
+            ".@..#.....",
+            "##########");
+        hBehind.Run(20, Idle);
+        var behindWalker = hBehind.SpawnWalker(278f, 3 * Tuning.TileSize); // [258..298], front edge 258 > wall 240
+        hBehind.Tick(Shoot(1, 0));
+        hBehind.Run(5, new InputSnapshot { AimX = 1 });
+        Assert.Equal(behindWalker.MaxHealth, behindWalker.Health);
+
+        // Vertical: wall at row 1 (Y = 60..120). Hunter at col 4 (X = 270, Y = 240, centerY = 200), muzzleY = 150 -> hits wall on tick 1 (150 -> 110).
+        var vFront = Build(
+            "..........",
+            "....#.....",
+            "..........",
+            "....@.....",
+            "##########");
+        vFront.Run(20, Idle);
+        var frontDrone = vFront.SpawnDrone(vFront.Hunter.X, 148f); // [112..148], bottom 148 > wall 120
+        vFront.Tick(Shoot(0, -1));
+        vFront.Run(3, new InputSnapshot { AimY = -1 });
+        Assert.True(frontDrone.Health < frontDrone.MaxHealth, "enemy in front of ceiling within same step should be hit");
+
+        var vBehind = Build(
+            "..........",
+            "....#.....",
+            "..........",
+            "....@.....",
+            "##########");
+        vBehind.Run(20, Idle);
+        var behindDrone = vBehind.SpawnDrone(vBehind.Hunter.X, 114f); // [78..114], bottom 114 < wall 120
+        vBehind.Tick(Shoot(0, -1));
+        vBehind.Run(3, new InputSnapshot { AimY = -1 });
+        Assert.Equal(behindDrone.MaxHealth, behindDrone.Health);
     }
 
     [Fact]

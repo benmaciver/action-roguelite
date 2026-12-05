@@ -77,6 +77,9 @@ public class WalkerTests
         w.EnemyKilled += (x, y, dx, dy) => kills.Add((x, y, dx, dy));
 
         var shootRight = new InputSnapshot { Fire = true, AimX = 1, AimY = 0 };
+        Assert.Equal(0, walker.HitFlashTicks);
+        w.Tick(Idle);
+        Assert.Equal(0, walker.HitFlashTicks);
         w.Tick(shootRight);
         // Step until the first shot hits
         for (var i = 0; i < 20 && hits.Count == 0; i++)
@@ -94,6 +97,7 @@ public class WalkerTests
         Assert.Equal(3, hits.Count);
         Assert.Single(kills);
         Assert.True(kills[0].DirX > 0.9f);
+        Assert.Equal(walker.Y - walker.Height / 2f, kills[0].Y, 0.01f);
     }
 
     [Fact]
@@ -172,5 +176,53 @@ public class WalkerTests
         w.Tick(Idle);
 
         Assert.Equal(0f, walker.VX);
+    }
+
+    [Fact]
+    public void Walker_falls_with_gravity_and_approaches_wall_up_to_half_width()
+    {
+        var w = Build(
+            "................",
+            "..@.............",
+            "#####.#.........",
+            "#####.#.........",
+            "#####.##########");
+        w.Run(20, Idle);
+        // Wall at col 6 spans [360, 420]. Spawn walker at X = 420 + 35 = 455 (gap = 35px > Width/2=20, < Width*2=80)
+        // and airborne at Y = 2 * TileSize so it falls with gravity on tick 1.
+        var startX = 7 * Tuning.TileSize + 35f;
+        var walker = w.SpawnWalker(startX, 2 * Tuning.TileSize);
+
+        w.Tick(Idle);
+
+        Assert.Equal(Tuning.Gravity * Tuning.Dt, walker.VY, 0.01f);
+        w.Run(15, Idle);
+        Assert.True(walker.X < startX, "walker should approach wall within Width*2f");
+    }
+
+    [Fact]
+    public void Walker_remains_alive_at_exact_bottom_boundary_and_dies_past_it()
+    {
+        // Height = 8 => bottom = 9 * 60 = 540. Falling from Y = 120 hits Y == 540.0f at tick 35.
+        var w = Build(
+            "..........",
+            "..@.......",
+            "###.......",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(6 * Tuning.TileSize, 2 * Tuning.TileSize);
+
+        w.Run(35, Idle);
+        Assert.Equal((w.Map.Height + 1) * Tuning.TileSize, walker.Y);
+        Assert.True(walker.Alive);
+        Assert.Single(w.Enemies);
+
+        w.Tick(Idle);
+        Assert.False(walker.Alive);
+        Assert.Empty(w.Enemies);
     }
 }

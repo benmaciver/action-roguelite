@@ -318,4 +318,169 @@ public class DroneTurretBruteTests
         Assert.Equal(Tuning.MaxShield, w.Hunter.Shield);
         Assert.Empty(w.EnemyProjectiles.Where(p => p.Active));
     }
+
+    [Fact]
+    public void Drone_starts_telegraph_at_half_fire_interval_accelerates_at_drone_accel_and_caps_at_drone_speed()
+    {
+        var w = Build(AirArena);
+        w.Run(20, Idle);
+        var drone = w.SpawnDrone(10 * Tuning.TileSize, 3 * Tuning.TileSize);
+
+        w.Tick(Idle);
+        Assert.Equal(Tuning.DroneAccel * Tuning.Dt, MathF.Abs(drone.VX), 0.05f);
+
+        w.Run(Tuning.DroneFireInterval / 2 - 1, Idle);
+        var speed20 = MathF.Sqrt(drone.VX * drone.VX + drone.VY * drone.VY);
+        Assert.InRange(speed20, Tuning.DroneSpeed * 0.9f, Tuning.DroneSpeed + 0.01f);
+        Assert.Equal(0, drone.TelegraphTicks);
+
+        w.Tick(Idle);
+        Assert.Equal(Tuning.EnemyTelegraphTicks, drone.TelegraphTicks);
+    }
+
+    [Fact]
+    public void Drone_passes_through_narrow_vertical_gap_and_approaches_wall_to_half_width()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "####.#####",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "....@.....",
+            "##########");
+        w.Run(20, Idle);
+        var gapDrone = w.SpawnDrone(4.5f * Tuning.TileSize, 1.5f * Tuning.TileSize);
+
+        w.Run(90, Idle);
+        Assert.True(gapDrone.Y > 3 * Tuning.TileSize, "drone should pass through 1-tile gap using half-width");
+
+        var wWall = Build(
+            "................",
+            "..@.............",
+            "#####.#.........",
+            "#####.#.........",
+            "#####.##########");
+        wWall.Run(20, Idle);
+        var startX = 7 * Tuning.TileSize + 35f;
+        var wallDrone = wWall.SpawnDrone(startX, 2 * Tuning.TileSize);
+
+        wWall.Run(15, Idle);
+        Assert.True(wallDrone.X < startX, "drone should approach wall within Width*2f");
+    }
+
+    [Fact]
+    public void Turret_directly_above_hunter_fires_downward_from_center_y()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "....@.....",
+            "##########");
+        w.Run(20, Idle);
+        var turret = w.SpawnTurret(w.Hunter.X, 1 * Tuning.TileSize + Tuning.TurretHeight);
+
+        Projectile? shot = null;
+        for (var i = 0; i < 120 && shot == null; i++)
+        {
+            w.Tick(Idle);
+            shot = w.EnemyProjectiles.FirstOrDefault(p => p.Active);
+        }
+
+        Assert.NotNull(shot);
+        Assert.False(float.IsNaN(shot!.VX));
+        Assert.False(float.IsNaN(shot.VY));
+        Assert.True(shot.VY > 0f);
+        Assert.Equal(turret.Y - turret.Height / 2f, shot.PrevY, 0.01f);
+    }
+
+    [Fact]
+    public void Enemy_projectile_stays_active_through_pit_and_right_column_and_deactivates_past_bottom()
+    {
+        // Downward shot through an open pit: stays active at exact bottom = (Height + 1) * TileSize, deactivates next tick
+        var pitMap = Build(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "....@.....",
+            "....#.....");
+        pitMap.Run(20, Idle);
+        var stepPerTick = Tuning.EnemyShotSpeed * Tuning.Dt; // 7f
+        var flights = 40;
+        var bottom = (pitMap.Map.Height + 1) * Tuning.TileSize;
+        var turretX = pitMap.Hunter.X + Tuning.TileSize; // over open pit at col 5
+        var turretCenterY = bottom - stepPerTick * flights;
+        pitMap.SpawnTurret(turretX, turretCenterY + Tuning.TurretHeight / 2f);
+
+        // Move hunter to col 5 briefly? Instead, place turret over col 5 and hunter at col 5?
+        // Simpler: place turret at col 5, hunter on col 4, turret aims diagonally? No, we want pure vertical shot!
+        // Put hunter at col 5 on a one-way platform '=' so hunter can stand there and run off to col 4!
+        var oneWayPit = Build(
+            "..........",
+            "..........",
+            "..........",
+            "..........",
+            "....@.....",
+            "....=.....");
+        oneWayPit.Run(20, Idle);
+        var pitBottom = (oneWayPit.Map.Height + 1) * Tuning.TileSize;
+        var pitTurretCenterY = pitBottom - stepPerTick * flights;
+        oneWayPit.SpawnTurret(oneWayPit.Hunter.X, pitTurretCenterY + Tuning.TurretHeight / 2f);
+
+        Projectile? downShot = null;
+        for (var i = 0; i < 100 && downShot == null; i++)
+        {
+            oneWayPit.Tick(Idle);
+            downShot = oneWayPit.EnemyProjectiles.FirstOrDefault(p => p.Active);
+        }
+        Assert.NotNull(downShot);
+
+        // Move hunter horizontally out of the vertical shot's path
+        for (var t = 0; t < flights; t++)
+            oneWayPit.Tick(Right);
+
+        Assert.True(downShot!.Active, $"projectile should still be active at exact bottom (Y={downShot.Y})");
+        Assert.Equal(pitBottom, downShot.Y, 0.01f);
+
+        oneWayPit.Tick(Right);
+        Assert.False(downShot.Active, "projectile should deactivate past map bottom");
+
+        // Horizontal shot into rightmost empty column (col = Width - 1) must stay active past (Width - 1) * TileSize
+        var rightRoom = Build(
+            "..........",
+            "..........",
+            ".......@..",
+            ".......###");
+        rightRoom.Run(20, Idle);
+        var hx = rightRoom.Hunter.X;
+        var hy = rightRoom.Hunter.Y - Tuning.HunterHeight / 2f;
+        rightRoom.SpawnTurret(hx - Tuning.TileSize, hy + Tuning.TurretHeight / 2f);
+
+        Projectile? rightShot = null;
+        for (var i = 0; i < 100 && rightShot == null; i++)
+        {
+            rightRoom.Tick(Idle);
+            rightShot = rightRoom.EnemyProjectiles.FirstOrDefault(p => p.Active);
+        }
+        Assert.NotNull(rightShot);
+
+        var sawInLastColumn = false;
+        rightRoom.Tick(Jump);
+        for (var t = 0; t < 120 && rightShot!.Active; t++)
+        {
+            rightRoom.Tick(new InputSnapshot { JumpHeld = true });
+            if (rightShot.X > (rightRoom.Map.Width - 1) * Tuning.TileSize && rightShot.Active)
+                sawInLastColumn = true;
+        }
+        Assert.True(sawInLastColumn, "enemy projectile should remain active in the rightmost empty column");
+        _ = pitMap;
+    }
 }
