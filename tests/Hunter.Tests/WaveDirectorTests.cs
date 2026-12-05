@@ -288,4 +288,306 @@ public class WaveDirectorTests
 
         Assert.True(turretSpawns > 0, "Expected at least one Turret spawn across test seeds");
     }
+
+    [Fact]
+    public void SubWave_timer_schedules_next_subwave_on_exact_interval_tick()
+    {
+        var rows = new string[12];
+        for (var r = 0; r < 12; r++)
+        {
+            if (r == 0 || r == 11)
+                rows[r] = new string('#', 20);
+            else if (r == 7)
+                rows[r] = "#####...............";
+            else if (r == 9)
+                rows[r] = ".@..#...............";
+            else if (r is >= 8 and <= 10)
+                rows[r] = "....#...............";
+            else
+                rows[r] = "....................";
+        }
+        var map = TileMap.Parse(rows, out var spawn);
+        var w = new SimulationWorld(map, spawn, seed: 10);
+
+        w.StartWave();
+        Assert.NotEmpty(w.PendingSpawns);
+
+        // First sub-wave materializes at SpawnTelegraphTicks; enemies stay alive in outer room
+        w.Run(Tuning.BaseSubWaveIntervalTicks - 1, Idle);
+        Assert.NotEmpty(w.Enemies);
+        Assert.Empty(w.PendingSpawns);
+
+        // Next sub-wave must be scheduled on exact BaseSubWaveIntervalTicks tick
+        w.Tick(Idle);
+        Assert.NotEmpty(w.PendingSpawns);
+    }
+
+    [Fact]
+    public void Too_narrow_map_spawns_nothing_while_single_interior_column_map_spawns_via_last_resort()
+    {
+        var tooNarrow = TileMap.Parse(new[]
+        {
+            "##",
+            "@.",
+            "..",
+            "##",
+        }, out var narrowSpawn);
+        var wNarrow = new SimulationWorld(tooNarrow, narrowSpawn, seed: 1);
+        wNarrow.StartWave();
+        Assert.Empty(wNarrow.PendingSpawns);
+
+        var singleInterior = TileMap.Parse(new[]
+        {
+            "#.#",
+            "#@#",
+            "#.#",
+            "###",
+        }, out var singleSpawn);
+        var wSingle = new SimulationWorld(singleInterior, singleSpawn, seed: 1);
+        wSingle.StartWave();
+        Assert.NotEmpty(wSingle.PendingSpawns);
+        foreach (var p in wSingle.PendingSpawns)
+            Assert.Equal(1.5f * Tuning.TileSize, p.X);
+    }
+
+    [Fact]
+    public void Void_map_too_shallow_for_drones_spawns_no_enemies_across_tiers()
+    {
+        var voidMap = TileMap.Parse(new[]
+        {
+            "..........",
+            "..........",
+            "..........",
+            "@.........",
+        }, out var spawn);
+
+        for (var seed = 1; seed <= 10; seed++)
+        {
+            var early = new SimulationWorld(voidMap, spawn, seed);
+            early.StartWave();
+            Assert.Empty(early.PendingSpawns);
+
+            var late = new SimulationWorld(voidMap, spawn, seed);
+            late.StartWave();
+            late.Run(120 * Tuning.TickRate, Idle);
+            late.StartWave(waveNumber: 2);
+            Assert.Empty(late.PendingSpawns);
+        }
+    }
+
+    [Fact]
+    public void Walker_spawns_on_thick_floor_with_two_tiles_of_empty_headroom()
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "..........",
+            "..........",
+            "@.........",
+            "##########",
+            "##########",
+        }, out var spawn);
+
+        var walkerSpawns = 0;
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed);
+            w.StartWave();
+            foreach (var p in w.PendingSpawns)
+            {
+                if (p.Kind == EnemyKind.Walker)
+                {
+                    walkerSpawns++;
+                    Assert.Equal(3 * Tuning.TileSize, p.Y);
+                }
+            }
+        }
+        Assert.True(walkerSpawns > 0);
+    }
+
+    [Fact]
+    public void Drone_spawns_only_in_two_tile_empty_space_at_expected_height()
+    {
+        // Only row 2 and row 3 are empty in interior cols; row 1 and row 4 are solid,
+        // so only chosenRow == 3 is valid (row 2 has solid at row - 1 == 1).
+        var map = TileMap.Parse(new[]
+        {
+            "............",
+            ".##########.",
+            "@...........",
+            "............",
+            ".##########.",
+            "............",
+        }, out var spawn);
+
+        var droneSpawns = 0;
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed);
+            w.StartWave();
+            foreach (var p in w.PendingSpawns)
+            {
+                if (p.Kind != EnemyKind.Drone) continue;
+                droneSpawns++;
+                var col = (int)MathF.Floor(p.X / Tuning.TileSize);
+                var chosenRow = (int)MathF.Round(p.Y / Tuning.TileSize) - 1;
+                Assert.Equal(3, chosenRow);
+                Assert.Equal(4 * Tuning.TileSize, p.Y);
+                Assert.Equal(Tile.Empty, map[col, chosenRow]);
+                Assert.Equal(Tile.Empty, map[col, chosenRow - 1]);
+            }
+        }
+        Assert.True(droneSpawns > 0, "Expected at least one Drone spawn");
+    }
+
+    [Fact]
+    public void Turret_spawns_against_left_and_right_walls_and_skips_bottom_row()
+    {
+        // Vertical pillar at col 4 (rows 1..2) gives col 3 a right wall and col 5 a left wall,
+        // with no ceiling above empty tiles in col 4.
+        var wallMap = TileMap.Parse(new[]
+        {
+            "..........",
+            "@...#.....",
+            "....#.....",
+            "..........",
+        }, out var wallSpawn);
+
+        var leftWallCount = 0;
+        var rightWallCount = 0;
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var w = new SimulationWorld(wallMap, wallSpawn, seed);
+            w.StartWave();
+            w.Run(120 * Tuning.TickRate, Idle);
+            w.StartWave(waveNumber: 2);
+            foreach (var p in w.PendingSpawns)
+            {
+                if (p.Kind != EnemyKind.Turret) continue;
+                var col = (int)MathF.Floor(p.X / Tuning.TileSize);
+                if (col == 5)
+                {
+                    leftWallCount++;
+                    Assert.Equal(5 * Tuning.TileSize + Tuning.TurretWidth / 2f, p.X);
+                }
+                else
+                {
+                    Assert.Equal(3, col);
+                    rightWallCount++;
+                    Assert.Equal(4 * Tuning.TileSize - Tuning.TurretWidth / 2f, p.X);
+                }
+            }
+        }
+        Assert.True(leftWallCount > 0, "Expected at least one Turret on left wall");
+        Assert.True(rightWallCount > 0, "Expected at least one Turret on right wall");
+
+        // Wall only at bottom row (row == Height - 1 == 3); rows 1..2 have no adjacent solid tiles
+        var bottomWallOnlyMap = TileMap.Parse(new[]
+        {
+            "..........",
+            "@.........",
+            "..........",
+            "....#.....",
+        }, out var bottomSpawn);
+
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var w = new SimulationWorld(bottomWallOnlyMap, bottomSpawn, seed);
+            w.StartWave();
+            w.Run(120 * Tuning.TickRate, Idle);
+            w.StartWave(waveNumber: 2);
+            Assert.DoesNotContain(w.PendingSpawns, p => p.Kind == EnemyKind.Turret);
+        }
+    }
+
+    [Fact]
+    public void Fallback_placement_uses_far_column_at_maxCol_and_respects_exact_min_distance_boundary()
+    {
+        // Hunter at col 0 (x = 30); Pass 1 maxOffset = 14 only reaches col 14.
+        // Col 2 is valid but < MinSpawnDistanceFromHunter (last resort only).
+        // Cols 3..17 are solid; only col 18 (maxCol) is valid beyond MinSpawnDistanceFromHunter.
+        var farMap = TileMap.Parse(new[]
+        {
+            "....................",
+            "@.################..",
+            "#.################..",
+            "#.##################",
+        }, out var farSpawn);
+
+        var maxColHits = 0;
+        for (var seed = 1; seed <= 15; seed++)
+        {
+            var w = new SimulationWorld(farMap, farSpawn, seed);
+            w.StartWave();
+            Assert.NotEmpty(w.PendingSpawns);
+            foreach (var p in w.PendingSpawns)
+            {
+                if (p.X == 18.5f * Tuning.TileSize)
+                    maxColHits++;
+            }
+        }
+        Assert.True(maxColHits > 0, "Expected fallback pass to reach maxCol (col 18)");
+
+        // Hunter at col 1 (x = 90); col 4 center is 270 -> exact distance 180 == MinSpawnDistanceFromHunter.
+        // Col 2 is valid (< 180, last resort only); cols 1, 3, 5, 6 are solid.
+        var boundaryMap = TileMap.Parse(new[]
+        {
+            "........",
+            "##.#.###",
+            "#@.#.###",
+            "########",
+        }, out var boundarySpawn);
+
+        // Across seeds 1..10, Pass 1 misses col 4 on some seeds and Pass 2 must still accept col 4
+        for (var seed = 1; seed <= 10; seed++)
+        {
+            var w = new SimulationWorld(boundaryMap, boundarySpawn, seed);
+            w.StartWave();
+            Assert.All(w.PendingSpawns, p => Assert.Equal(4, (int)MathF.Floor(p.X / Tuning.TileSize)));
+        }
+    }
+
+    [Fact]
+    public void Fallback_pass_exhaustion_is_deterministic_for_pass1_and_pass2()
+    {
+        // Pass 1 fails all 32 attempts (cols 1..17 solid); Pass 2 picks among cols 18..25
+        var pass1FailMap = TileMap.Parse(new[]
+        {
+            "...........................",
+            "@################..........",
+            "#################..........",
+            "###########################",
+        }, out var pass1Spawn);
+
+        var w1 = new SimulationWorld(pass1FailMap, pass1Spawn, seed: 2);
+        w1.StartWave();
+        Assert.Equal(2, w1.PendingSpawns.Count);
+        var w1Snapshot = w1.PendingSpawns.Select(p => (p.Kind, p.X, p.Y)).ToList();
+        Assert.Equal((EnemyKind.Turret, 1042f, 172f), w1Snapshot[1]);
+
+        var w1Repeat = new SimulationWorld(pass1FailMap, pass1Spawn, seed: 2);
+        w1Repeat.StartWave();
+        Assert.Equal(w1Snapshot, w1Repeat.PendingSpawns.Select(p => (p.Kind, p.X, p.Y)).ToList());
+
+        // Pass 1 and Pass 2 both fail all 32 attempts; Pass 3 places at col 2 (two valid floors)
+        var pass2FailMap = TileMap.Parse(new[]
+        {
+            "........",
+            "#.######",
+            "#.######",
+            "#.=#####",
+            "#.######",
+            "#.######",
+            "########",
+        }, out var pass2Spawn);
+        // Place hunter at col 1 (x = 90)
+        var w2 = new SimulationWorld(pass2FailMap, (1.5f * Tuning.TileSize, 2 * Tuning.TileSize), seed: 1);
+        w2.StartWave();
+        Assert.Equal(2, w2.PendingSpawns.Count);
+        var w2Snapshot = w2.PendingSpawns.Select(p => (p.Kind, p.X, p.Y)).ToList();
+        Assert.Equal((EnemyKind.Walker, 90f, 360f), w2Snapshot[0]);
+
+        var w2Repeat = new SimulationWorld(pass2FailMap, (1.5f * Tuning.TileSize, 2 * Tuning.TileSize), seed: 1);
+        w2Repeat.StartWave();
+        Assert.Equal(w2Snapshot, w2Repeat.PendingSpawns.Select(p => (p.Kind, p.X, p.Y)).ToList());
+    }
 }
