@@ -290,4 +290,29 @@ public class ChunkReachabilityTests
 
         Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 16));
     }
+
+    [Fact]
+    public void Returns_false_when_goal_is_reached_on_2501st_dequeued_state()
+    {
+        const int wallCol = 52;
+        const int width = 138;
+        var map = new TileMap(width, 18);
+        for (var c = 0; c < width; c++) map[c, 16] = Tile.Solid;
+        for (var c = 3; c <= wallCol; c++) map[c, 5] = Tile.Solid;
+        for (var r = 5; r <= 15; r++) map[wallCol, r] = Tile.Solid;
+        for (var c = 6; c < wallCol; c++)
+        {
+            map[c, 13] = Tile.OneWay;
+            map[c, 10] = Tile.OneWay;
+            map[c, 7] = Tile.OneWay;
+        }
+        // Ladder at col 1
+        map[1, 13] = Tile.OneWay;
+        map[1, 10] = Tile.OneWay;
+        map[1, 7] = Tile.OneWay;
+        // Top bridge at row 4
+        for (var c = 1; c <= wallCol + 1; c++) map[c, 4] = Tile.OneWay;
+
+        Assert.False(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 6));
+    }
 }

@@ -294,4 +294,28 @@ public class ModifierTests
         Assert.False(CanWallKickAfterLeavingWall(1, Tuning.WallKickGraceTicks + Tuning.WallKickGraceTicksPerStack + 2));
         Assert.True(CanWallKickAfterLeavingWall(2, Tuning.WallKickGraceTicks + Tuning.WallKickGraceTicksPerStack + 2));
     }
+
+    [Fact]
+    public void ModifierCatalog_GetGroup_maps_all_twelve_modifiers()
+    {
+        Assert.Equal(12, ModifierCatalog.All.Count);
+
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponDamage));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponFireRate));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponProjectileSpeed));
+
+        Assert.Equal(ModifierGroup.Flow, ModifierCatalog.GetGroup(ModifierKind.FlowGainRate));
+        Assert.Equal(ModifierGroup.Flow, ModifierCatalog.GetGroup(ModifierKind.FlowDecayReduction));
+        Assert.Equal(ModifierGroup.Flow, ModifierCatalog.GetGroup(ModifierKind.FlowMaxBonus));
+
+        Assert.Equal(ModifierGroup.Survival, ModifierCatalog.GetGroup(ModifierKind.ShieldRecharge));
+        Assert.Equal(ModifierGroup.Survival, ModifierCatalog.GetGroup(ModifierKind.ShieldCapacity));
+        Assert.Equal(ModifierGroup.Survival, ModifierCatalog.GetGroup(ModifierKind.HealthRestoreOnWaveClear));
+
+        Assert.Equal(ModifierGroup.AirRecoil, ModifierCatalog.GetGroup(ModifierKind.AirRecoilStrength));
+        Assert.Equal(ModifierGroup.AirRecoil, ModifierCatalog.GetGroup(ModifierKind.WallKickResetWindow));
+        Assert.Equal(ModifierGroup.AirRecoil, ModifierCatalog.GetGroup(ModifierKind.DoubleJumpHeight));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => ModifierCatalog.GetGroup((ModifierKind)999));
+    }
 }
