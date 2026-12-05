@@ -360,6 +360,149 @@ public class ChunkGeneratorTests
         }
     }
 
+    [Fact]
+    public void Tiered_arena_places_high_floating_platforms_above_tier_and_right_edge()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Arena, ChunkVariant.Tiered);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+        var stepRow = anchor - 1;
+        var tierRow = anchor - 2;
+
+        var tierStart = Enumerable.Range(0, ChunkGenerator.ChunkWidth).First(c => map[c, stepRow] == Tile.Solid);
+        var tierEnd = Enumerable.Range(tierStart, ChunkGenerator.ChunkWidth - tierStart)
+            .First(c => map[c, stepRow] != Tile.Solid);
+        var tierWidth = tierEnd - tierStart;
+        var expectedHighWidth = Math.Max(4, tierWidth - 4);
+
+        // Center high platform at [tierStart + 2 .. tierStart + 2 + expectedHighWidth), row = tierRow - 3
+        for (var c = tierStart + 2; c < tierStart + 2 + expectedHighWidth; c++)
+            Assert.Equal(Tile.OneWay, map[c, tierRow - 3]);
+        Assert.Equal(Tile.Empty, map[tierStart + 1, tierRow - 3]);
+        Assert.Equal(Tile.Empty, map[tierStart + 2 + expectedHighWidth, tierRow - 3]);
+
+        // Right-edge high platform at [ChunkWidth - 8 .. ChunkWidth - 4), row = anchor - 4
+        for (var c = ChunkGenerator.ChunkWidth - 8; c < ChunkGenerator.ChunkWidth - 4; c++)
+            Assert.Equal(Tile.OneWay, map[c, anchor - 4]);
+    }
+
+    [Fact]
+    public void Floating_platforms_arena_places_layered_low_and_high_platforms_above_floor()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Arena, ChunkVariant.FloatingPlatforms);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+
+        // Low platforms at cols 5..10 and (ChunkWidth - 11)..(ChunkWidth - 6), row in [anchor - 4, anchor - 3]
+        var lowRow = Enumerable.Range(anchor - 4, 2).First(r => map[5, r] == Tile.OneWay);
+        for (var c = 5; c < 11; c++)
+            Assert.Equal(Tile.OneWay, map[c, lowRow]);
+        for (var c = ChunkGenerator.ChunkWidth - 11; c < ChunkGenerator.ChunkWidth - 5; c++)
+            Assert.Equal(Tile.OneWay, map[c, lowRow]);
+
+        // High platform at cols 12..19, row in [anchor - 7, anchor - 6]
+        var highRow = Enumerable.Range(anchor - 7, 2).First(r => map[12, r] == Tile.OneWay);
+        for (var c = 12; c < 20; c++)
+            Assert.Equal(Tile.OneWay, map[c, highRow]);
+    }
+
+    [Fact]
+    public void Cover_bunker_arena_places_right_cover_block_and_right_overhead_catwalk()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Arena, ChunkVariant.CoverBunker);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+
+        // Right cover block in cols 22..25 is 2 tiles tall (anchor - 2 and anchor - 1)
+        var rightCover = Enumerable.Range(22, 4).First(c => map[c, anchor - 2] == Tile.Solid);
+        Assert.Equal(Tile.Solid, map[rightCover + 1, anchor - 2]);
+        Assert.Equal(Tile.Solid, map[rightCover, anchor - 1]);
+
+        // Right overhead catwalk starts at midCover + 2 on row anchor - 5
+        var midCover = Enumerable.Range(15, 4).First(c => map[c, anchor - 1] == Tile.Solid);
+        for (var c = midCover + 2; c < midCover + 9; c++)
+            Assert.Equal(Tile.OneWay, map[c, anchor - 5]);
+        Assert.Equal(Tile.Empty, map[midCover + 1, anchor - 5]);
+    }
+
+    [Fact]
+    public void Twin_bridges_arena_places_symmetric_bridges_central_block_and_top_platform()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Arena, ChunkVariant.TwinBridges);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+        var bridgeRow = anchor - 3;
+
+        var leftBridgeCol = Enumerable.Range(5, 2).First(c => map[c, bridgeRow] == Tile.OneWay);
+        var bridgeLen = Enumerable.Range(leftBridgeCol, 10).TakeWhile(c => map[c, bridgeRow] == Tile.OneWay).Count();
+        var rightBridgeCol = ChunkGenerator.ChunkWidth - leftBridgeCol - bridgeLen;
+
+        for (var c = rightBridgeCol; c < rightBridgeCol + bridgeLen; c++)
+            Assert.Equal(Tile.OneWay, map[c, bridgeRow]);
+
+        // Central raised solid block at cols 14..17, row anchor - 2
+        for (var c = 14; c < 18; c++)
+            Assert.Equal(Tile.Solid, map[c, anchor - 2]);
+
+        // Top one-way platform at cols 12..19, row bridgeRow - 3
+        for (var c = 12; c < 20; c++)
+            Assert.Equal(Tile.OneWay, map[c, bridgeRow - 3]);
+    }
+
+    [Fact]
+    public void Wall_kick_shaft_places_right_wall_down_to_floor_and_exterior_safety_platform()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Traversal, ChunkVariant.WallKickShaft);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+
+        var shaftLeft = Enumerable.Range(11, 2).First(c => map[c, anchor - 3] == Tile.Solid);
+        var shaftRight = Enumerable.Range(shaftLeft + 4, 2).First(c => map[c, anchor - 1] == Tile.Solid);
+
+        // Right wall extends down to anchor - 1, and row below anchor remains Empty
+        Assert.Equal(Tile.Solid, map[shaftRight, anchor - 5]);
+        Assert.Equal(Tile.Solid, map[shaftRight, anchor - 1]);
+        Assert.Equal(Tile.Empty, map[shaftRight, anchor + 1]);
+
+        // Safety one-way platform is outside the shaft at [shaftRight + 2 .. shaftRight + 5], row anchor - 3
+        for (var c = shaftRight + 2; c < shaftRight + 6; c++)
+            Assert.Equal(Tile.OneWay, map[c, anchor - 3]);
+        Assert.Equal(Tile.Empty, map[shaftRight + 1, anchor - 3]);
+    }
+
+    [Fact]
+    public void Platform_chain_starts_inside_pit_above_floor_stays_within_pit_and_varies_row()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Traversal, ChunkVariant.PlatformChain);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+        const int pitStart = 5;
+        const int pitEnd = ChunkGenerator.ChunkWidth - 5;
+
+        // First platform starts at pitStart + 2 (col 7) on row anchor - 2; nothing over left/right solid ledges
+        Assert.Equal(Tile.OneWay, map[pitStart + 2, anchor - 2]);
+        for (var c = 0; c < pitStart; c++)
+            for (var r = 0; r < ChunkGenerator.ChunkHeight; r++)
+                Assert.NotEqual(Tile.OneWay, map[c, r]);
+        for (var c = pitEnd; c < ChunkGenerator.ChunkWidth; c++)
+            for (var r = 0; r < ChunkGenerator.ChunkHeight; r++)
+                Assert.NotEqual(Tile.OneWay, map[c, r]);
+
+        // Across seeds, verify second platform row matches expected delta direction (+delta, not -delta)
+        var secondRows = new List<int>();
+        for (var seed = 1; seed <= 10; seed++)
+        {
+            var cMap = ChunkGenerator.Generate(seed, ChunkKind.Traversal, ChunkVariant.PlatformChain).Map;
+            var firstEnd = Enumerable.Range(pitStart + 2, 6).First(c => cMap[c, anchor - 2] != Tile.OneWay);
+            var secondStart = Enumerable.Range(firstEnd, pitEnd - firstEnd)
+                .First(c => Enumerable.Range(anchor - 6, 6).Any(r => cMap[c, r] == Tile.OneWay));
+            var secondRow = Enumerable.Range(anchor - 6, 6).First(r => cMap[secondStart, r] == Tile.OneWay);
+            secondRows.Add(secondRow);
+        }
+        // For seed 2, delta is -2 so secondRow is anchor - 4 (12), whereas row - delta would clamp to anchor - 1 (15)
+        Assert.Equal(anchor - 4, secondRows[1]);
+    }
+
     static bool MapsEqual(TileMap a, TileMap b)
     {
         if (a.Width != b.Width || a.Height != b.Height) return false;
