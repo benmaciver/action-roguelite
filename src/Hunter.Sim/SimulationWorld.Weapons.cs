@@ -1,0 +1,196 @@
+namespace Hunter.Sim;
+
+public sealed partial class SimulationWorld
+{
+    readonly record struct ProjectileStep(Segment Segment, bool HitSolid, float HitX, float HitY, float MaxT);
+
+    void UpdateCombat(InputSnapshot input)
+    {
+        UpdateProjectiles();
+        UpdateEnemyProjectiles();
+        UpdateWeapon(input);
+        UpdateEnemies();
+    }
+
+    void SpawnEnemyProjectile(float x, float y, float dirX, float dirY, float damage)
+    {
+        var slot = Array.Find(_enemyProjectiles, proj => !proj.Active);
+        if (slot == null) return;
+        slot.Active = true;
+        slot.X = slot.PrevX = x;
+        slot.Y = slot.PrevY = y;
+        slot.VX = dirX * Tuning.EnemyShotSpeed;
+        slot.VY = dirY * Tuning.EnemyShotSpeed;
+        slot.Damage = damage;
+    }
+
+    ProjectileStep AdvanceProjectileSegment(Projectile proj)
+    {
+        proj.PrevX = proj.X;
+        proj.PrevY = proj.Y;
+        var segment = new Segment(proj.X, proj.Y, proj.X + proj.VX * Tuning.Dt, proj.Y + proj.VY * Tuning.Dt);
+        var hitSolid = Geometry2D.SegmentHitsSolid(_map, segment, out var hitX, out var hitY);
+        var segLen = segment.Length;
+        var maxT = hitSolid && segLen > 0.0001f
+            ? MathF.Sqrt((hitX - proj.X) * (hitX - proj.X) + (hitY - proj.Y) * (hitY - proj.Y)) / segLen
+            : 1f;
+        return new ProjectileStep(segment, hitSolid, hitX, hitY, maxT);
+    }
+
+    void UpdateEnemyProjectiles()
+    {
+        var tileSize = Tuning.TileSize;
+        var bottom = (_map.Height + 1) * tileSize;
+        var rightBound = (_map.Width + 1) * tileSize;
+        var hunterBox = Aabb.FromBottomCenter(Hunter.X, Hunter.Y, HalfWidth, Tuning.HunterHeight);
+
+        foreach (var proj in _enemyProjectiles)
+        {
+            if (!proj.Active) continue;
+            var step = AdvanceProjectileSegment(proj);
+
+            if (Geometry2D.SegmentHitsBox(step.Segment, hunterBox, out var hitT) && hitT < step.MaxT)
+            {
+                (proj.X, proj.Y) = step.Segment.PointAt(hitT);
+                proj.Active = false;
+                DamageHunter(proj.Damage);
+                continue;
+            }
+
+            if (step.HitSolid)
+            {
+                proj.X = step.HitX;
+                proj.Y = step.HitY;
+                proj.Active = false;
+                continue;
+            }
+
+            proj.X = step.Segment.EndX;
+            proj.Y = step.Segment.EndY;
+            if (proj.Y > bottom || proj.X < -tileSize || proj.X > rightBound || proj.Y < -tileSize)
+                proj.Active = false;
+        }
+    }
+
+    void UpdateWeapon(InputSnapshot input)
+    {
+        if (MuzzleFlashTicks > 0) MuzzleFlashTicks--;
+        if (_fireCooldown > 0) _fireCooldown--;
+        if (!input.Fire || _fireCooldown > 0) return;
+
+        var flow = Hunter.Flow;
+        var maxFlowStacks = Hunter.IsMaxFlow ? GetModifierStacks(ModifierKind.FlowMaxBonus) : 0;
+        var reloadMult = (1f + Tuning.FlowReloadBonus * flow + maxFlowStacks * Tuning.FlowMaxReloadBonusPerStack)
+            * (1f + GetModifierStacks(ModifierKind.WeaponFireRate) * Tuning.WeaponFireRatePerStack);
+        _fireCooldown = Math.Max(1, (int)MathF.Round(Tuning.PulseFireInterval / reloadMult));
+        ShotsFired++;
+        ShotFired?.Invoke(-0.15f + 0.65f * flow, 0.45f + 0.55f * flow);
+
+        if (Hunter.Grounded)
+        {
+            Hunter.VX -= Aim.X * Tuning.GroundRecoil;
+        }
+        else
+        {
+            var recoil = Tuning.AirRecoil * (1f + GetModifierStacks(ModifierKind.AirRecoilStrength) * Tuning.AirRecoilPerStack);
+            Hunter.VX -= Aim.X * recoil;
+            Hunter.VY = Math.Min(Hunter.VY - Aim.Y * recoil, Tuning.MaxFallSpeed);
+        }
+
+        var centerX = Hunter.X;
+        var centerY = Hunter.Y - Tuning.HunterHeight / 2f;
+        var muzzleX = centerX + Aim.X * Tuning.MuzzleDistance;
+        var muzzleY = centerY + Aim.Y * Tuning.MuzzleDistance;
+        MuzzleX = muzzleX;
+        MuzzleY = muzzleY;
+        MuzzleFlashTicks = Tuning.MuzzleFlashTicks;
+
+        var slot = Array.Find(_projectiles, proj => !proj.Active);
+        if (slot == null) return;
+        if (Geometry2D.SegmentHitsSolid(_map, new Segment(centerX, centerY, muzzleX, muzzleY), out _, out _)) return;
+
+        slot.Active = true;
+        slot.X = slot.PrevX = muzzleX;
+        slot.Y = slot.PrevY = muzzleY;
+        var projSpeed = Tuning.PulseSpeed * (1f + GetModifierStacks(ModifierKind.WeaponProjectileSpeed) * Tuning.WeaponProjectileSpeedPerStack);
+        slot.VX = Aim.X * projSpeed;
+        slot.VY = Aim.Y * projSpeed;
+        var dmgMult = (1f + Tuning.FlowDamageBonus * flow + maxFlowStacks * Tuning.FlowMaxDamageBonusPerStack)
+            * (1f + GetModifierStacks(ModifierKind.WeaponDamage) * Tuning.WeaponDamagePerStack);
+        slot.Damage = Tuning.PulseDamage * dmgMult;
+    }
+
+    void UpdateProjectiles()
+    {
+        var bottom = (_map.Height + 1) * Tuning.TileSize;
+        foreach (var proj in _projectiles)
+        {
+            if (!proj.Active) continue;
+            var step = AdvanceProjectileSegment(proj);
+
+            Enemy? hitEnemy = null;
+            var bestT = step.MaxT;
+            foreach (var enemy in _enemies)
+            {
+                if (!enemy.Alive) continue;
+                var enemyBox = Aabb.FromBottomCenter(enemy.X, enemy.Y, enemy.Width / 2f, enemy.Height);
+                if (Geometry2D.SegmentHitsBox(step.Segment, enemyBox, out var hitT) && hitT < bestT)
+                {
+                    bestT = hitT;
+                    hitEnemy = enemy;
+                }
+            }
+
+            if (hitEnemy != null)
+            {
+                ApplyProjectileHit(proj, hitEnemy, step.Segment, bestT);
+                continue;
+            }
+
+            if (step.HitSolid)
+            {
+                proj.X = step.HitX;
+                proj.Y = step.HitY;
+                proj.Active = false;
+                continue;
+            }
+
+            proj.X = step.Segment.EndX;
+            proj.Y = step.Segment.EndY;
+            if (proj.Y > bottom) proj.Active = false;
+        }
+    }
+
+    void ApplyProjectileHit(Projectile proj, Enemy hitEnemy, Segment segment, float hitT)
+    {
+        (proj.X, proj.Y) = segment.PointAt(hitT);
+        proj.Active = false;
+        var speed = MathF.Sqrt(proj.VX * proj.VX + proj.VY * proj.VY);
+        var dirX = speed > 0.0001f ? proj.VX / speed : 1f;
+        var dirY = speed > 0.0001f ? proj.VY / speed : 0f;
+        var kbScale = hitEnemy.Kind switch
+        {
+            EnemyKind.Turret => 0f,
+            EnemyKind.Brute => Tuning.BruteKnockbackMultiplier,
+            _ => 1f,
+        };
+        hitEnemy.VX += dirX * Tuning.WalkerHitKnockback * kbScale;
+        if (hitEnemy.Kind == EnemyKind.Drone)
+            hitEnemy.VY += dirY * Tuning.WalkerHitKnockback * kbScale;
+        hitEnemy.HitFlashTicks = Tuning.EnemyHitFlashTicks;
+        hitEnemy.Health = Math.Max(0, hitEnemy.Health - proj.Damage);
+        EnemyHit?.Invoke(proj.X, proj.Y, dirX, dirY);
+        if (hitEnemy.Health <= 0)
+        {
+            hitEnemy.Alive = false;
+            EnemyKilled?.Invoke(hitEnemy.X, hitEnemy.Y - hitEnemy.Height / 2f, dirX, dirY);
+        }
+    }
+
+    static Projectile[] CreatePool()
+    {
+        var pool = new Projectile[Tuning.ProjectilePoolSize];
+        for (var i = 0; i < pool.Length; i++) pool[i] = new Projectile();
+        return pool;
+    }
+}

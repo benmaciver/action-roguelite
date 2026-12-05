@@ -17,22 +17,22 @@ public sealed class ActionInput
 
     public InputSnapshot Sample(Vector2 hunterWorldCenter, CanvasViewport view, Camera2D camera)
     {
-        var k = Keyboard.GetState();
-        var m = Mouse.GetState();
-        var g = GamePad.GetState(PlayerIndex.One);
+        var keyboard = Keyboard.GetState();
+        var mouse = Mouse.GetState();
+        var gamepad = GamePad.GetState(PlayerIndex.One);
 
-        var mouseMoved = _hasMouseSample && (m.X != _prevMouseX || m.Y != _prevMouseY);
-        _prevMouseX = m.X;
-        _prevMouseY = m.Y;
+        var mouseMoved = _hasMouseSample && (mouse.X != _prevMouseX || mouse.Y != _prevMouseY);
+        _prevMouseX = mouse.X;
+        _prevMouseY = mouse.Y;
         _hasMouseSample = true;
 
         var kbMove = 0f;
-        if (k.IsKeyDown(Keys.A) || k.IsKeyDown(Keys.Left)) kbMove -= 1f;
-        if (k.IsKeyDown(Keys.D) || k.IsKeyDown(Keys.Right)) kbMove += 1f;
-        var kbDown = k.IsKeyDown(Keys.S) || k.IsKeyDown(Keys.Down);
-        var kbJump = k.IsKeyDown(Keys.Space) || k.IsKeyDown(Keys.W) || k.IsKeyDown(Keys.Up);
-        var kbFire = m.LeftButton == ButtonState.Pressed;
-        var kbMouseActive = kbMove != 0f || kbDown || kbJump || kbFire || mouseMoved || m.RightButton == ButtonState.Pressed;
+        if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) kbMove -= 1f;
+        if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) kbMove += 1f;
+        var kbDown = keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down);
+        var kbJump = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up);
+        var kbFire = mouse.LeftButton == ButtonState.Pressed;
+        var kbMouseActive = kbMove != 0f || kbDown || kbJump || kbFire || mouseMoved || mouse.RightButton == ButtonState.Pressed;
 
         var padMove = 0f;
         var padDown = false;
@@ -42,32 +42,32 @@ public sealed class ActionInput
         var stickAimY = 0f;
         var gamepadActive = false;
 
-        if (g.IsConnected)
+        if (gamepad.IsConnected)
         {
-            var ls = g.ThumbSticks.Left;
-            var rs = g.ThumbSticks.Right;
-            if (MathF.Abs(ls.X) >= InputRouter.StickDeadzone) padMove = ls.X;
-            if (g.DPad.Left == ButtonState.Pressed) padMove -= 1f;
-            if (g.DPad.Right == ButtonState.Pressed) padMove += 1f;
+            var leftStick = gamepad.ThumbSticks.Left;
+            var rightStick = gamepad.ThumbSticks.Right;
+            if (MathF.Abs(leftStick.X) >= InputRouter.StickDeadzone) padMove = leftStick.X;
+            if (gamepad.DPad.Left == ButtonState.Pressed) padMove -= 1f;
+            if (gamepad.DPad.Right == ButtonState.Pressed) padMove += 1f;
 
-            padDown = ls.Y < -0.5f || g.DPad.Down == ButtonState.Pressed;
-            padJump = g.Buttons.A == ButtonState.Pressed || g.Buttons.LeftShoulder == ButtonState.Pressed;
-            padFire = g.Triggers.Right > 0.25f || g.Buttons.RightShoulder == ButtonState.Pressed || g.Buttons.X == ButtonState.Pressed;
+            padDown = leftStick.Y < -0.5f || gamepad.DPad.Down == ButtonState.Pressed;
+            padJump = gamepad.Buttons.A == ButtonState.Pressed || gamepad.Buttons.LeftShoulder == ButtonState.Pressed;
+            padFire = gamepad.Triggers.Right > 0.25f || gamepad.Buttons.RightShoulder == ButtonState.Pressed || gamepad.Buttons.X == ButtonState.Pressed;
 
-            stickAimX = rs.X;
-            stickAimY = -rs.Y; // MonoGame ThumbSticks.Y is +up; world/screen Y is +down.
+            stickAimX = rightStick.X;
+            stickAimY = -rightStick.Y; // MonoGame ThumbSticks.Y is +up; world/screen Y is +down.
 
-            var rsActive = rs.X * rs.X + rs.Y * rs.Y >= InputRouter.StickDeadzone * InputRouter.StickDeadzone;
-            gamepadActive = padMove != 0f || padDown || padJump || padFire || rsActive;
+            var rightStickActive = rightStick.X * rightStick.X + rightStick.Y * rightStick.Y >= InputRouter.StickDeadzone * InputRouter.StickDeadzone;
+            gamepadActive = padMove != 0f || padDown || padJump || padFire || rightStickActive;
         }
 
-        var (mx, my) = view.WindowToCanvas(m.X, m.Y);
-        var (worldMx, worldMy) = camera.ScreenToWorld((float)mx, (float)my);
+        var (canvasX, canvasY) = view.WindowToCanvas(mouse.X, mouse.Y);
+        var (worldMouseX, worldMouseY) = camera.ScreenToWorld((float)canvasX, (float)canvasY);
         var (aimX, aimY) = _router.Update(
             kbMouseActive,
             gamepadActive,
-            worldMx - hunterWorldCenter.X,
-            worldMy - hunterWorldCenter.Y,
+            worldMouseX - hunterWorldCenter.X,
+            worldMouseY - hunterWorldCenter.Y,
             stickAimX,
             stickAimY);
 
