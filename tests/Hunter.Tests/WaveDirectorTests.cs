@@ -248,4 +248,44 @@ public class WaveDirectorTests
         Assert.NotEmpty(trace1);
         Assert.NotEqual(trace1, trace3);
     }
+
+    [Fact]
+    public void Turrets_only_spawn_adjacent_to_wall_or_ceiling_never_on_open_floor()
+    {
+        var turretSpawns = 0;
+
+        for (var seed = 1; seed <= 12; seed++)
+        {
+            var room = RoomGenerator.Generate(seed);
+            var world = new SimulationWorld(room.Map, room.Spawn, seed);
+            world.StartWave();
+            world.Run(120 * Tuning.TickRate, Idle);
+            world.StartWave(waveNumber: 2);
+
+            var seen = new HashSet<PendingSpawn>();
+            for (var tick = 0; tick < 300; tick++)
+            {
+                foreach (var pending in world.PendingSpawns)
+                {
+                    if (!seen.Add(pending) || pending.Kind != EnemyKind.Turret)
+                        continue;
+
+                    turretSpawns++;
+                    var col = (int)MathF.Floor(pending.X / Tuning.TileSize);
+                    var row = (int)MathF.Floor((pending.Y - Tuning.TurretHeight / 2f) / Tuning.TileSize);
+                    Assert.Equal(Tile.Empty, room.Map[col, row]);
+
+                    var hasCeiling = room.Map[col, row - 1] == Tile.Solid;
+                    var hasLeftWall = room.Map[col - 1, row] == Tile.Solid;
+                    var hasRightWall = room.Map[col + 1, row] == Tile.Solid;
+                    Assert.True(
+                        hasCeiling || hasLeftWall || hasRightWall,
+                        $"Turret spawned at ({col}, {row}) on open floor without adjacent wall or ceiling (seed {seed})");
+                }
+                world.Tick(Idle);
+            }
+        }
+
+        Assert.True(turretSpawns > 0, "Expected at least one Turret spawn across test seeds");
+    }
 }
