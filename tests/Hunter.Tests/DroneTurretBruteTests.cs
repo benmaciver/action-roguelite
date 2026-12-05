@@ -483,4 +483,135 @@ public class DroneTurretBruteTests
         Assert.True(sawInLastColumn, "enemy projectile should remain active in the rightmost empty column");
         _ = pitMap;
     }
+
+    [Fact]
+    public void Drone_stops_at_solid_wall_using_its_half_width()
+    {
+        var w = Build(
+            ".....#..........",
+            ".....#..........",
+            ".....#..........",
+            ".....#..........",
+            ".@...#..........",
+            "################");
+        w.Run(20, Idle);
+        // Wall at col 5 spans X=[300..360]. Spawn drone to the right at X=480 so it flies left toward hunter (X=90).
+        // Distance at wall contact: 381 - 90 = 291 > DronePreferredRange (260), so drone keeps pressing left.
+        var drone = w.SpawnDrone(480f, 3 * Tuning.TileSize);
+
+        w.Run(90, Idle);
+
+        var wallRight = 6 * Tuning.TileSize;
+        Assert.Equal(wallRight + Tuning.DroneWidth / 2f, drone.X, 0.01f);
+        Assert.Equal(0f, drone.VX, 0.01f);
+    }
+
+    [Fact]
+    public void Enemy_projectile_touching_hunter_box_at_exact_segment_end_hits_on_next_tick()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            ".@........",
+            "##########");
+        w.Run(20, Idle);
+        var hunterRight = w.Hunter.X + Tuning.HunterWidth / 2f;
+        var hunterCenterY = w.Hunter.Y - Tuning.HunterHeight / 2f;
+        var stepPerTick = Tuning.EnemyShotSpeed * Tuning.Dt;
+        w.SpawnTurret(hunterRight + stepPerTick, hunterCenterY + Tuning.TurretHeight / 2f);
+
+        Projectile? shot = null;
+        for (var i = 0; i < 100 && shot == null; i++)
+        {
+            w.Tick(Idle);
+            shot = w.EnemyProjectiles.FirstOrDefault(p => p.Active);
+        }
+        Assert.NotNull(shot);
+
+        // First flight tick: segment ends on hunterBox.MaxX (hitT == 1 == step.MaxT) -> must not hit yet
+        w.Tick(Idle);
+        Assert.True(shot!.Active, "enemy projectile at exact hitT == MaxT should not register hit on this tick");
+        Assert.Equal(Tuning.MaxShield, w.Hunter.Shield);
+
+        // Next tick: segment enters hunterBox (hitT == 0 < MaxT) -> hits hunter
+        w.Tick(Idle);
+        Assert.False(shot.Active);
+        Assert.Equal(Tuning.MaxShield - Tuning.TurretShotDamage, w.Hunter.Shield, 0.01f);
+    }
+
+    [Fact]
+    public void Enemy_projectile_respects_exact_left_right_bottom_and_top_out_of_bounds_boundaries()
+    {
+        var drop = new InputSnapshot { Down = true, JumpHeld = true };
+
+        // Left boundary (below map where col < 0 is Tile.Empty): proj.X == -TileSize stays active, next tick deactivates
+        var leftWorld = Build(
+            ".....",
+            "@....",
+            "=....");
+        leftWorld.Run(20, Idle);
+        var leftBound = (float)-Tuning.TileSize;
+        leftWorld.SpawnTurret(MathF.BitIncrement(leftBound + 7f * 16), 185f + Tuning.TurretHeight / 2f);
+        leftWorld.Run(31, Idle);
+        leftWorld.Tick(drop);
+        leftWorld.Run(14, Idle); // at tick 46 (when turret locks aim), hunterCenterY == 185 >= 180, hunter.X == 30 < 52
+        Projectile? leftShot = null;
+        for (var i = 0; i < 60 && leftShot == null; i++)
+        {
+            leftWorld.Tick(Idle);
+            leftShot = leftWorld.EnemyProjectiles.FirstOrDefault(p => p.Active);
+        }
+        Assert.NotNull(leftShot);
+        leftWorld.Run(16, Idle);
+        Assert.Equal(leftBound, leftShot!.X);
+        Assert.True(leftShot.Active, "enemy projectile at exact -TileSize should stay active");
+        leftWorld.Tick(Idle);
+        Assert.False(leftShot.Active, "enemy projectile past -TileSize should deactivate");
+
+        // Right boundary (below map where col >= Width is Tile.Empty): proj.X == rightBound stays active, next tick deactivates
+        var rightWorld = Build(
+            ".....",
+            "...@.",
+            "...=.");
+        rightWorld.Run(20, Idle);
+        var rightBound = (float)(rightWorld.Map.Width + 1) * Tuning.TileSize;
+        rightWorld.SpawnTurret(rightBound - 7f * 32, 185f + Tuning.TurretHeight / 2f);
+        rightWorld.Run(31, Idle);
+        rightWorld.Tick(drop);
+        rightWorld.Run(14, Idle);
+        Projectile? rightShot = null;
+        for (var i = 0; i < 60 && rightShot == null; i++)
+        {
+            rightWorld.Tick(Idle);
+            rightShot = rightWorld.EnemyProjectiles.FirstOrDefault(p => p.Active);
+        }
+        Assert.NotNull(rightShot);
+        rightWorld.Run(32, Idle);
+        Assert.Equal(rightBound, rightShot!.X);
+        Assert.True(rightShot.Active, "enemy projectile at exact rightBound should stay active");
+        rightWorld.Tick(Idle);
+        Assert.False(rightShot.Active, "enemy projectile past rightBound should deactivate");
+
+        // Bottom boundary: proj.Y == bottom stays active, next tick (> bottom) deactivates
+        var bottomWorld = Build(
+            ".....",
+            ".....",
+            "..@..",
+            "=====");
+        bottomWorld.Run(20, Idle);
+        var bottomBound = (float)(bottomWorld.Map.Height + 1) * Tuning.TileSize;
+        bottomWorld.SpawnTurret(bottomWorld.Hunter.X, bottomBound - 7f * 32 + Tuning.TurretHeight / 2f);
+        Projectile? downShot = null;
+        for (var i = 0; i < 100 && downShot == null; i++)
+        {
+            bottomWorld.Tick(i > 46 ? Right : Idle);
+            downShot = bottomWorld.EnemyProjectiles.FirstOrDefault(p => p.Active);
+        }
+        Assert.NotNull(downShot);
+        bottomWorld.Run(32, Idle);
+        Assert.Equal(bottomBound, downShot!.Y);
+        Assert.True(downShot.Active, "enemy projectile at exact bottom should stay active");
+        bottomWorld.Tick(Idle);
+        Assert.False(downShot.Active, "enemy projectile past bottom should deactivate");
+    }
 }
