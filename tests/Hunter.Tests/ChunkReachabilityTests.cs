@@ -88,4 +88,94 @@ public class ChunkReachabilityTests
 
         Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 1));
     }
+
+    [Fact]
+    public void Requires_grounded_run_right_before_jumping_wide_pit()
+    {
+        // Floor cols 0..3 with 2-tile-high ceiling at row 13; 6-tile pit cols 4..9; landing cols 10..15.
+        // Jumping early at startCol=1 hits ceiling / wastes ground jump before reaching the pit edge at col 3.
+        var map = new TileMap(16, 18);
+        for (var c = 0; c <= 3; c++)
+        {
+            map[c, 16] = Tile.Solid;
+            map[c, 13] = Tile.Solid;
+        }
+        for (var c = 10; c < 16; c++) map[c, 16] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 1));
+    }
+
+    [Fact]
+    public void Requires_jump_right_from_one_way_platform_without_dropping_or_tapping()
+    {
+        // OneWay ledge at cols 1..2 over a pit, followed by a 5-tile pit to a higher landing at row 14.
+        // Must jump+right with held jump and Down=false directly from the OneWay ledge.
+        var map = new TileMap(16, 18);
+        for (var c = 1; c <= 2; c++) map[c, 16] = Tile.OneWay;
+        for (var c = 8; c < 16; c++) map[c, 14] = Tile.Solid;
+        for (var c = 13; c < 16; c++) map[c, 16] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 1));
+    }
+
+    [Fact]
+    public void Requires_vertical_jump_straight_up_from_narrow_one_way_pillar()
+    {
+        // 1-tile-wide OneWay pillar at col 5, row 16 over a pit; must jump straight up (HoldJump=true, Down=false)
+        // to land on OneWay at col 5, row 13, then jump right to cols 8..15, row 16.
+        var map = new TileMap(16, 18);
+        map[5, 16] = Tile.OneWay;
+        map[5, 13] = Tile.OneWay;
+        for (var c = 8; c < 16; c++) map[c, 16] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 5));
+    }
+
+    [Fact]
+    public void Requires_preserving_double_jump_after_dropping_through_one_way_platform()
+    {
+        // Start on OneWay at row 10; solid wall at col 6 blocks upper path.
+        // No floor below row 10 at cols 0..7; must drop through OneWay + right and save double-jump to reach cols 9..15 at row 16.
+        var map = new TileMap(16, 18);
+        for (var c = 0; c <= 5; c++) map[c, 10] = Tile.OneWay;
+        for (var r = 0; r <= 10; r++) map[6, r] = Tile.Solid;
+        for (var c = 9; c < 16; c++) map[c, 16] = Tile.Solid;
+        for (var c = 13; c < 16; c++) map[c, 10] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 10, startCol: 1));
+    }
+
+    [Fact]
+    public void Requires_running_left_to_edge_before_jumping_left_and_climbing_over()
+    {
+        // Start at col 6 on OneWay (cols 4..8, row 16) under a ceiling (cols 3..8, row 13) with a wall at col 9.
+        // Pit at cols 2..3; landing at cols 0..1 (row 16) with OneWay ladder up to row 10 bridge over col 9.
+        var map = new TileMap(16, 18);
+        for (var c = 4; c <= 8; c++) map[c, 16] = Tile.OneWay;
+        for (var c = 3; c <= 8; c++) map[c, 13] = Tile.Solid;
+        for (var r = 13; r <= 16; r++) map[9, r] = Tile.Solid;
+        for (var c = 0; c <= 1; c++) map[c, 16] = Tile.Solid;
+        map[0, 13] = Tile.OneWay;
+        map[0, 10] = Tile.OneWay;
+        for (var c = 3; c < 16; c++) map[c, 10] = Tile.OneWay;
+        for (var c = 13; c < 16; c++) map[c, 16] = Tile.Solid;
+
+        Assert.True(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 6));
+    }
+
+    [Fact]
+    public void Uses_exact_start_and_target_column_centers()
+    {
+        // startCol=1 has floor, col 0 is a pit: shifting spawn left by 1 tile would fail the grounded check
+        var startEdgeMap = new TileMap(16, 18);
+        for (var c = 1; c < 16; c++) startEdgeMap[c, 16] = Tile.Solid;
+        Assert.True(ChunkReachability.IsReachable(startEdgeMap, anchorRow: 16, startCol: 1));
+
+        // targetCol=10 is blocked by a solid wall at col 10; col 9 is reachable, col 10 is not.
+        // Shifting goalX left by 1 tile (to 9.5 * T) would falsely return true.
+        var blockedGoalMap = new TileMap(16, 18);
+        for (var c = 0; c < 10; c++) blockedGoalMap[c, 16] = Tile.Solid;
+        for (var r = 0; r <= 16; r++) blockedGoalMap[10, r] = Tile.Solid;
+        Assert.False(ChunkReachability.IsReachable(blockedGoalMap, anchorRow: 16, startCol: 1, targetCol: 10));
+    }
 }
