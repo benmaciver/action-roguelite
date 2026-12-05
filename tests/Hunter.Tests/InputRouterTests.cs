@@ -55,4 +55,34 @@ public class InputRouterTests
         Assert.Equal(0f, ax2, 1);
         Assert.Equal(140f, ay2, 1);
     }
+
+    [Fact]
+    public void Idle_frame_with_no_active_input_keeps_keyboard_mouse_active()
+    {
+        var router = new InputRouter();
+        router.Update(
+            kbMouseActive: false, gamepadActive: false,
+            mouseDeltaX: 0f, mouseDeltaY: 0f,
+            stickAimX: 0f, stickAimY: 0f);
+
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+    }
+
+    [Fact]
+    public void Stick_exactly_at_deadzone_boundary_updates_gamepad_aim_angle()
+    {
+        var router = new InputRouter(ringRadius: 140f);
+        router.Update(
+            kbMouseActive: false, gamepadActive: true,
+            mouseDeltaX: 0f, mouseDeltaY: 0f,
+            stickAimX: 1f, stickAimY: 0f);
+
+        var (ax, ay) = router.Update(
+            kbMouseActive: false, gamepadActive: true,
+            mouseDeltaX: 0f, mouseDeltaY: 0f,
+            stickAimX: 0f, stickAimY: InputRouter.StickDeadzone);
+
+        Assert.Equal(0f, ax, 1);
+        Assert.Equal(140f, ay, 1);
+    }
 }

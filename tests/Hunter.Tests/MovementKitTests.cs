@@ -235,11 +235,110 @@ public class MovementKitTests
             w.Tick(Jump);
             if (w.Hunter.VY == 0 && w.Hunter.Y <= 3 * Tuning.TileSize + Tuning.HunterHeight + 0.01f)
             {
+                Assert.Equal(3 * Tuning.TileSize + Tuning.HunterHeight, w.Hunter.Y, 0.01f);
                 bonked = true;
                 break;
             }
         }
         Assert.True(bonked, "centered under ceiling tile should bonk without corner correction");
+    }
+
+    [Fact]
+    public void Upward_corner_correction_nudges_right_past_left_ceiling_overhang()
+    {
+        var w = Landed(
+            "..........",
+            "..........",
+            "....#.....",
+            "..........",
+            "..........",
+            ".....@....",
+            "##########");
+
+        // Move slightly left so hunter's left edge overlaps col 4 right edge (x=300) by ~6 px (X ~ 308)
+        while (w.Hunter.X > 310) w.Tick(new InputSnapshot { MoveX = -0.2f });
+        w.Run(15, Idle);
+        Assert.InRange(w.Hunter.X, 306, 312);
+
+        var cleared = false;
+        for (var i = 0; i < 30; i++)
+        {
+            w.Tick(Jump);
+            if (w.Hunter.Y < 3 * Tuning.TileSize + Tuning.HunterHeight - 5)
+            {
+                cleared = true;
+                break;
+            }
+        }
+        Assert.True(cleared, $"expected corner correction to slip right past overhang, final Y={w.Hunter.Y}, X={w.Hunter.X}");
+    }
+
+    [Fact]
+    public void Upward_corner_correction_does_not_nudge_into_adjacent_ceiling_tile()
+    {
+        var w = Landed(
+            "..........",
+            "..........",
+            "....##....",
+            "..........",
+            "..........",
+            ".....@....",
+            "##########");
+        // Move left so hunter's left edge overlaps col 4 (240..300) while under col 5 (300..360);
+        // nudging right to 300+14=314 is still under col 5 solid, so SpanClear must return false.
+        while (w.Hunter.X > 310) w.Tick(new InputSnapshot { MoveX = -0.2f });
+        w.Run(15, Idle);
+        Assert.InRange(w.Hunter.X, 306, 312);
+        var xBefore = w.Hunter.X;
+
+        var bonked = false;
+        for (var i = 0; i < 30; i++)
+        {
+            w.Tick(Jump);
+            if (w.Hunter.VY == 0 && MathF.Abs(w.Hunter.Y - (3 * Tuning.TileSize + Tuning.HunterHeight)) < 0.01f)
+            {
+                bonked = true;
+                break;
+            }
+        }
+        Assert.True(bonked, "should bonk when nudged position is blocked by adjacent ceiling tile");
+        Assert.Equal(xBefore, w.Hunter.X, 0.01f);
+    }
+
+    [Fact]
+    public void Wall_kick_works_against_single_tile_left_and_right_walls()
+    {
+        var w = Landed(
+            "..........",
+            "..........",
+            "..........",
+            ".#......#.",
+            "....@.....",
+            "##########");
+
+        // Jump left toward single-tile wall at col 1, row 3, spend double jump first
+        w.Run(1, new InputSnapshot { MoveX = -1, JumpHeld = true });
+        w.Run(Tuning.CoyoteTicks + 1, Left);
+        w.Tick(new InputSnapshot { MoveX = -1, JumpHeld = true }); // spend double jump
+        while (w.Hunter.X > 2 * Tuning.TileSize + Tuning.HunterWidth / 2f + 1f && !w.Hunter.Grounded)
+            w.Tick(Left);
+        w.Run(3, Left);
+        Assert.False(w.Hunter.Grounded);
+        w.Tick(Jump);
+        Assert.True(w.Hunter.VX > 300, $"expected wall-kick right off single-tile left wall, got VX={w.Hunter.VX}");
+
+        // Now test single-tile right wall at col 8, row 3
+        w.Run(120, Idle);
+        Assert.True(w.Hunter.Grounded);
+        w.Run(1, new InputSnapshot { MoveX = 1, JumpHeld = true });
+        w.Run(Tuning.CoyoteTicks + 1, Right);
+        w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true }); // spend double jump
+        while (w.Hunter.X < 8 * Tuning.TileSize - Tuning.HunterWidth / 2f - 1f && !w.Hunter.Grounded)
+            w.Tick(Right);
+        w.Run(3, Right);
+        Assert.False(w.Hunter.Grounded);
+        w.Tick(Jump);
+        Assert.True(w.Hunter.VX < -300, $"expected wall-kick left off single-tile right wall, got VX={w.Hunter.VX}");
     }
 
     [Fact]

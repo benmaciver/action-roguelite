@@ -108,4 +108,55 @@ public class MovementTests
         }
         Assert.Equal(Play(), Play());
     }
+
+    [Fact]
+    public void Hunter_is_stopped_by_right_map_boundary()
+    {
+        var w = Build(
+            "....",
+            "..@.",
+            ".###");
+        w.Run(120, Right);
+        Assert.Equal(4 * Tuning.TileSize - Tuning.HunterWidth / 2f, w.Hunter.X, 0.01);
+        Assert.Equal(0, w.Hunter.VX, 0.01);
+    }
+
+    [Fact]
+    public void Hunter_is_stopped_by_left_wall_at_foot_level()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            ".#..@.....",
+            "##########");
+        w.Run(120, Left);
+        Assert.Equal(2 * Tuning.TileSize + Tuning.HunterWidth / 2f, w.Hunter.X, 0.01);
+        Assert.Equal(0, w.Hunter.VX, 0.01);
+    }
+
+    [Fact]
+    public void Air_overspeed_in_same_direction_as_input_uses_gentle_air_drag()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "....................",
+            "....................",
+            "....................",
+            "..@.................",
+            "####################");
+        w.Run(60, Right); // at RunSpeed
+        w.Run(1, new InputSnapshot { MoveX = 1, JumpHeld = true });
+        w.Run(2, new InputSnapshot { MoveX = 1, JumpHeld = true });
+        // Shoot left to boost rightward speed above RunSpeed
+        w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true, Fire = true, AimX = -1, AimY = 0 });
+        var vxAfterShot = w.Hunter.VX;
+        Assert.True(vxAfterShot > Tuning.RunSpeed + 50f, $"Expected overspeed, got {vxAfterShot}");
+
+        // Continue holding right in mid-air: should decay gently via AirDrag, not snap down via AirAccel
+        w.Run(10, new InputSnapshot { MoveX = 1, JumpHeld = true });
+        var drop = vxAfterShot - w.Hunter.VX;
+        Assert.True(drop < Tuning.AirAccel * 10 * Tuning.Dt * 0.5f,
+            $"Expected gentle AirDrag decay, dropped by {drop}");
+    }
 }

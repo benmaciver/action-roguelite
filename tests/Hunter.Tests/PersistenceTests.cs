@@ -55,6 +55,15 @@ public class PersistenceTests
         Assert.Equal(60.25f, tiedWavesBetterTime.Best.SurvivalTimeSeconds, 0.001f);
         Assert.Equal(333, tiedWavesBetterTime.Best.Seed);
 
+        var tiedWavesWorseTime = UserDataStore.RecordRunIfBest(new RunSummary(50f, 2, 444), dir);
+        Assert.False(tiedWavesWorseTime.IsNewBest);
+        Assert.Equal(60.25f, tiedWavesWorseTime.Best.SurvivalTimeSeconds, 0.001f);
+        Assert.Equal(333, tiedWavesWorseTime.Best.Seed);
+
+        var exactTie = UserDataStore.RecordRunIfBest(new RunSummary(60.25f, 2, 555), dir);
+        Assert.False(exactTie.IsNewBest);
+        Assert.Equal(333, exactTie.Best.Seed);
+
         var reloaded = UserDataStore.LoadBestRun(dir);
         Assert.NotNull(reloaded);
         Assert.Equal(BestRunRecord.CurrentVersion, reloaded!.Version);
