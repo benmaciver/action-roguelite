@@ -108,6 +108,16 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
             _batch.Draw(_pixel, new Rectangle((int)(x - Tuning.HunterWidth / 2), (int)(y - Tuning.HunterHeight),
                 (int)Tuning.HunterWidth, (int)Tuning.HunterHeight), body);
 
+        foreach (var p in _world.Projectiles)
+        {
+            if (!p.Active) continue;
+            var px = MathHelper.Lerp(p.PrevX, p.X, alpha);
+            var py = MathHelper.Lerp(p.PrevY, p.Y, alpha);
+            var ang = MathF.Atan2(p.VY, p.VX);
+            _batch.Draw(_pixel, new Vector2(px, py), null, new Color(90, 220, 255), ang, new Vector2(0.5f, 0.5f), new Vector2(36, 8), SpriteEffects.None, 0);
+        }
+        if (_world.MuzzleFlashTicks > 0)
+            _batch.Draw(_pixel, new Vector2(_world.MuzzleX, _world.MuzzleY), null, new Color(200, 245, 255), 0f, new Vector2(0.5f, 0.5f), new Vector2(28, 28), SpriteEffects.None, 0);
         // HUD bars
         _batch.Draw(_pixel, new Rectangle(40, 40, (int)(300 * hs.Health / Tuning.MaxHealth), 16), new Color(220, 60, 60));
         _batch.Draw(_pixel, new Rectangle(40, 60, (int)(300 * hs.Shield / Tuning.MaxShield), 10), new Color(80, 170, 255));

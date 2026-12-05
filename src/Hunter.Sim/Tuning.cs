@@ -33,4 +33,10 @@ public static class Tuning
     public const float ShieldRechargePerSecond = 25;
     public const int InvulnerabilityTicks = 60;
     public const float PitDamage = 10;
+    public const float PulseSpeed = 2400;
+    public const float PulseDamage = 10;
+    public const int PulseFireInterval = 6;
+    public const float MuzzleDistance = 50;
+    public const int MuzzleFlashTicks = 3;
+    public const int ProjectilePoolSize = 32;
 }

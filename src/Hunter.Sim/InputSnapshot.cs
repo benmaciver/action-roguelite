@@ -9,4 +9,5 @@ public struct InputSnapshot
     public bool JumpHeld;
     /// <summary>Aim vector (canvas space, from hunter). Zero means unaimed.</summary>
     public float AimX, AimY;
+    public bool Fire;
 }

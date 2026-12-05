@@ -20,6 +20,7 @@ public sealed class ActionInput
             MoveX = move,
             Down = k.IsKeyDown(Keys.S) || k.IsKeyDown(Keys.Down),
             JumpHeld = k.IsKeyDown(Keys.Space) || k.IsKeyDown(Keys.W) || k.IsKeyDown(Keys.Up),
+            Fire = m.LeftButton == ButtonState.Pressed,
             AimX = (float)mx - hunterCanvasPos.X,
             AimY = (float)my - hunterCanvasPos.Y,
         };
