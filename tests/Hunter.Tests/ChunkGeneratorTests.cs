@@ -503,6 +503,15 @@ public class ChunkGeneratorTests
         }
         // For seed 2, delta is -2 so secondRow is anchor - 4 (12), whereas row - delta would clamp to anchor - 1 (15)
         Assert.Equal(anchor - 4, secondRows[1]);
+
+        // Across seeds, no OneWay platform may extend onto or past pitEnd (col >= 27)
+        for (var seed = 1; seed <= 50; seed++)
+        {
+            var cMap = ChunkGenerator.Generate(seed, ChunkKind.Traversal, ChunkVariant.PlatformChain).Map;
+            for (var c = pitEnd; c < ChunkGenerator.ChunkWidth; c++)
+                for (var r = 0; r < ChunkGenerator.ChunkHeight; r++)
+                    Assert.NotEqual(Tile.OneWay, cMap[c, r]);
+        }
     }
 
     static bool MapsEqual(TileMap a, TileMap b)
