@@ -50,8 +50,10 @@ public class HealthShieldTests
     {
         var w = Landed();
         w.DamageHunter(30);
-        w.Run(Tuning.ShieldRechargeDelayTicks - 1, Idle);
+        w.Run(Tuning.ShieldRechargeDelayTicks, Idle);
         Assert.Equal(Tuning.MaxShield - 30, w.Hunter.Shield, 0.001);
+        w.Tick(Idle);
+        Assert.True(w.Hunter.Shield > Tuning.MaxShield - 30);
     }
 
     [Fact]
@@ -151,5 +153,45 @@ public class HealthShieldTests
         w.Run(25, Right); // run off the ledge at col 4
         w.Run(120, Idle);
         Assert.True(w.IsRunOver); // minor damage still counts
+    }
+
+    [Fact]
+    public void Zero_damage_does_not_trigger_hit_or_invulnerability()
+    {
+        var w = Landed();
+        var hits = 0;
+        w.HunterHit += () => hits++;
+        w.DamageHunter(0);
+        Assert.Equal(0, hits);
+        Assert.False(w.Hunter.Invulnerable);
+        Assert.Equal(Tuning.MaxShield, w.Hunter.Shield);
+    }
+
+    [Fact]
+    public void Falling_into_a_pit_deals_damage_while_invulnerable_and_respawns_grounded()
+    {
+        var w = Build(Pit);
+        w.Run(30, Idle);
+        w.Run(22, Right); // near the ledge
+        w.DamageHunter(10); // invulnerable for 60 ticks
+        Assert.True(w.Hunter.Invulnerable);
+
+        w.Run(10, Right); // walk off the ledge while still invulnerable
+        var respawned = false;
+        for (var i = 0; i < 60; i++)
+        {
+            var prevY = w.Hunter.Y;
+            w.Tick(Idle);
+            if (prevY > 4 * Tuning.TileSize && w.Hunter.Y <= 3 * Tuning.TileSize + 0.01f)
+            {
+                respawned = true;
+                Assert.True(w.Hunter.Grounded, "hunter should be grounded immediately on pit respawn");
+                break;
+            }
+        }
+
+        Assert.True(respawned, "hunter should have fallen into the pit and respawned");
+        Assert.True(w.Hunter.Invulnerable);
+        Assert.Equal(Tuning.MaxShield - 10 - Tuning.PitDamage, w.Hunter.Shield, 0.001);
     }
 }

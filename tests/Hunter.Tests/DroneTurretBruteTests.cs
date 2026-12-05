@@ -57,9 +57,11 @@ public class DroneTurretBruteTests
         var speed = MathF.Sqrt(shot!.VX * shot.VX + shot.VY * shot.VY);
         Assert.True(speed < Tuning.PulseSpeed * 0.3f, $"enemy shot should be slow, got {speed}");
 
-        // Let the slow shot travel to the stationary hunter
-        w.Run(180, Idle);
+        // Let the slow shot travel to the stationary hunter and deactivate on hit
+        for (var i = 0; i < 180 && w.Hunter.Shield == Tuning.MaxShield; i++)
+            w.Tick(Idle);
         Assert.True(w.Hunter.Shield < Tuning.MaxShield, "enemy shot should damage the hunter");
+        Assert.Empty(w.EnemyProjectiles.Where(p => p.Active));
     }
 
     [Fact]
@@ -218,5 +220,102 @@ public class DroneTurretBruteTests
         w.Run(Tuning.PulseFireInterval * 5 + 20, shootRight);
         Assert.False(turret.Alive);
         Assert.Empty(w.Enemies);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-160f)]
+    public void Drone_holds_position_at_or_within_preferred_range(float offsetFromPreferred)
+    {
+        var w = Build(AirArena);
+        w.Run(20, Idle);
+        var dist = Tuning.DronePreferredRange + offsetFromPreferred;
+        var drone = w.SpawnDrone(
+            w.Hunter.X + dist,
+            w.Hunter.Y - Tuning.HunterHeight * 1.3f + Tuning.DroneHeight / 2f);
+
+        w.Tick(Idle);
+
+        Assert.Equal(0f, drone.VX);
+        Assert.Equal(0f, drone.VY);
+    }
+
+    [Fact]
+    public void Drone_flies_through_one_way_platforms()
+    {
+        var w = Build(
+            "........................",
+            "........................",
+            "........======..........",
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            "........................",
+            "..........@.............",
+            "########################");
+        w.Run(20, Idle);
+        var drone = w.SpawnDrone(10.5f * Tuning.TileSize, 1.5f * Tuning.TileSize);
+
+        w.Run(90, Idle);
+
+        Assert.True(drone.Y > 3 * Tuning.TileSize, "drone should descend through the one-way platform");
+    }
+
+    [Fact]
+    public void Turret_starts_telegraph_on_exact_tick_cooldown_expires_and_respects_range_bounds()
+    {
+        var wideArena = new[]
+        {
+            "........................................",
+            "........................................",
+            "..@.....................................",
+            "########################################",
+        };
+
+        // Out of range: never telegraphs
+        var wFar = Build(wideArena);
+        wFar.Run(20, Idle);
+        var centerY = wFar.Hunter.Y - Tuning.HunterHeight / 2f + Tuning.TurretHeight / 2f;
+        var farTurret = wFar.SpawnTurret(wFar.Hunter.X + Tuning.TurretRange + 50f, centerY);
+        wFar.Run(Tuning.TurretFireInterval / 2 + 10, Idle);
+        Assert.Equal(0, farTurret.TelegraphTicks);
+
+        // Exact max range: telegraphs on exact tick cooldown reaches 0
+        var wEdge = Build(wideArena);
+        wEdge.Run(20, Idle);
+        var edgeTurret = wEdge.SpawnTurret(wEdge.Hunter.X + Tuning.TurretRange, centerY);
+        wEdge.Run(Tuning.TurretFireInterval / 2, Idle);
+        Assert.Equal(0, edgeTurret.TelegraphTicks);
+        wEdge.Tick(Idle);
+        Assert.Equal(Tuning.EnemyTelegraphTicks, edgeTurret.TelegraphTicks);
+
+        // Exact minimum distance (1 px): still telegraphs
+        var wNear = Build(wideArena);
+        wNear.Run(20, Idle);
+        var nearTurret = wNear.SpawnTurret(wNear.Hunter.X + 1f, centerY);
+        wNear.Run(Tuning.TurretFireInterval / 2 + 1, Idle);
+        Assert.Equal(Tuning.EnemyTelegraphTicks, nearTurret.TelegraphTicks);
+    }
+
+    [Fact]
+    public void Enemy_projectile_deactivates_when_leaving_arena_bounds()
+    {
+        var w = Build(AirArena);
+        w.Run(20, Idle);
+        w.SpawnTurret(5 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        for (var i = 0; i < 180 && !w.EnemyProjectiles.Any(p => p.Active); i++)
+            w.Tick(Idle);
+        Assert.Single(w.EnemyProjectiles, p => p.Active);
+
+        // Jump over the horizontal shot so it flies out the left side of the open arena before a second shot fires
+        w.Run(45, Jump);
+        w.Run(35, Idle);
+
+        Assert.Equal(Tuning.MaxShield, w.Hunter.Shield);
+        Assert.Empty(w.EnemyProjectiles.Where(p => p.Active));
     }
 }

@@ -20,7 +20,10 @@ public class FlowTests
         w.Run(10, Idle);
         Assert.Equal(0f, w.Hunter.Flow);
 
-        w.Run(60, Right);
+        w.Tick(Right); // VX reaches exact FlowMinMoveSpeed (100 px/s) on tick 1
+        Assert.True(w.Hunter.Flow > 0f, "moving at minimum Flow speed should build Flow");
+
+        w.Run(59, Right);
         Assert.True(w.Hunter.Flow > 0f, "running should build Flow");
         Assert.True(w.Hunter.Flow <= 1f, "Flow must not exceed 100%");
     }
