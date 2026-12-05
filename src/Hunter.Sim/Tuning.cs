@@ -48,4 +48,34 @@ public static class Tuning
     public const float WalkerContactDamage = 15;
     public const float WalkerHitKnockback = 360;
     public const int EnemyHitFlashTicks = 4;
+
+    public const float DroneWidth = 42;
+    public const float DroneHeight = 36;
+    public const float DroneHealth = 25;
+    public const float DroneSpeed = 200;
+    public const float DroneAccel = 900;
+    public const float DronePreferredRange = 260;
+    public const float DroneContactDamage = 10;
+    public const int DroneFireInterval = 90;
+    public const float DroneFireRange = 720;
+    public const float DroneShotDamage = 15;
+
+    public const float TurretWidth = 44;
+    public const float TurretHeight = 44;
+    public const float TurretHealth = 40;
+    public const float TurretRange = 780;
+    public const int TurretFireInterval = 90;
+    public const float TurretShotDamage = 15;
+
+    public const float BruteWidth = 56;
+    public const float BruteHeight = 84;
+    public const float BruteHealth = 90;
+    public const float BruteSpeed = 110;
+    public const float BruteAccel = 900;
+    public const float BruteContactDamage = 30;
+    public const float BruteKnockbackMultiplier = 0.15f;
+
+    public const int EnemyProjectilePoolSize = 32;
+    public const float EnemyShotSpeed = 420;
+    public const int EnemyTelegraphTicks = 30;
 }

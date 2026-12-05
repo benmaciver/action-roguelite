@@ -1,6 +1,6 @@
 namespace Hunter.Sim;
 
-public enum EnemyKind : byte { Walker }
+public enum EnemyKind : byte { Walker, Drone, Turret, Brute }
 
 /// <summary>An active enemy in the simulation. X is horizontal center, Y is the feet.</summary>
 public sealed class Enemy
@@ -19,4 +19,8 @@ public sealed class Enemy
     public bool Grounded { get; internal set; }
     public bool Alive { get; internal set; }
     public int HitFlashTicks { get; internal set; }
+    public int TelegraphTicks { get; internal set; }
+    public float AimX { get; internal set; }
+    public float AimY { get; internal set; }
+    internal int FireCooldown { get; set; }
 }

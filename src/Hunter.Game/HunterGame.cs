@@ -72,7 +72,9 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         var map = TileMap.Parse(Room, out var spawn);
         _world = new SimulationWorld(map, spawn);
         _world.SpawnWalker(18 * Tuning.TileSize, 17 * Tuning.TileSize);
-        _world.SpawnWalker(23 * Tuning.TileSize, 17 * Tuning.TileSize);
+        _world.SpawnDrone(15 * Tuning.TileSize, 7 * Tuning.TileSize);
+        _world.SpawnTurret(26 * Tuning.TileSize - Tuning.TurretWidth / 2f, 12 * Tuning.TileSize);
+        _world.SpawnBrute(23 * Tuning.TileSize, 17 * Tuning.TileSize);
         _world.HunterHit += () => _hitFx = 0;
         _world.EnemyHit += (x, y, dx, dy) => SpawnBurst(x, y, dx, dy, 6, 320, 7, 12, new Color(255, 220, 120));
         _world.EnemyKilled += (x, y, dx, dy) => SpawnBurst(x, y, dx, dy, 18, 520, 12, 22, new Color(255, 110, 70));
@@ -153,9 +155,31 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
         {
             var ex = MathHelper.Lerp(e.PrevX, e.X, alpha);
             var ey = MathHelper.Lerp(e.PrevY, e.Y, alpha);
-            var color = e.HitFlashTicks > 0 ? Color.White : new Color(235, 75, 75);
+            var baseColor = e.Kind switch
+            {
+                EnemyKind.Drone => new Color(210, 90, 235),
+                EnemyKind.Turret => new Color(220, 150, 60),
+                EnemyKind.Brute => new Color(170, 50, 65),
+                _ => new Color(235, 75, 75),
+            };
+            var color = e.HitFlashTicks > 0 ? Color.White : baseColor;
             _batch.Draw(_pixel, new Rectangle((int)(ex - e.Width / 2), (int)(ey - e.Height),
                 (int)e.Width, (int)e.Height), color);
+
+            if (e.TelegraphTicks > 0)
+            {
+                var charge = 1f - (float)e.TelegraphTicks / Tuning.EnemyTelegraphTicks;
+                var cx = ex;
+                var cy = ey - e.Height / 2f;
+                var glowSz = 18f + 18f * charge;
+                var aimAng = MathF.Atan2(e.AimY, e.AimX);
+                _batch.Draw(_pixel, new Vector2(cx + e.AimX * 80f, cy + e.AimY * 80f), null,
+                    new Color(255, 160, 60) * (0.25f + 0.5f * charge), aimAng,
+                    new Vector2(0.5f, 0.5f), new Vector2(160, 3), SpriteEffects.None, 0);
+                _batch.Draw(_pixel, new Vector2(cx, cy), null,
+                    new Color(255, 210, 100) * (0.4f + 0.6f * charge), 0f,
+                    new Vector2(0.5f, 0.5f), new Vector2(glowSz, glowSz), SpriteEffects.None, 0);
+            }
         }
 
         foreach (var pt in _particles)
@@ -173,6 +197,15 @@ public sealed class HunterGame : Microsoft.Xna.Framework.Game
             var py = MathHelper.Lerp(p.PrevY, p.Y, alpha);
             var ang = MathF.Atan2(p.VY, p.VX);
             _batch.Draw(_pixel, new Vector2(px, py), null, new Color(90, 220, 255), ang, new Vector2(0.5f, 0.5f), new Vector2(36, 8), SpriteEffects.None, 0);
+        }
+        foreach (var p in _world.EnemyProjectiles)
+        {
+            if (!p.Active) continue;
+            var px = MathHelper.Lerp(p.PrevX, p.X, alpha);
+            var py = MathHelper.Lerp(p.PrevY, p.Y, alpha);
+            var pos = new Vector2(px, py);
+            _batch.Draw(_pixel, pos, null, new Color(255, 120, 30) * 0.45f, 0f, new Vector2(0.5f, 0.5f), new Vector2(28, 28), SpriteEffects.None, 0);
+            _batch.Draw(_pixel, pos, null, new Color(255, 225, 130), 0f, new Vector2(0.5f, 0.5f), new Vector2(14, 14), SpriteEffects.None, 0);
         }
         if (_world.MuzzleFlashTicks > 0)
             _batch.Draw(_pixel, new Vector2(_world.MuzzleX, _world.MuzzleY), null, new Color(200, 245, 255), 0f, new Vector2(0.5f, 0.5f), new Vector2(28, 28), SpriteEffects.None, 0);
