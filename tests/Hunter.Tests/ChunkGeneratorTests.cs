@@ -119,6 +119,173 @@ public class ChunkGeneratorTests
     }
 
     [Fact]
+    public void Exhausting_max_regen_attempts_calls_validator_exact_count_and_throws()
+    {
+        var attempts = 0;
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            ChunkGenerator.Generate(
+                seed: 10,
+                ChunkKind.Arena,
+                ChunkVariant.Tiered,
+                validator: (_, _) =>
+                {
+                    attempts++;
+                    return false;
+                }));
+
+        Assert.Equal(ChunkGenerator.MaxRegenAttempts, attempts);
+        Assert.Contains(ChunkGenerator.MaxRegenAttempts.ToString(), ex.Message);
+    }
+
+    [Fact]
+    public void Solid_floor_is_single_tile_thick_and_bounds_safe_at_top_edge()
+    {
+        // Default anchorRow = 16: row 17 below the floor must remain empty.
+        var standard = ChunkGenerator.Generate(seed: 42, ChunkKind.Arena, ChunkVariant.Tiered);
+        for (var col = 0; col < ChunkGenerator.ChunkWidth; col++)
+            Assert.Equal(Tile.Empty, standard.Map[col, standard.AnchorRow + 1]);
+
+        // anchorRow = 4: Tiered places a OneWay platform at row 0 (anchorRow - 4) and clips negative rows (tierRow - 3 = -1).
+        var nearTop = ChunkGenerator.Generate(
+            seed: 42,
+            ChunkKind.Arena,
+            ChunkVariant.Tiered,
+            anchorRow: 4,
+            validator: (_, _) => true);
+        Assert.Equal(Tile.OneWay, nearTop.Map[4, 0]);
+
+        // anchorRow = 0: Tiered places Solid floor at row 0 and clips negative rows (tierRow = -2).
+        var atTop = ChunkGenerator.Generate(
+            seed: 42,
+            ChunkKind.Arena,
+            ChunkVariant.Tiered,
+            anchorRow: 0,
+            validator: (_, _) => true);
+        for (var col = 0; col < ChunkGenerator.ChunkWidth; col++)
+            Assert.Equal(Tile.Solid, atTop.Map[col, 0]);
+    }
+
+    [Fact]
+    public void Tiered_arena_places_one_way_entry_steps_on_both_sides_of_raised_tier()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Arena, ChunkVariant.Tiered);
+        var map = chunk.Map;
+        var stepRow = chunk.AnchorRow - 1;
+
+        // Find the raised solid tier at stepRow (cols 8..23)
+        var tierStart = Enumerable.Range(0, ChunkGenerator.ChunkWidth).First(c => map[c, stepRow] == Tile.Solid);
+        var tierEnd = Enumerable.Range(tierStart, ChunkGenerator.ChunkWidth - tierStart)
+            .First(c => map[c, stepRow] != Tile.Solid);
+
+        // Both sides have 3-wide OneWay entry steps at AnchorRow - 1
+        for (var c = tierStart - 3; c < tierStart; c++)
+            Assert.Equal(Tile.OneWay, map[c, stepRow]);
+        for (var c = tierEnd; c < tierEnd + 3; c++)
+            Assert.Equal(Tile.OneWay, map[c, stepRow]);
+    }
+
+    [Fact]
+    public void Floating_platforms_arena_bridges_central_pit_with_one_way_at_anchor_minus_one()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Arena, ChunkVariant.FloatingPlatforms);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+
+        var pitCols = Enumerable.Range(0, ChunkGenerator.ChunkWidth)
+            .Where(c => map[c, anchor] == Tile.Empty)
+            .ToArray();
+
+        Assert.NotEmpty(pitCols);
+        foreach (var c in pitCols)
+            Assert.Equal(Tile.OneWay, map[c, anchor - 1]);
+    }
+
+    [Fact]
+    public void Cover_bunker_arena_places_mid_cover_block_and_overhanging_left_catwalk()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Arena, ChunkVariant.CoverBunker);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+
+        // Left cover is at cols 7..9 (2 tall), mid cover at cols 15..18 (1 tall at anchorRow - 1)
+        var leftCover = Enumerable.Range(7, 3).First(c => map[c, anchor - 2] == Tile.Solid);
+        Assert.Contains(Enumerable.Range(15, 4), c => map[c, anchor - 1] == Tile.Solid);
+
+        // Overhead catwalk starts 1 tile left of leftCover
+        Assert.Equal(Tile.OneWay, map[leftCover - 1, anchor - 4]);
+    }
+
+    [Fact]
+    public void Wall_kick_shaft_has_continuous_floor_and_left_wall_reaching_anchor_minus_three()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Traversal, ChunkVariant.WallKickShaft);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+
+        // Continuous solid floor across the entire chunk (no pit at shaftRight - 1)
+        for (var c = 0; c < ChunkGenerator.ChunkWidth; c++)
+            Assert.Equal(Tile.Solid, map[c, anchor]);
+
+        // Left chimney wall in cols 11..12 extends down to anchorRow - 3
+        var shaftLeft = Enumerable.Range(11, 2).First(c => map[c, anchor - 3] == Tile.Solid);
+        Assert.Equal(Tile.Solid, map[shaftLeft, anchor - 4]);
+        Assert.Equal(Tile.Empty, map[shaftLeft, anchor - 2]);
+    }
+
+    [Fact]
+    public void Platform_chain_stays_above_anchor_row_and_stops_before_pit_end_margin()
+    {
+        // Across seeds, no OneWay platform is clamped to anchorRow or below, and col >= 25 has no platform
+        for (var seed = 1; seed <= 30; seed++)
+        {
+            var chunk = ChunkGenerator.Generate(seed, ChunkKind.Traversal, ChunkVariant.PlatformChain);
+            var map = chunk.Map;
+            var anchor = chunk.AnchorRow;
+
+            for (var c = 0; c < ChunkGenerator.ChunkWidth; c++)
+            {
+                Assert.NotEqual(Tile.OneWay, map[c, anchor]);
+                Assert.NotEqual(Tile.OneWay, map[c, anchor + 1]);
+            }
+
+            // pitEnd is 27; loop stops while col < 25 so a new platform never starts at col 25 after a gap
+            var col24HasPlatform = Enumerable.Range(0, ChunkGenerator.ChunkHeight).Any(r => map[24, r] == Tile.OneWay);
+            if (!col24HasPlatform)
+            {
+                for (var r = 0; r < ChunkGenerator.ChunkHeight; r++)
+                    Assert.Equal(Tile.Empty, map[25, r]);
+            }
+        }
+    }
+
+    [Fact]
+    public void Pit_hops_places_shortcut_platforms_spanning_one_tile_beyond_each_pit()
+    {
+        var chunk = ChunkGenerator.Generate(seed: 42, ChunkKind.Traversal, ChunkVariant.PitHops);
+        var map = chunk.Map;
+        var anchor = chunk.AnchorRow;
+
+        var pit1Start = Enumerable.Range(6, 3).First(c => map[c, anchor] == Tile.Empty);
+        var pit1End = Enumerable.Range(pit1Start, 6).First(c => map[c, anchor] == Tile.Solid);
+        var pit1Width = pit1End - pit1Start;
+
+        // Shortcut 1 at anchor - 3 has width pit1Width + 1
+        var shortcut1Width = Enumerable.Range(pit1Start, pit1Width + 2)
+            .Count(c => map[c, anchor - 3] == Tile.OneWay);
+        Assert.Equal(pit1Width + 1, shortcut1Width);
+
+        var pit2Start = Enumerable.Range(pit1End, ChunkGenerator.ChunkWidth - pit1End)
+            .First(c => map[c, anchor] == Tile.Empty);
+        var pit2End = Enumerable.Range(pit2Start, 6).First(c => map[c, anchor] == Tile.Solid);
+        var pit2Width = pit2End - pit2Start;
+
+        // Shortcut 2 at anchor - 4 starts at pit2Start - 1 and has width pit2Width + 1
+        var shortcut2Width = Enumerable.Range(pit2Start - 1, pit2Width + 2)
+            .Count(c => map[c, anchor - 4] == Tile.OneWay);
+        Assert.Equal(pit2Width + 1, shortcut2Width);
+    }
+
+    [Fact]
     public void Room_generator_stitches_three_chunks_with_arena_and_no_adjacent_duplicate_variants()
     {
         var r1 = RoomGenerator.Generate(seed: 12345);
