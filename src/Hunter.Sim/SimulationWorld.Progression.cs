@@ -23,6 +23,8 @@ public sealed partial class SimulationWorld
             Hunter.Health = Math.Min(MaxHealth, Hunter.Health + Tuning.HealthCapacityPerStack);
         else if (kind == ModifierKind.UnlockShotgun)
             UnlockWeapon(WeaponKind.Shotgun);
+        else if (kind == ModifierKind.UnlockRailgun)
+            UnlockWeapon(WeaponKind.Railgun);
     }
 
     /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
@@ -139,6 +141,7 @@ public sealed partial class SimulationWorld
     bool IsModifierAvailableInDraft(ModifierKind kind) => kind switch
     {
         ModifierKind.UnlockShotgun => !IsWeaponUnlocked(WeaponKind.Shotgun),
+        ModifierKind.UnlockRailgun => !IsWeaponUnlocked(WeaponKind.Railgun),
         _ => true,
     };
 

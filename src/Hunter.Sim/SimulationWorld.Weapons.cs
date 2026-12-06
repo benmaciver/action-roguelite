@@ -3,6 +3,7 @@ namespace Hunter.Sim;
 public sealed partial class SimulationWorld
 {
     readonly record struct ProjectileStep(Segment Segment, bool HitSolid, float HitX, float HitY, float MaxT);
+    readonly List<(Enemy Enemy, float HitT)> _pierceHits = new();
 
     /// <summary>Returns true when the given Weapon has been unlocked in this Run.</summary>
     public bool IsWeaponUnlocked(WeaponKind kind) =>
@@ -154,11 +155,17 @@ public sealed partial class SimulationWorld
         if (_fireCooldown > 0) _fireCooldown--;
         if (!input.Fire || _fireCooldown > 0) return;
 
+        var (baseInterval, baseSpeed, baseDamage) = ActiveWeapon switch
+        {
+            WeaponKind.Shotgun => (Tuning.ShotgunFireInterval, Tuning.ShotgunPelletSpeed, Tuning.ShotgunPelletDamage),
+            WeaponKind.Railgun => (Tuning.RailgunFireInterval, Tuning.RailgunSpeed, Tuning.RailgunDamage),
+            _ => (Tuning.PulseFireInterval, Tuning.PulseSpeed, Tuning.PulseDamage),
+        };
+
         var flow = Hunter.Flow;
         var maxFlowStacks = Hunter.IsMaxFlow ? GetModifierStacks(ModifierKind.FlowMaxBonus) : 0;
         var reloadMult = (1f + Tuning.FlowReloadBonus * flow + maxFlowStacks * Tuning.FlowMaxReloadBonusPerStack)
             * (1f + GetModifierStacks(ModifierKind.WeaponFireRate) * Tuning.WeaponFireRatePerStack);
-        var baseInterval = ActiveWeapon == WeaponKind.Shotgun ? Tuning.ShotgunFireInterval : Tuning.PulseFireInterval;
         _fireCooldown = Math.Max(1, (int)MathF.Round(baseInterval / reloadMult));
         ShotsFired++;
         ShotFired?.Invoke(-0.15f + 0.65f * flow, 0.45f + 0.55f * flow);
@@ -180,11 +187,11 @@ public sealed partial class SimulationWorld
         var speedMult = 1f + GetModifierStacks(ModifierKind.WeaponProjectileSpeed) * Tuning.WeaponProjectileSpeedPerStack;
         var dmgMult = (1f + Tuning.FlowDamageBonus * flow + maxFlowStacks * Tuning.FlowMaxDamageBonusPerStack)
             * (1f + GetModifierStacks(ModifierKind.WeaponDamage) * Tuning.WeaponDamagePerStack);
+        var projSpeed = baseSpeed * speedMult;
+        var projDamage = baseDamage * dmgMult;
 
         if (ActiveWeapon == WeaponKind.Shotgun)
         {
-            var pelletSpeed = Tuning.ShotgunPelletSpeed * speedMult;
-            var pelletDamage = Tuning.ShotgunPelletDamage * dmgMult;
             var count = Tuning.ShotgunPelletCount;
             for (var i = 0; i < count; i++)
             {
@@ -194,26 +201,27 @@ public sealed partial class SimulationWorld
                 var sin = MathF.Sin(angleOffset);
                 var dirX = Aim.X * cos - Aim.Y * sin;
                 var dirY = Aim.X * sin + Aim.Y * cos;
-                if (!SpawnPlayerProjectile(muzzleX, muzzleY, dirX, dirY, pelletSpeed, pelletDamage, WeaponKind.Shotgun))
+                if (!SpawnPlayerProjectile(muzzleX, muzzleY, dirX, dirY, projSpeed, projDamage, WeaponKind.Shotgun))
                     break;
             }
             return;
         }
 
-        SpawnPlayerProjectile(muzzleX, muzzleY, Aim.X, Aim.Y, Tuning.PulseSpeed * speedMult, Tuning.PulseDamage * dmgMult, WeaponKind.PulseRifle);
+        SpawnPlayerProjectile(muzzleX, muzzleY, Aim.X, Aim.Y, projSpeed, projDamage, ActiveWeapon);
     }
 
-    bool SpawnPlayerProjectile(float x, float y, float dirX, float dirY, float speed, float damage, WeaponKind weapon)
+    bool SpawnPlayerProjectile(float x, float y, float dirX, float dirY, float speed, float damage, WeaponKind weaponKind)
     {
         var slot = Array.Find(_projectiles, proj => !proj.Active);
         if (slot == null) return false;
         slot.Active = true;
+        slot.WeaponKind = weaponKind;
+        slot.ResetHitEnemies();
         slot.X = slot.PrevX = x;
         slot.Y = slot.PrevY = y;
         slot.VX = dirX * speed;
         slot.VY = dirY * speed;
         slot.Damage = damage;
-        slot.Weapon = weapon;
         return true;
     }
 
@@ -225,23 +233,32 @@ public sealed partial class SimulationWorld
             if (!proj.Active) continue;
             var step = AdvanceProjectileSegment(proj);
 
-            Enemy? hitEnemy = null;
-            var bestT = step.MaxT;
-            foreach (var enemy in _enemies)
+            if (proj.IsPiercing)
             {
-                if (!enemy.Alive) continue;
-                var enemyBox = Aabb.FromBottomCenter(enemy.X, enemy.Y, enemy.Width / 2f, enemy.Height);
-                if (Geometry2D.SegmentHitsBox(step.Segment, enemyBox, out var hitT) && hitT < bestT)
-                {
-                    bestT = hitT;
-                    hitEnemy = enemy;
-                }
+                ApplyPiercingHits(proj, step);
             }
-
-            if (hitEnemy != null)
+            else
             {
-                ApplyProjectileHit(proj, hitEnemy, step.Segment, bestT);
-                continue;
+                Enemy? hitEnemy = null;
+                var bestT = step.MaxT;
+                foreach (var enemy in _enemies)
+                {
+                    if (!enemy.Alive) continue;
+                    var enemyBox = Aabb.FromBottomCenter(enemy.X, enemy.Y, enemy.Width / 2f, enemy.Height);
+                    if (Geometry2D.SegmentHitsBox(step.Segment, enemyBox, out var hitT) && hitT < bestT)
+                    {
+                        bestT = hitT;
+                        hitEnemy = enemy;
+                    }
+                }
+
+                if (hitEnemy != null)
+                {
+                    (proj.X, proj.Y) = step.Segment.PointAt(bestT);
+                    proj.Active = false;
+                    ApplyEnemyHit(proj, hitEnemy, proj.X, proj.Y);
+                    continue;
+                }
             }
 
             if (step.HitSolid)
@@ -258,10 +275,30 @@ public sealed partial class SimulationWorld
         }
     }
 
-    void ApplyProjectileHit(Projectile proj, Enemy hitEnemy, Segment segment, float hitT)
+    void ApplyPiercingHits(Projectile proj, ProjectileStep step)
     {
-        (proj.X, proj.Y) = segment.PointAt(hitT);
-        proj.Active = false;
+        _pierceHits.Clear();
+        foreach (var enemy in _enemies)
+        {
+            if (!enemy.Alive || proj.HasHit(enemy)) continue;
+            var enemyBox = Aabb.FromBottomCenter(enemy.X, enemy.Y, enemy.Width / 2f, enemy.Height);
+            if (Geometry2D.SegmentHitsBox(step.Segment, enemyBox, out var hitT) && hitT < step.MaxT)
+                _pierceHits.Add((enemy, hitT));
+        }
+
+        if (_pierceHits.Count > 1)
+            _pierceHits.Sort((a, b) => a.HitT.CompareTo(b.HitT));
+
+        foreach (var (enemy, hitT) in _pierceHits)
+        {
+            proj.MarkHit(enemy);
+            var (hitX, hitY) = step.Segment.PointAt(hitT);
+            ApplyEnemyHit(proj, enemy, hitX, hitY);
+        }
+    }
+
+    void ApplyEnemyHit(Projectile proj, Enemy hitEnemy, float hitX, float hitY)
+    {
         var speed = MathF.Sqrt(proj.VX * proj.VX + proj.VY * proj.VY);
         var dirX = speed > 0.0001f ? proj.VX / speed : 1f;
         var dirY = speed > 0.0001f ? proj.VY / speed : 0f;
@@ -276,7 +313,7 @@ public sealed partial class SimulationWorld
             hitEnemy.VY += dirY * Tuning.WalkerHitKnockback * kbScale;
         hitEnemy.HitFlashTicks = Tuning.EnemyHitFlashTicks;
         hitEnemy.Health = Math.Max(0, hitEnemy.Health - proj.Damage);
-        EnemyHit?.Invoke(proj.X, proj.Y, dirX, dirY);
+        EnemyHit?.Invoke(hitX, hitY, dirX, dirY);
         if (hitEnemy.Health <= 0)
         {
             hitEnemy.Alive = false;

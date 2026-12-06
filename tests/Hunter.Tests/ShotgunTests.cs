@@ -29,7 +29,7 @@ public class ShotgunTests
         Assert.True(pellets.Count >= 4);
         Assert.All(pellets, p =>
         {
-            Assert.Equal(WeaponKind.Shotgun, p.Weapon);
+            Assert.Equal(WeaponKind.Shotgun, p.WeaponKind);
             Assert.True(p.VX > 0);
             Assert.True(p.Damage < Tuning.PulseDamage);
             var angle = MathF.Abs(MathF.Atan2(p.VY, p.VX));

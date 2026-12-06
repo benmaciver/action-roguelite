@@ -46,6 +46,9 @@ public static class Tuning
     public const int ShotgunFireInterval = 32;
     public const int ShotgunPelletCount = 6;
     public const float ShotgunSpreadRad = 0.24f;
+    public const float RailgunSpeed = 4200;
+    public const float RailgunDamage = 35;
+    public const int RailgunFireInterval = 36;
     public const float ShotRecoil = 25;
     public const float MuzzleDistance = 50;
     public const int MuzzleFlashTicks = 3;

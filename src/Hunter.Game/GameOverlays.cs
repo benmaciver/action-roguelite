@@ -298,6 +298,7 @@ internal static class GameOverlays
         ModifierKind.HealthCapacity => ("VITALITY CORE", "12.5 MAX HEALTH"),
         ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
         ModifierKind.DoubleJumpHeight => ("JET BOOTS", "7.5% DOUBLE JUMP"),
+        ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
         _ => ("MODIFIER", "STACKABLE BONUS"),
     };
 }
