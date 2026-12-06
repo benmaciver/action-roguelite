@@ -8,7 +8,9 @@ public sealed partial class HunterGame
 {
     void HandleMenus(KeyboardState keys, MouseState mouse, GamePadState pad)
     {
-        if (JustPressed(keys, _prevKeys, Keys.Tab) || JustPressed(keys, _prevKeys, Keys.F1))
+        var menuCmd = MenuInput.Resolve(SampleMenuInput(keys, pad), SampleMenuInput(_prevKeys, _prevPad));
+
+        if (menuCmd.ToggleSettings)
         {
             _showSettings = !_showSettings;
             _settingsMenu = _settingsMenu with { NewRunConfirm = NewRunConfirmState.Closed };
@@ -16,7 +18,7 @@ public sealed partial class HunterGame
 
         if (_showSettings)
         {
-            HandleSettingsInput(keys);
+            HandleSettingsInput(menuCmd);
             return;
         }
 
@@ -36,17 +38,29 @@ public sealed partial class HunterGame
         }
     }
 
-    void HandleSettingsInput(KeyboardState keys)
+    static MenuRawInput SampleMenuInput(KeyboardState keys, GamePadState pad)
     {
-        var up = JustPressed(keys, _prevKeys, Keys.Up) || JustPressed(keys, _prevKeys, Keys.W);
-        var down = JustPressed(keys, _prevKeys, Keys.Down) || JustPressed(keys, _prevKeys, Keys.S);
-        var delta = 0;
-        if (JustPressed(keys, _prevKeys, Keys.Left) || JustPressed(keys, _prevKeys, Keys.A)) delta = -1;
-        if (JustPressed(keys, _prevKeys, Keys.Right) || JustPressed(keys, _prevKeys, Keys.D)) delta = 1;
-        var activate = JustPressed(keys, _prevKeys, Keys.Enter) || JustPressed(keys, _prevKeys, Keys.Space);
-        var cancel = JustPressed(keys, _prevKeys, Keys.Escape);
+        var padConnected = pad.IsConnected;
+        return new MenuRawInput(
+            ToggleSettings: keys.IsKeyDown(Keys.Tab) || keys.IsKeyDown(Keys.F1) ||
+                            (padConnected && pad.IsButtonDown(Buttons.Start)),
+            Up: keys.IsKeyDown(Keys.Up) || keys.IsKeyDown(Keys.W) ||
+                (padConnected && (pad.IsButtonDown(Buttons.DPadUp) || pad.IsButtonDown(Buttons.LeftThumbstickUp))),
+            Down: keys.IsKeyDown(Keys.Down) || keys.IsKeyDown(Keys.S) ||
+                  (padConnected && (pad.IsButtonDown(Buttons.DPadDown) || pad.IsButtonDown(Buttons.LeftThumbstickDown))),
+            Left: keys.IsKeyDown(Keys.Left) || keys.IsKeyDown(Keys.A) ||
+                  (padConnected && (pad.IsButtonDown(Buttons.DPadLeft) || pad.IsButtonDown(Buttons.LeftThumbstickLeft))),
+            Right: keys.IsKeyDown(Keys.Right) || keys.IsKeyDown(Keys.D) ||
+                   (padConnected && (pad.IsButtonDown(Buttons.DPadRight) || pad.IsButtonDown(Buttons.LeftThumbstickRight))),
+            Activate: keys.IsKeyDown(Keys.Enter) || keys.IsKeyDown(Keys.Space) ||
+                      (padConnected && pad.IsButtonDown(Buttons.A)),
+            Cancel: keys.IsKeyDown(Keys.Escape) ||
+                    (padConnected && pad.IsButtonDown(Buttons.B)));
+    }
 
-        var (next, effects) = _settingsMenu.HandleInput(_settings, up, down, delta, activate, cancel);
+    void HandleSettingsInput(MenuCommands cmd)
+    {
+        var (next, effects) = _settingsMenu.HandleInput(_settings, cmd.Up, cmd.Down, cmd.Delta, cmd.Activate, cmd.Cancel);
         _settingsMenu = next;
 
         if (effects.CloseSettings) _showSettings = false;
