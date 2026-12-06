@@ -159,4 +159,46 @@ public class RailgunTests
         Assert.Equal(Tuning.BruteHealth, behindBrute.Health, 0.01f);
         Assert.Equal(0, w.Projectiles.Count(p => p.Active));
     }
+
+    [Fact]
+    public void Railgun_slug_hits_multiple_enemies_in_nearest_first_order()
+    {
+        var w = Build(Corridor);
+        w.UnlockWeapon(WeaponKind.Railgun);
+
+        // Spawn far enemy first, near enemy second, both within a single 70px Railgun tick step from muzzle
+        var muzzleX = w.Hunter.X + Tuning.MuzzleDistance;
+        var farWalker = w.SpawnWalker(muzzleX + 55f, 3 * Tuning.TileSize);
+        var nearWalker = w.SpawnWalker(muzzleX + 10f, 3 * Tuning.TileSize);
+
+        var killedXs = new List<float>();
+        w.EnemyKilled += (x, _, _, _) => killedXs.Add(x);
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        w.Tick(Idle);
+
+        Assert.Equal(2, killedXs.Count);
+        Assert.Equal(nearWalker.X, killedXs[0], 0.01f);
+        Assert.Equal(farWalker.X, killedXs[1], 0.01f);
+    }
+
+    [Fact]
+    public void Railgun_slug_crossing_enemy_over_multiple_ticks_damages_enemy_only_once()
+    {
+        var w = Build(Corridor);
+        w.UnlockWeapon(WeaponKind.Railgun);
+
+        // Railgun moves 70 px/tick; place Brute so tick 3 ends inside its hitbox and tick 4 exits it
+        var muzzleX = w.Hunter.X + Tuning.MuzzleDistance;
+        var brute = w.SpawnBrute(muzzleX + 220f, 3 * Tuning.TileSize);
+
+        var hitCount = 0;
+        w.EnemyHit += (_, _, _, _) => hitCount++;
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        w.Run(10, Idle);
+
+        Assert.Equal(1, hitCount);
+        Assert.Equal(Tuning.BruteHealth - Tuning.RailgunDamage, brute.Health, 0.01f);
+    }
 }
