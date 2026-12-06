@@ -119,4 +119,26 @@ public static class Tuning
     public const float AirRecoilPerStack = 0.30f;
     public const int WallKickGraceTicksPerStack = 4;
     public const float DoubleJumpSpeedPerStack = 0.15f;
+
+    public static float EnemyShotSpeedMultiplier(Difficulty difficulty) => difficulty switch
+    {
+        Difficulty.Hard => 1.35f,
+        Difficulty.Brutal => 1.7f,
+        _ => 1f,
+    };
+
+    public static float EnemySpawnCountMultiplier(Difficulty difficulty) => difficulty switch
+    {
+        Difficulty.Hard => 1.5f,
+        Difficulty.Brutal => 2.0f,
+        _ => 1f,
+    };
+}
+
+/// <summary>Selectable run difficulty preset scaling enemy projectile speed and spawn counts.</summary>
+public enum Difficulty
+{
+    Normal = 0,
+    Hard = 1,
+    Brutal = 2,
 }

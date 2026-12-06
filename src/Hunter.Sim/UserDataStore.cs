@@ -22,6 +22,7 @@ public sealed class GameSettings
     public bool MusicEnabled { get; set; } = true;
     public WindowMode WindowMode { get; set; } = WindowMode.Windowed;
     public bool VSync { get; set; } = true;
+    public Difficulty Difficulty { get; set; } = Difficulty.Normal;
 
     public GameSettings Clamped() => new()
     {
@@ -32,6 +33,7 @@ public sealed class GameSettings
         MusicEnabled = MusicEnabled,
         WindowMode = Enum.IsDefined(WindowMode) ? WindowMode : WindowMode.Windowed,
         VSync = VSync,
+        Difficulty = Enum.IsDefined(Difficulty) ? Difficulty : Difficulty.Normal,
     };
 }
 
@@ -77,33 +79,44 @@ public static class UserDataStore
         return loaded?.Clamped() ?? new GameSettings();
     }
 
-    public static BestRunRecord? LoadBestRun(string? directory = null)
+    const int BestRunsFileVersion = 2;
+
+    sealed class BestRunsFile
     {
-        var dir = directory ?? DefaultDirectory();
-        var loaded = TryLoadVersioned<BestRunRecord>(Path.Combine(dir, "best-run.json"), BestRunRecord.CurrentVersion);
-        if (loaded == null) return null;
-        loaded.Version = BestRunRecord.CurrentVersion;
-        loaded.SurvivalTimeSeconds = Math.Max(0f, loaded.SurvivalTimeSeconds);
-        loaded.WavesCleared = Math.Max(0, loaded.WavesCleared);
-        return loaded;
+        public int Version { get; set; } = BestRunsFileVersion;
+        public Dictionary<Difficulty, BestRunRecord> Records { get; set; } = new();
     }
 
-    public static void SaveBestRun(BestRunRecord record, string? directory = null)
+    public static BestRunRecord? LoadBestRun(string? directory = null) =>
+        LoadBestRun(Difficulty.Normal, directory);
+
+    public static BestRunRecord? LoadBestRun(Difficulty difficulty, string? directory = null)
     {
         var dir = directory ?? DefaultDirectory();
-        var sanitized = new BestRunRecord
+        var records = LoadBestRunRecords(Path.Combine(dir, "best-run.json"));
+        return records.TryGetValue(NormalizeDifficulty(difficulty), out var record) ? record : null;
+    }
+
+    public static void SaveBestRun(BestRunRecord record, string? directory = null) =>
+        SaveBestRun(record, Difficulty.Normal, directory);
+
+    public static void SaveBestRun(BestRunRecord record, Difficulty difficulty, string? directory = null)
+    {
+        var dir = directory ?? DefaultDirectory();
+        var path = Path.Combine(dir, "best-run.json");
+        var records = LoadBestRunRecords(path);
+        records[NormalizeDifficulty(difficulty)] = SanitizeBestRun(record);
+        WriteJsonAtomic(path, new BestRunsFile
         {
-            Version = BestRunRecord.CurrentVersion,
-            SurvivalTimeSeconds = Math.Max(0f, record.SurvivalTimeSeconds),
-            WavesCleared = Math.Max(0, record.WavesCleared),
-            Seed = record.Seed,
-        };
-        WriteJsonAtomic(Path.Combine(dir, "best-run.json"), sanitized);
+            Version = BestRunsFileVersion,
+            Records = records,
+        });
     }
 
     public static (BestRunRecord Best, bool IsNewBest) RecordRunIfBest(RunSummary summary, string? directory = null)
     {
-        var existing = LoadBestRun(directory);
+        var difficulty = NormalizeDifficulty(summary.Difficulty);
+        var existing = LoadBestRun(difficulty, directory);
         if (existing != null && !existing.IsBeatenBy(summary))
             return (existing, false);
 
@@ -114,8 +127,63 @@ public static class UserDataStore
             WavesCleared = Math.Max(0, summary.WavesCleared),
             Seed = summary.Seed,
         };
-        SaveBestRun(updated, directory);
+        SaveBestRun(updated, difficulty, directory);
         return (updated, true);
+    }
+
+    static Difficulty NormalizeDifficulty(Difficulty difficulty) =>
+        Enum.IsDefined(difficulty) ? difficulty : Difficulty.Normal;
+
+    static BestRunRecord SanitizeBestRun(BestRunRecord record) => new()
+    {
+        Version = BestRunRecord.CurrentVersion,
+        SurvivalTimeSeconds = Math.Max(0f, record.SurvivalTimeSeconds),
+        WavesCleared = Math.Max(0, record.WavesCleared),
+        Seed = record.Seed,
+    };
+
+    static Dictionary<Difficulty, BestRunRecord> LoadBestRunRecords(string path)
+    {
+        var result = new Dictionary<Difficulty, BestRunRecord>();
+        if (!File.Exists(path)) return result;
+        try
+        {
+            var json = File.ReadAllText(path, Encoding.UTF8);
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return result;
+
+            var version = doc.RootElement.TryGetProperty("version", out var vProp) && vProp.TryGetInt32(out var v)
+                ? v
+                : 0;
+            if (version < 0 || version > BestRunsFileVersion) return result;
+
+            if (doc.RootElement.TryGetProperty("records", out var recordsProp))
+            {
+                if (recordsProp.ValueKind != JsonValueKind.Object) return result;
+                foreach (var entry in recordsProp.EnumerateObject())
+                {
+                    if (!Enum.TryParse<Difficulty>(entry.Name, ignoreCase: true, out var difficulty) ||
+                        !Enum.IsDefined(difficulty))
+                        continue;
+                    var parsed = JsonSerializer.Deserialize<BestRunRecord>(entry.Value.GetRawText(), JsonOptions);
+                    if (parsed != null)
+                        result[difficulty] = SanitizeBestRun(parsed);
+                }
+                return result;
+            }
+
+            if (version <= BestRunRecord.CurrentVersion)
+            {
+                var legacy = JsonSerializer.Deserialize<BestRunRecord>(json, JsonOptions);
+                if (legacy != null)
+                    result[Difficulty.Normal] = SanitizeBestRun(legacy);
+            }
+        }
+        catch
+        {
+            return new Dictionary<Difficulty, BestRunRecord>();
+        }
+        return result;
     }
 
     static T? TryLoadVersioned<T>(string path, int currentVersion) where T : class
