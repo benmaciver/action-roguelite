@@ -41,8 +41,7 @@ public static class Tuning
     public const float PulseSpeed = 2400;
     public const float PulseDamage = 10;
     public const int PulseFireInterval = 6;
-    public const float AirRecoil = 240;
-    public const float GroundRecoil = 25;
+    public const float ShotRecoil = 25;
     public const float MuzzleDistance = 50;
     public const int MuzzleFlashTicks = 3;
     public const int ProjectilePoolSize = 32;
@@ -61,10 +60,10 @@ public static class Tuning
     public const float FlowSpeedGainPerSecond = 0.25f;
     public const float FlowAirGainPerSecond = 0.20f;
     public const float FlowWallKickBonus = 0.15f;
-    public const float FlowDecayPerSecond = 0.20f;
+    public const float FlowDecayPerSecond = 0.40f;
     public const float FlowDamageBonus = 0.50f;
     public const float FlowReloadBonus = 1.00f;
-    public const float FlowHitLoss = 0.15f;
+    public const float FlowHitLoss = 0.30f;
 
     public const float DroneWidth = 42;
     public const float DroneHeight = 36;
@@ -75,14 +74,14 @@ public static class Tuning
     public const float DroneContactDamage = 10;
     public const int DroneFireInterval = 90;
     public const float DroneFireRange = 720;
-    public const float DroneShotDamage = 15;
+    public const float DroneShotDamage = 30;
 
     public const float TurretWidth = 44;
     public const float TurretHeight = 44;
     public const float TurretHealth = 40;
     public const float TurretRange = 780;
     public const int TurretFireInterval = 90;
-    public const float TurretShotDamage = 15;
+    public const float TurretShotDamage = 30;
 
     public const float BruteWidth = 56;
     public const float BruteHeight = 84;
@@ -115,7 +114,6 @@ public static class Tuning
     public const float ShieldRechargePerStack = 0.35f;
     public const float ShieldCapacityPerStack = 25f;
     public const float HealthRestorePerStack = 15f;
-    public const float AirRecoilPerStack = 0.30f;
     public const int WallKickGraceTicksPerStack = 4;
     public const float DoubleJumpSpeedPerStack = 0.15f;
 

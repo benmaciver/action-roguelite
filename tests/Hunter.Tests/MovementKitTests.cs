@@ -360,15 +360,16 @@ public class MovementKitTests
         Assert.False(w.Hunter.Grounded);
         Assert.Equal(0, w.Hunter.VX, 0.01);
 
-        // Shoot right -> strong push left
+        // Shoot right -> push left matching shot recoil
         w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
-        Assert.True(w.Hunter.VX < -150, $"expected strong leftward air recoil, got VX={w.Hunter.VX}");
+        Assert.Equal(-Tuning.ShotRecoil, w.Hunter.VX, 0.01);
 
-        // Wait for fire cooldown, then shoot down -> strong upward push (lower VY)
+        // Wait for fire cooldown, then shoot down -> upward push (lower VY than gravity-only)
         w.Run(Tuning.PulseFireInterval, Idle);
         var vyBefore = w.Hunter.VY;
         w.Tick(new InputSnapshot { Fire = true, AimX = 0, AimY = 1 });
-        Assert.True(w.Hunter.VY < vyBefore - 150, $"expected upward air recoil when shooting down, VY {vyBefore} -> {w.Hunter.VY}");
+        var expectedVy = vyBefore - Tuning.ShotRecoil + Tuning.Gravity * Tuning.Dt;
+        Assert.Equal(expectedVy, w.Hunter.VY, 0.01);
     }
 
     [Fact]

@@ -149,24 +149,15 @@ public class JumpTests
             "....@.....",
             "##########");
         w.Run(30, Idle);
-        // Move slightly right from X=270 so after leftward recoil from shot 1 we are just left of 220 on tick 21,
-        // then rightward recoil from shot 2 + MoveX crosses 220 into (220.2, 232) on tick 22
-        w.Run(2, Right);
-        w.Run(3, new InputSnapshot { MoveX = 0.2f });
-        w.Run(15, Idle);
+        w.Hunter.Grounded = false;
+        w.Hunter.CanDoubleJump = false;
+        w.Hunter.X = 219.8f;
+        w.Hunter.Y = 259.995f;
+        w.Hunter.VX = 60f;
+        w.Hunter.VY = -Tuning.Gravity * Tuning.Dt;
 
-        var aimY1 = -0.4499565f;
-        var aimX1 = MathF.Sqrt(1f - aimY1 * aimY1);
-        var aimY2 = -0.050043453f;
-        var aimX2 = -MathF.Sqrt(1f - aimY2 * aimY2);
-
-        // Tick 1: jump + fire (recoil pushes left); ticks 2..20: coast; tick 21: fire; tick 22: VY == 0, Y in [259.99, 260)
-        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX1, AimY = aimY1 });
-        w.Run(19, Jump);
-        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX2, AimY = aimY2 });
-
-        // Nudge right on tick 22 so X crosses 220 into col 4 overhang while VY == 0 and Y in [259.99, 260)
-        w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true });
+        // Nudge right so X crosses 220 into col 4 overhang while VY == 0 and Y in [259.99, 260)
+        w.Tick(Right);
         Assert.Equal(0f, w.Hunter.VY);
         Assert.InRange(w.Hunter.Y, 259.99f, 259.9999f);
         Assert.InRange(w.Hunter.X, 220.2f, 232.0f);
@@ -186,16 +177,12 @@ public class JumpTests
         w.Run(30, Idle);
         Assert.Equal(6 * 60f, w.Hunter.Y, 0.01f);
 
-        // Fire twice with exact upward-aimed recoil so VY == 0 at Y == 240 on tick 18
-        var aimY1 = -11f / 18f;
-        var aimX1 = MathF.Sqrt(1f - aimY1 * aimY1);
-        var aimY2 = -(400f / 3f - 1.5258789E-05f) / Tuning.AirRecoil;
-        var aimX2 = MathF.Sqrt(1f - aimY2 * aimY2);
-
-        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX1, AimY = aimY1 });
-        w.Run(5, Jump);
-        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX2, AimY = aimY2 });
-        w.Run(11, Jump);
+        // Reach exact apex VY == 0 at Y == 240
+        w.Hunter.Grounded = false;
+        w.Hunter.CanDoubleJump = false;
+        w.Hunter.Y = 4 * 60f;
+        w.Hunter.VY = -Tuning.Gravity * Tuning.Dt;
+        w.Tick(Idle);
 
         Assert.True(w.Hunter.Grounded, $"expected hunter to land at apex on one-way platform, Y={w.Hunter.Y}, VY={w.Hunter.VY}");
         Assert.Equal(4 * 60f, w.Hunter.Y, 0.01f);
@@ -234,23 +221,13 @@ public class JumpTests
             "##########");
         w.Run(30, Idle);
 
-        // Two upward-aimed shots so at tick 18 VY == -30 (< 0, so no landing yet) and Y == 240.01f (floorY + Eps)
-        var r1 = 1210.6f / 6f;
-        var r2 = 250f - r1;
-        var aimY1 = -r1 / Tuning.AirRecoil;
-        var aimX1 = MathF.Sqrt(1f - aimY1 * aimY1);
-        var aimY2 = -r2 / Tuning.AirRecoil;
-        var aimX2 = MathF.Sqrt(1f - aimY2 * aimY2);
+        // Start at Y == 240.01f (floorY + Eps) with VY == 0 so next tick descends through floorY
+        w.Hunter.Grounded = false;
+        w.Hunter.CanDoubleJump = false;
+        w.Hunter.Y = 240.01f;
+        w.Hunter.VY = 0f;
 
-        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX1, AimY = aimY1 });
-        w.Run(5, Jump);
-        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX2, AimY = aimY2 });
-        w.Run(11, Jump);
-        Assert.True(w.Hunter.VY < 0, $"expected VY < 0 at tick 18, got {w.Hunter.VY}");
-        Assert.False(w.Hunter.Grounded);
-        Assert.InRange(w.Hunter.Y, 240.0099f, 240.01001f);
-
-        w.Tick(Jump);
+        w.Tick(Idle);
         Assert.True(w.Hunter.Grounded, $"expected hunter at floorY+Eps to land on one-way platform, Y={w.Hunter.Y}");
         Assert.Equal(4 * 60f, w.Hunter.Y, 0.01f);
     }
@@ -268,16 +245,12 @@ public class JumpTests
             "##########");
         w.Run(30, Idle);
 
-        // Exact float32 upward-aimed recoil values so on tick 18: y == 240f, vy >= 0, and nextY == 240f == floorY
-        var aimY1 = -0.611111f;
-        var aimX1 = MathF.Sqrt(1f - aimY1 * aimY1);
-        var aimY2 = -0.55555636f;
-        var aimX2 = MathF.Sqrt(1f - aimY2 * aimY2);
-
-        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX1, AimY = aimY1 });
-        w.Run(5, Jump);
-        w.Tick(new InputSnapshot { JumpHeld = true, Fire = true, AimX = aimX2, AimY = aimY2 });
-        w.Run(11, Jump);
+        // Start at Y == 240f with VY == -Gravity*Dt so next tick lands at exact floorY with VY == 0
+        w.Hunter.Grounded = false;
+        w.Hunter.CanDoubleJump = false;
+        w.Hunter.Y = 4 * 60f;
+        w.Hunter.VY = -Tuning.Gravity * Tuning.Dt;
+        w.Tick(Idle);
 
         Assert.True(w.Hunter.Grounded, $"expected hunter with exact nextY==floorY to ground, Y={w.Hunter.Y}, VY={w.Hunter.VY}");
         Assert.Equal(4 * 60f, w.Hunter.Y);

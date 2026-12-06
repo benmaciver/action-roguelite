@@ -87,16 +87,9 @@ public sealed partial class SimulationWorld
         ShotsFired++;
         ShotFired?.Invoke(-0.15f + 0.65f * flow, 0.45f + 0.55f * flow);
 
-        if (Hunter.Grounded)
-        {
-            Hunter.VX -= Aim.X * Tuning.GroundRecoil;
-        }
-        else
-        {
-            var recoil = Tuning.AirRecoil * (1f + GetModifierStacks(ModifierKind.AirRecoilStrength) * Tuning.AirRecoilPerStack);
-            Hunter.VX -= Aim.X * recoil;
-            Hunter.VY = Math.Min(Hunter.VY - Aim.Y * recoil, Tuning.MaxFallSpeed);
-        }
+        Hunter.VX -= Aim.X * Tuning.ShotRecoil;
+        if (!Hunter.Grounded)
+            Hunter.VY = Math.Min(Hunter.VY - Aim.Y * Tuning.ShotRecoil, Tuning.MaxFallSpeed);
 
         var centerX = Hunter.X;
         var centerY = Hunter.Y - Tuning.HunterHeight / 2f;

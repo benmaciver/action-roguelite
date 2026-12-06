@@ -127,7 +127,7 @@ public class PulseRifleTests
         var w = Build(Corridor);
         Assert.Equal(0, w.MuzzleFlashTicks);
         w.Tick(Shoot(1, 0));
-        Assert.Equal(-Tuning.GroundRecoil, w.Hunter.VX, 0.01f);
+        Assert.Equal(-Tuning.ShotRecoil, w.Hunter.VX, 0.01f);
         Assert.True(w.MuzzleFlashTicks > 0);
         w.Run(Tuning.MuzzleFlashTicks, Idle);
         Assert.Equal(0, w.MuzzleFlashTicks);
@@ -312,5 +312,27 @@ public class PulseRifleTests
         w.Run(5, new InputSnapshot { AimX = 1 });
 
         Assert.Equal(turret.MaxHealth, turret.Health);
+    }
+
+    [Fact]
+    public void Airborne_firing_applies_ground_recoil_to_vx_and_vy()
+    {
+        static SimulationWorld JumpAndTick(InputSnapshot nextInput)
+        {
+            var w = Build(Corridor);
+            w.Run(2, Idle);
+            w.Tick(Jump);
+            w.Tick(nextInput);
+            return w;
+        }
+
+        var baseline = JumpAndTick(Idle);
+        var horiz = JumpAndTick(Shoot(1, 0));
+        Assert.Equal(baseline.Hunter.VX - Tuning.ShotRecoil, horiz.Hunter.VX, 0.01f);
+        Assert.Equal(baseline.Hunter.VY, horiz.Hunter.VY, 0.01f);
+
+        var vert = JumpAndTick(Shoot(0, 1));
+        Assert.Equal(baseline.Hunter.VX, vert.Hunter.VX, 0.01f);
+        Assert.Equal(baseline.Hunter.VY - Tuning.ShotRecoil, vert.Hunter.VY, 0.01f);
     }
 }
