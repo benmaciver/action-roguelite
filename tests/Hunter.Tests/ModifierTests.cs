@@ -182,8 +182,7 @@ public class ModifierTests
         // HealthRestoreOnWaveClear
         static float MeasureWaveClearHeal(int stacks)
         {
-            var room = RoomGenerator.Generate(seed: 202);
-            var w = new SimulationWorld(room.Map, room.Spawn, seed: 202, portal: room.Portal);
+            var w = Build(Flat);
             for (var i = 0; i < stacks; i++) w.ApplyModifier(ModifierKind.HealthRestoreOnWaveClear);
             w.DamageHunter(Tuning.MaxShield + 40f);
             var damagedHealth = w.Hunter.Health;

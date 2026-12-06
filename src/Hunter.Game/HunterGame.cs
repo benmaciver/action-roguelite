@@ -13,8 +13,6 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     const int DefaultWindowHeight = 720;
     const double MaxFrameDeltaSeconds = 0.25;
     const float ParticleDrag = 0.9f;
-    const int SettingsRowCount = 6;
-    const float VolumeStep = 0.05f;
     static readonly Color ClearColor = new(10, 12, 22);
 
     readonly GraphicsDeviceManager _graphics;
@@ -31,13 +29,14 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     readonly List<(float X, float Y)> _trail = new();
     readonly Random _fxRng = new(1);
     float _lastAimX = 1f, _lastAimY;
+    float _stridePhase;
 
     readonly GameSettings _settings;
     BestRunRecord? _bestRun;
     RunSummary? _endSummary;
     bool _isNewBest;
     bool _showSettings;
-    int _settingsIndex;
+    SettingsMenuState _settingsMenu = SettingsMenuState.Initial;
     int _draftIndex;
     KeyboardState _prevKeys;
     MouseState _prevMouse;
@@ -46,7 +45,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     public HunterGame()
     {
         _settings = UserDataStore.LoadSettings();
-        _bestRun = UserDataStore.LoadBestRun();
+        _bestRun = UserDataStore.LoadBestRun(_settings.Difficulty);
 
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -77,15 +76,18 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     {
         var runSeed = Random.Shared.Next(1, int.MaxValue);
         var room = RoomGenerator.Generate(runSeed);
-        _world = new SimulationWorld(room.Map, room.Spawn, runSeed, portal: room.Portal);
+        _world = new SimulationWorld(room.Map, room.Spawn, runSeed, portal: room.Portal, difficulty: _settings.Difficulty);
+        _bestRun = UserDataStore.LoadBestRun(_world.Difficulty);
         _camera = new Camera2D(room.Map.Width * Tuning.TileSize, room.Map.Height * Tuning.TileSize);
         _camera.Snap(room.Spawn.X, room.Spawn.Y);
         _particles.Clear();
         _trail.Clear();
+        _stridePhase = 0f;
         _hitFxTicks = int.MaxValue / 2;
         _endSummary = null;
         _isNewBest = false;
         _showSettings = false;
+        _settingsMenu = _settingsMenu with { NewRunConfirm = NewRunConfirmState.Closed };
         _draftIndex = 0;
         _accumulator = 0;
 
@@ -114,6 +116,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _camera.Snap(_world.Hunter.X, _world.Hunter.Y);
         _particles.Clear();
         _trail.Clear();
+        _stridePhase = 0f;
     }
 
     void OnRunEnded()
@@ -231,6 +234,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         }
 
         _world.Tick(snap);
+        _stridePhase = HunterPose.StepStridePhase(_stridePhase, _world.Hunter.VX, _world.Hunter.Grounded, Tuning.Dt);
         _camera.Update(_world.Hunter.X, _world.Hunter.VX, snap.AimX, _world.Hunter.Flow, Tuning.Dt);
         if (_hitFxTicks < int.MaxValue / 2) _hitFxTicks++;
 
@@ -258,13 +262,13 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         GraphicsDevice.Clear(ClearColor);
 
         _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CameraMatrix);
-        GameRenderer.DrawWorld(_batch, _pixel, _world, _input, _trail, _particles, _hitFxTicks, _lastAimX, _lastAimY, alpha);
+        GameRenderer.DrawWorld(_batch, _pixel, _world, _input, _trail, _particles, _hitFxTicks, _lastAimX, _lastAimY, _stridePhase, alpha);
         _batch.End();
 
         _batch.Begin(samplerState: SamplerState.PointClamp);
         GameOverlays.DrawHudAndOverlays(
-            _batch, _pixel, _world, _hitFxTicks, _showSettings, _settingsIndex,
-            _settings, _draftIndex, _endSummary, _bestRun, _isNewBest);
+            _batch, _pixel, _world, _hitFxTicks, _showSettings, _settingsMenu.SelectedIndex,
+            _settingsMenu.NewRunConfirm, _settings, _draftIndex, _endSummary, _bestRun, _isNewBest);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);

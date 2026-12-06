@@ -22,6 +22,7 @@ public sealed class GameSettings
     public bool MusicEnabled { get; set; } = true;
     public WindowMode WindowMode { get; set; } = WindowMode.Windowed;
     public bool VSync { get; set; } = true;
+    public Difficulty Difficulty { get; set; } = Difficulty.Normal;
 
     public GameSettings Clamped() => new()
     {
@@ -32,26 +33,12 @@ public sealed class GameSettings
         MusicEnabled = MusicEnabled,
         WindowMode = Enum.IsDefined(WindowMode) ? WindowMode : WindowMode.Windowed,
         VSync = VSync,
+        Difficulty = Tuning.NormalizeDifficulty(Difficulty),
     };
 }
 
-/// <summary>Best recorded run persisted as versioned JSON.</summary>
-public sealed class BestRunRecord
-{
-    public const int CurrentVersion = 1;
-
-    public int Version { get; set; } = CurrentVersion;
-    public float SurvivalTimeSeconds { get; set; }
-    public int WavesCleared { get; set; }
-    public int Seed { get; set; }
-
-    public bool IsBeatenBy(RunSummary candidate) =>
-        candidate.WavesCleared > WavesCleared ||
-        (candidate.WavesCleared == WavesCleared && candidate.SurvivalTimeSeconds > SurvivalTimeSeconds);
-}
-
 /// <summary>Versioned JSON persistence in the OS user-data folder using atomic temp-file writes.</summary>
-public static class UserDataStore
+public static partial class UserDataStore
 {
     static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -75,47 +62,6 @@ public static class UserDataStore
         var dir = directory ?? DefaultDirectory();
         var loaded = TryLoadVersioned<GameSettings>(Path.Combine(dir, "settings.json"), GameSettings.CurrentVersion);
         return loaded?.Clamped() ?? new GameSettings();
-    }
-
-    public static BestRunRecord? LoadBestRun(string? directory = null)
-    {
-        var dir = directory ?? DefaultDirectory();
-        var loaded = TryLoadVersioned<BestRunRecord>(Path.Combine(dir, "best-run.json"), BestRunRecord.CurrentVersion);
-        if (loaded == null) return null;
-        loaded.Version = BestRunRecord.CurrentVersion;
-        loaded.SurvivalTimeSeconds = Math.Max(0f, loaded.SurvivalTimeSeconds);
-        loaded.WavesCleared = Math.Max(0, loaded.WavesCleared);
-        return loaded;
-    }
-
-    public static void SaveBestRun(BestRunRecord record, string? directory = null)
-    {
-        var dir = directory ?? DefaultDirectory();
-        var sanitized = new BestRunRecord
-        {
-            Version = BestRunRecord.CurrentVersion,
-            SurvivalTimeSeconds = Math.Max(0f, record.SurvivalTimeSeconds),
-            WavesCleared = Math.Max(0, record.WavesCleared),
-            Seed = record.Seed,
-        };
-        WriteJsonAtomic(Path.Combine(dir, "best-run.json"), sanitized);
-    }
-
-    public static (BestRunRecord Best, bool IsNewBest) RecordRunIfBest(RunSummary summary, string? directory = null)
-    {
-        var existing = LoadBestRun(directory);
-        if (existing != null && !existing.IsBeatenBy(summary))
-            return (existing, false);
-
-        var updated = new BestRunRecord
-        {
-            Version = BestRunRecord.CurrentVersion,
-            SurvivalTimeSeconds = Math.Max(0f, summary.SurvivalTimeSeconds),
-            WavesCleared = Math.Max(0, summary.WavesCleared),
-            Seed = summary.Seed,
-        };
-        SaveBestRun(updated, directory);
-        return (updated, true);
     }
 
     static T? TryLoadVersioned<T>(string path, int currentVersion) where T : class

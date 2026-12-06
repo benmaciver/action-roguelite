@@ -1,7 +1,11 @@
 namespace Hunter.Sim;
 
 /// <summary>End-of-run stats displayed on the end screen and compared against the best run.</summary>
-public readonly record struct RunSummary(float SurvivalTimeSeconds, int WavesCleared, int Seed);
+public readonly record struct RunSummary(
+    float SurvivalTimeSeconds,
+    int WavesCleared,
+    int Seed,
+    Difficulty Difficulty = Difficulty.Normal);
 
 /// <summary>Headless, deterministic simulation driven by one <see cref="InputSnapshot"/> per tick.</summary>
 public sealed partial class SimulationWorld
@@ -26,6 +30,7 @@ public sealed partial class SimulationWorld
     public IReadOnlyList<Enemy> Enemies => _enemies;
     public IReadOnlyList<PendingSpawn> PendingSpawns => _waveDirector.PendingSpawns;
     public int Seed { get; }
+    public Difficulty Difficulty { get; }
     public int WaveNumber => _waveDirector.WaveNumber;
     public int WavesCleared { get; private set; }
     public bool IsWaveActive => _waveDirector.IsWaveActive;
@@ -74,12 +79,18 @@ public sealed partial class SimulationWorld
     /// <summary>Raised when the hunter fires: (pitch in [-1, 1], volume in [0, 1]), scaling with Flow.</summary>
     public event Action<float, float>? ShotFired;
 
-    public SimulationWorld(TileMap map, (float X, float Y) spawn, int seed = 0, (float X, float Y)? portal = null)
+    public SimulationWorld(
+        TileMap map,
+        (float X, float Y) spawn,
+        int seed = 0,
+        (float X, float Y)? portal = null,
+        Difficulty difficulty = Difficulty.Normal)
     {
         _map = map;
         Seed = seed;
+        Difficulty = Tuning.NormalizeDifficulty(difficulty);
         _rng = new Random(seed);
-        _waveDirector = new WaveDirector(map, seed);
+        _waveDirector = new WaveDirector(map, seed, Difficulty);
         Hunter.Shield = Tuning.MaxShield;
         Hunter.Health = Tuning.MaxHealth;
         _safe = spawn;
@@ -88,7 +99,7 @@ public sealed partial class SimulationWorld
         Hunter.Y = Hunter.PrevY = spawn.Y;
     }
 
-    public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed);
+    public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed, Difficulty);
 
     public void Tick(InputSnapshot input)
     {

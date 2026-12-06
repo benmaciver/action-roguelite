@@ -18,6 +18,7 @@ public class PersistenceTests
             MusicEnabled = false,
             WindowMode = WindowMode.BorderlessFullscreen,
             VSync = false,
+            Difficulty = Difficulty.Brutal,
         };
 
         UserDataStore.SaveSettings(original, dir);
@@ -30,6 +31,7 @@ public class PersistenceTests
         Assert.False(loaded.MusicEnabled);
         Assert.Equal(WindowMode.BorderlessFullscreen, loaded.WindowMode);
         Assert.False(loaded.VSync);
+        Assert.Equal(Difficulty.Brutal, loaded.Difficulty);
     }
 
     [Fact]
@@ -118,5 +120,87 @@ public class PersistenceTests
         File.WriteAllText(bestPath, "[]");
         Assert.Equal(GameSettings.CurrentVersion, UserDataStore.LoadSettings(dir).Version);
         Assert.Null(UserDataStore.LoadBestRun(dir));
+    }
+
+    [Fact]
+    public void Settings_difficulty_defaults_and_clamps_invalid_values_to_normal()
+    {
+        var dir = TempDir();
+        Directory.CreateDirectory(dir);
+        var settingsPath = Path.Combine(dir, "settings.json");
+
+        // Missing file -> Normal
+        Assert.Equal(Difficulty.Normal, UserDataStore.LoadSettings(dir).Difficulty);
+
+        // Missing difficulty property -> Normal
+        File.WriteAllText(settingsPath, """{"version": 1, "sfxVolume": 0.5}""");
+        var missingDiff = UserDataStore.LoadSettings(dir);
+        Assert.Equal(Difficulty.Normal, missingDiff.Difficulty);
+        Assert.Equal(0.5f, missingDiff.SfxVolume, 0.001f);
+
+        // Out-of-range numeric enum -> Normal while preserving other fields
+        File.WriteAllText(settingsPath, """{"version": 1, "sfxVolume": 0.6, "difficulty": 99}""");
+        var numericInvalid = UserDataStore.LoadSettings(dir);
+        Assert.Equal(Difficulty.Normal, numericInvalid.Difficulty);
+        Assert.Equal(0.6f, numericInvalid.SfxVolume, 0.001f);
+
+        // Unknown string enum -> falls back to Normal
+        File.WriteAllText(settingsPath, """{"version": 1, "difficulty": "nightmare"}""");
+        Assert.Equal(Difficulty.Normal, UserDataStore.LoadSettings(dir).Difficulty);
+    }
+
+    [Fact]
+    public void Best_run_records_are_stored_independently_per_difficulty()
+    {
+        var dir = TempDir();
+
+        var normal = UserDataStore.RecordRunIfBest(new RunSummary(120f, 5, 101, Difficulty.Normal), dir);
+        var hard = UserDataStore.RecordRunIfBest(new RunSummary(80f, 2, 202, Difficulty.Hard), dir);
+        var brutal = UserDataStore.RecordRunIfBest(new RunSummary(35f, 1, 303, Difficulty.Brutal), dir);
+
+        Assert.True(normal.IsNewBest);
+        Assert.True(hard.IsNewBest);
+        Assert.True(brutal.IsNewBest);
+
+        Assert.Equal(5, UserDataStore.LoadBestRun(Difficulty.Normal, dir)!.WavesCleared);
+        Assert.Equal(2, UserDataStore.LoadBestRun(Difficulty.Hard, dir)!.WavesCleared);
+        Assert.Equal(1, UserDataStore.LoadBestRun(Difficulty.Brutal, dir)!.WavesCleared);
+
+        var worseHard = UserDataStore.RecordRunIfBest(new RunSummary(99f, 1, 203, Difficulty.Hard), dir);
+        Assert.False(worseHard.IsNewBest);
+        Assert.Equal(202, worseHard.Best.Seed);
+
+        var betterHard = UserDataStore.RecordRunIfBest(new RunSummary(70f, 3, 204, Difficulty.Hard), dir);
+        Assert.True(betterHard.IsNewBest);
+        Assert.Equal(3, UserDataStore.LoadBestRun(Difficulty.Hard, dir)!.WavesCleared);
+        Assert.Equal(101, UserDataStore.LoadBestRun(Difficulty.Normal, dir)!.Seed);
+        Assert.Equal(303, UserDataStore.LoadBestRun(Difficulty.Brutal, dir)!.Seed);
+    }
+
+    [Fact]
+    public void Legacy_single_record_best_run_migrates_into_normal_slot()
+    {
+        var dir = TempDir();
+        Directory.CreateDirectory(dir);
+        var bestPath = Path.Combine(dir, "best-run.json");
+        File.WriteAllText(bestPath, """{"version": 1, "survivalTimeSeconds": 75.5, "wavesCleared": 4, "seed": 42}""");
+
+        var normal = UserDataStore.LoadBestRun(Difficulty.Normal, dir);
+        Assert.NotNull(normal);
+        Assert.Equal(4, normal!.WavesCleared);
+        Assert.Equal(75.5f, normal.SurvivalTimeSeconds, 0.001f);
+        Assert.Equal(42, normal.Seed);
+
+        Assert.Null(UserDataStore.LoadBestRun(Difficulty.Hard, dir));
+        Assert.Null(UserDataStore.LoadBestRun(Difficulty.Brutal, dir));
+
+        var hard = UserDataStore.RecordRunIfBest(new RunSummary(30f, 2, 99, Difficulty.Hard), dir);
+        Assert.True(hard.IsNewBest);
+
+        var normalAfterHardSave = UserDataStore.LoadBestRun(Difficulty.Normal, dir);
+        Assert.NotNull(normalAfterHardSave);
+        Assert.Equal(4, normalAfterHardSave!.WavesCleared);
+        Assert.Equal(42, normalAfterHardSave.Seed);
+        Assert.Equal(2, UserDataStore.LoadBestRun(Difficulty.Hard, dir)!.WavesCleared);
     }
 }

@@ -98,7 +98,6 @@ public static class Tuning
 
     public const int SpawnTelegraphTicks = 45;
     public const float MinSpawnDistanceFromHunter = 180;
-    public const float MaxSpawnDistanceFromHunter = 840;
     public const int BaseSubWaveIntervalTicks = 240;
     public const int MinSubWaveIntervalTicks = 90;
     public const int SubWavesPerWave = 3;
@@ -119,4 +118,37 @@ public static class Tuning
     public const float AirRecoilPerStack = 0.30f;
     public const int WallKickGraceTicksPerStack = 4;
     public const float DoubleJumpSpeedPerStack = 0.15f;
+
+    public static Difficulty NormalizeDifficulty(Difficulty difficulty) =>
+        Enum.IsDefined(difficulty) ? difficulty : Difficulty.Normal;
+
+    public static Difficulty CycleDifficulty(Difficulty current, int delta)
+    {
+        const int count = 3;
+        var normalized = (int)NormalizeDifficulty(current);
+        var next = ((normalized + delta) % count + count) % count;
+        return (Difficulty)next;
+    }
+
+    public static float EnemyShotSpeedMultiplier(Difficulty difficulty) => difficulty switch
+    {
+        Difficulty.Hard => 1.35f,
+        Difficulty.Brutal => 1.7f,
+        _ => 1f,
+    };
+
+    public static float EnemySpawnCountMultiplier(Difficulty difficulty) => difficulty switch
+    {
+        Difficulty.Hard => 1.5f,
+        Difficulty.Brutal => 2.0f,
+        _ => 1f,
+    };
+}
+
+/// <summary>Selectable run difficulty preset scaling enemy projectile speed and spawn counts.</summary>
+public enum Difficulty
+{
+    Normal = 0,
+    Hard = 1,
+    Brutal = 2,
 }

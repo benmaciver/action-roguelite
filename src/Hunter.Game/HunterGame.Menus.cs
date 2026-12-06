@@ -9,7 +9,10 @@ public sealed partial class HunterGame
     void HandleMenus(KeyboardState keys, MouseState mouse, GamePadState pad)
     {
         if (JustPressed(keys, _prevKeys, Keys.Tab) || JustPressed(keys, _prevKeys, Keys.F1))
+        {
             _showSettings = !_showSettings;
+            _settingsMenu = _settingsMenu with { NewRunConfirm = NewRunConfirmState.Closed };
+        }
 
         if (_showSettings)
         {
@@ -35,54 +38,22 @@ public sealed partial class HunterGame
 
     void HandleSettingsInput(KeyboardState keys)
     {
-        if (JustPressed(keys, _prevKeys, Keys.Up) || JustPressed(keys, _prevKeys, Keys.W))
-            _settingsIndex = (_settingsIndex + SettingsRowCount - 1) % SettingsRowCount;
-        if (JustPressed(keys, _prevKeys, Keys.Down) || JustPressed(keys, _prevKeys, Keys.S))
-            _settingsIndex = (_settingsIndex + 1) % SettingsRowCount;
-
+        var up = JustPressed(keys, _prevKeys, Keys.Up) || JustPressed(keys, _prevKeys, Keys.W);
+        var down = JustPressed(keys, _prevKeys, Keys.Down) || JustPressed(keys, _prevKeys, Keys.S);
         var delta = 0;
         if (JustPressed(keys, _prevKeys, Keys.Left) || JustPressed(keys, _prevKeys, Keys.A)) delta = -1;
         if (JustPressed(keys, _prevKeys, Keys.Right) || JustPressed(keys, _prevKeys, Keys.D)) delta = 1;
-        var toggle = delta != 0 || JustPressed(keys, _prevKeys, Keys.Enter) || JustPressed(keys, _prevKeys, Keys.Space);
+        var activate = JustPressed(keys, _prevKeys, Keys.Enter) || JustPressed(keys, _prevKeys, Keys.Space);
+        var cancel = JustPressed(keys, _prevKeys, Keys.Escape);
 
-        var changed = false;
-        var displayChanged = false;
-        switch (_settingsIndex)
-        {
-            case 0 when delta != 0:
-                _settings.MasterVolume = Math.Clamp(_settings.MasterVolume + delta * VolumeStep, 0f, 1f);
-                changed = true;
-                break;
-            case 1 when delta != 0:
-                _settings.SfxVolume = Math.Clamp(_settings.SfxVolume + delta * VolumeStep, 0f, 1f);
-                changed = true;
-                break;
-            case 2 when delta != 0:
-                _settings.MusicVolume = Math.Clamp(_settings.MusicVolume + delta * VolumeStep, 0f, 1f);
-                changed = true;
-                break;
-            case 3 when toggle:
-                _settings.MusicEnabled = !_settings.MusicEnabled;
-                changed = true;
-                break;
-            case 4 when toggle:
-                _settings.WindowMode = _settings.WindowMode == WindowMode.Windowed
-                    ? WindowMode.BorderlessFullscreen
-                    : WindowMode.Windowed;
-                changed = true;
-                displayChanged = true;
-                break;
-            case 5 when toggle:
-                _settings.VSync = !_settings.VSync;
-                changed = true;
-                displayChanged = true;
-                break;
-        }
+        var (next, effects) = _settingsMenu.HandleInput(_settings, up, down, delta, activate, cancel);
+        _settingsMenu = next;
 
-        if (!changed) return;
-        ApplyAudioSettings();
-        if (displayChanged) ApplyDisplaySettings(applyChanges: true);
-        UserDataStore.SaveSettings(_settings);
+        if (effects.CloseSettings) _showSettings = false;
+        if (effects.StartNewRun) StartNewRun();
+        if (effects.ApplyAudio) ApplyAudioSettings();
+        if (effects.ApplyDisplay) ApplyDisplaySettings(applyChanges: true);
+        if (effects.SaveSettings) UserDataStore.SaveSettings(_settings);
     }
 
     void HandleDraftInput(KeyboardState keys, MouseState mouse, GamePadState pad)

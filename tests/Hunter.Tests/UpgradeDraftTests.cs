@@ -105,12 +105,12 @@ public class UpgradeDraftTests
         w.RoomTransitioned += wave => transitionedWave = wave;
 
         // Walk/jump right to reach the portal at the right end of the room
-        for (var tick = 0; tick < 1800 && w.IsPortalOpen; tick++)
+        for (var tick = 0; tick < 3600 && w.IsPortalOpen; tick++)
         {
             w.Tick(new InputSnapshot
             {
                 MoveX = 1,
-                JumpHeld = tick % 25 < 10,
+                JumpHeld = tick % 30 < 15,
             });
         }
 

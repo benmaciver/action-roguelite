@@ -17,6 +17,7 @@ internal sealed partial class WaveDirector
 {
     TileMap _map;
     readonly Random _rng;
+    readonly Difficulty _difficulty;
     readonly List<PendingSpawn> _pending = new();
     int _subWavesRemaining;
     int _subWaveTimer;
@@ -28,10 +29,11 @@ internal sealed partial class WaveDirector
     public bool IsWaveCleared { get; private set; }
     public float SurvivalTimeSeconds => _survivalTicks * Tuning.Dt;
 
-    public WaveDirector(TileMap map, int seed)
+    public WaveDirector(TileMap map, int seed, Difficulty difficulty = Difficulty.Normal)
     {
         _map = map;
         _rng = new Random(seed);
+        _difficulty = Tuning.NormalizeDifficulty(difficulty);
     }
 
     public void SetMap(TileMap map) => _map = map;
@@ -121,8 +123,11 @@ internal sealed partial class WaveDirector
             (Tuning.MinSubWaveIntervalTicks - Tuning.BaseSubWaveIntervalTicks) * timeRatio);
     }
 
-    static int GetSubWaveEnemyCount(float survivalSeconds) =>
-        2 + Math.Min(4, (int)(survivalSeconds / 30f));
+    int GetSubWaveEnemyCount(float survivalSeconds)
+    {
+        var baseCount = 2 + Math.Min(4, (int)(survivalSeconds / 30f));
+        return (int)MathF.Ceiling(baseCount * Tuning.EnemySpawnCountMultiplier(_difficulty));
+    }
 
     EnemyKind RollEnemyKind(float survivalSeconds)
     {

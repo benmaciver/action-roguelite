@@ -1,0 +1,11 @@
+{
+  "dotnet-stop-check": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/stop-check.py",
+        "timeout": 120
+      }
+    ]
+  }
+}
