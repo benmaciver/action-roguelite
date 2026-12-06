@@ -1,0 +1,141 @@
+using Hunter.Sim;
+
+namespace Hunter.Tests;
+
+public class CameraTests
+{
+    [Fact]
+    public void Stationary_hunter_at_zero_flow_centers_camera_at_unit_zoom()
+    {
+        var cam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f);
+        cam.Snap(x: 2000f, y: 540f);
+
+        for (var i = 0; i < 60; i++)
+            cam.Update(hunterX: 2000f, hunterVX: 0f, aimX: 0f, flow: 0f, dt: Tuning.Dt);
+
+        Assert.Equal(2000f, cam.X, 1);
+        Assert.Equal(540f, cam.Y, 1);
+        Assert.Equal(1.0f, cam.Zoom, 3);
+    }
+
+    [Fact]
+    public void Velocity_and_aim_shift_camera_ahead_smoothly()
+    {
+        var cam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f);
+        cam.Snap(x: 2000f, y: 540f);
+
+        // One tick should move only partway (smooth-damped, not instant snap)
+        cam.Update(hunterX: 2000f, hunterVX: 600f, aimX: 400f, flow: 0f, dt: Tuning.Dt);
+        Assert.True(cam.X > 2000f);
+        Assert.True(cam.X < 2100f);
+
+        // After settling, camera leads ahead of hunterX
+        for (var i = 0; i < 120; i++)
+            cam.Update(hunterX: 2000f, hunterVX: 600f, aimX: 400f, flow: 0f, dt: Tuning.Dt);
+
+        Assert.True(cam.X > 2050f);
+    }
+
+    [Fact]
+    public void Camera_clamps_horizontally_within_world_bounds()
+    {
+        var cam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f);
+        cam.Snap(x: 100f, y: 540f);
+
+        for (var i = 0; i < 120; i++)
+            cam.Update(hunterX: 50f, hunterVX: 0f, aimX: -300f, flow: 0f, dt: Tuning.Dt);
+
+        Assert.Equal(CanvasViewport.CanvasWidth / 2f, cam.X, 1);
+
+        cam.Snap(x: 5700f, y: 540f);
+        for (var i = 0; i < 120; i++)
+            cam.Update(hunterX: 5700f, hunterVX: 0f, aimX: 300f, flow: 0f, dt: Tuning.Dt);
+
+        Assert.Equal(5760f - CanvasViewport.CanvasWidth / 2f, cam.X, 1);
+    }
+
+    [Fact]
+    public void High_speed_or_flow_zooms_camera_out_smoothly()
+    {
+        var cam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f);
+        cam.Snap(x: 2880f, y: 540f);
+
+        for (var i = 0; i < 120; i++)
+            cam.Update(hunterX: 2880f, hunterVX: 0f, aimX: 0f, flow: 1.0f, dt: Tuning.Dt);
+
+        Assert.InRange(cam.Zoom, 0.80f, 0.94f);
+    }
+
+    [Fact]
+    public void Screen_to_world_and_world_to_screen_are_inverses()
+    {
+        var cam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f);
+        cam.Snap(x: 2400f, y: 540f);
+        for (var i = 0; i < 60; i++)
+            cam.Update(hunterX: 2400f, hunterVX: 0f, aimX: 0f, flow: 0.8f, dt: Tuning.Dt);
+
+        var (sx, sy) = cam.WorldToScreen(2600f, 400f);
+        var (wx, wy) = cam.ScreenToWorld(sx, sy);
+
+        Assert.Equal(2600f, wx, 2);
+        Assert.Equal(400f, wy, 2);
+    }
+
+    [Fact]
+    public void Constructor_and_snap_center_camera_vertically_and_clamp_small_worlds()
+    {
+        var cam = new Camera2D(worldWidth: 3000f, worldHeight: 1080f);
+        Assert.Equal(1500f, cam.X, 1);
+        Assert.Equal(540f, cam.Y, 1);
+
+        cam.Snap(x: 2000f, y: 100f);
+        Assert.Equal(2000f, cam.X, 1);
+        Assert.Equal(540f, cam.Y, 1);
+
+        // World narrower than viewport stays centered at worldWidth / 2
+        var narrowCam = new Camera2D(worldWidth: 1200f, worldHeight: 1080f);
+        narrowCam.Snap(x: 100f, y: 540f);
+        Assert.Equal(600f, narrowCam.X, 1);
+    }
+
+    [Fact]
+    public void Partial_velocity_and_aim_settle_at_expected_lookahead_and_zoom()
+    {
+        var cam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f);
+        cam.Snap(x: 2000f, y: 540f);
+
+        // Half of RunSpeed*1.2 (360 / 720 = 0.5) -> targetZoom = 1 - 0.14 * 0.5 = 0.93
+        // velAhead = 360 * 0.22 = 79.2, aimAhead = (200 / 400) * 120 = 60 -> targetX = 2139.2
+        for (var i = 0; i < 240; i++)
+            cam.Update(hunterX: 2000f, hunterVX: 360f, aimX: 200f, flow: 0f, dt: Tuning.Dt);
+
+        Assert.Equal(0.93f, cam.Zoom, 2);
+        Assert.Equal(2139.2f, cam.X, 1);
+    }
+
+    [Fact]
+    public void Zoomed_out_camera_clamps_to_wider_half_view()
+    {
+        var cam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f);
+        cam.Snap(x: 1200f, y: 540f);
+
+        for (var i = 0; i < 240; i++)
+            cam.Update(hunterX: 50f, hunterVX: 0f, aimX: 0f, flow: 1.0f, dt: Tuning.Dt);
+
+        // Zoom = 0.86 -> halfView = 1920 / (2 * 0.86) ≈ 1116.28
+        Assert.Equal(1920f / (2f * 0.86f), cam.X, 1);
+    }
+
+    [Fact]
+    public void Smooth_damping_advances_predictably_on_a_large_step()
+    {
+        var cam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f);
+        cam.Snap(x: 2000f, y: 540f);
+
+        // Single step dt = 0.16s (equals PosSmoothTime, x = omega * dt = 2.0):
+        // exp = 1 / (1 + 2 + 0.48*4 + 0.235*8) = 1 / 6.8 = 0.14705882
+        // targetX = 2120 -> X = 2120 + (-120 - 240) * (1 / 6.8) ≈ 2067.06
+        cam.Update(hunterX: 2000f, hunterVX: 0f, aimX: 400f, flow: 0f, dt: 0.16f);
+        Assert.Equal(2067.06f, cam.X, 1);
+    }
+}

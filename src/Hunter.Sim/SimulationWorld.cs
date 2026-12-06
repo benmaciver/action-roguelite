@@ -1,0 +1,136 @@
+namespace Hunter.Sim;
+
+/// <summary>End-of-run stats displayed on the end screen and compared against the best run.</summary>
+public readonly record struct RunSummary(float SurvivalTimeSeconds, int WavesCleared, int Seed);
+
+/// <summary>Headless, deterministic simulation driven by one <see cref="InputSnapshot"/> per tick.</summary>
+public sealed partial class SimulationWorld
+{
+    const float Eps = 0.01f;
+    const float HalfWidth = Tuning.HunterWidth / 2f;
+
+    TileMap _map;
+    readonly WaveDirector _waveDirector;
+    readonly Random _rng;
+    readonly Dictionary<ModifierKind, int> _modifiers = new();
+    readonly List<ModifierKind> _draftChoices = new(3);
+    int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown;
+    readonly Projectile[] _projectiles = CreatePool();
+    readonly Projectile[] _enemyProjectiles = CreatePool();
+    readonly List<Enemy> _enemies = new();
+    bool _prevJumpHeld;
+    int _sinceHit = int.MaxValue / 2, _invuln;
+    (float X, float Y) _safe;
+
+    public HunterState Hunter { get; } = new();
+    public IReadOnlyList<Enemy> Enemies => _enemies;
+    public IReadOnlyList<PendingSpawn> PendingSpawns => _waveDirector.PendingSpawns;
+    public int Seed { get; }
+    public int WaveNumber => _waveDirector.WaveNumber;
+    public int WavesCleared { get; private set; }
+    public bool IsWaveActive => _waveDirector.IsWaveActive;
+    public bool IsWaveCleared => _waveDirector.IsWaveCleared;
+    public float SurvivalTimeSeconds => _waveDirector.SurvivalTimeSeconds;
+    public long TickCount { get; private set; }
+    public TileMap Map => _map;
+    public bool IsRunOver { get; private set; }
+    /// <summary>When true, Flow is held constant (used during Upgrade Draft and room transitions).</summary>
+    public bool FlowFrozen { get; set; }
+    /// <summary>True while the simulation is paused for an Upgrade Draft.</summary>
+    public bool IsDraftOpen { get; private set; }
+    /// <summary>True when the exit portal is open at <see cref="PortalPosition"/>.</summary>
+    public bool IsPortalOpen { get; private set; }
+    /// <summary>The 3 non-duplicate modifier choices currently offered (empty when draft is closed).</summary>
+    public IReadOnlyList<ModifierKind> DraftChoices => _draftChoices;
+
+    /// <summary>The fixed projectile pool (active and free slots).</summary>
+    public IReadOnlyList<Projectile> Projectiles => _projectiles;
+    /// <summary>The fixed enemy projectile pool (active and free slots).</summary>
+    public IReadOnlyList<Projectile> EnemyProjectiles => _enemyProjectiles;
+    public int ShotsFired { get; private set; }
+    /// <summary>Ticks of muzzle flash remaining; MuzzleX/MuzzleY is where it is drawn.</summary>
+    public int MuzzleFlashTicks { get; private set; }
+    public float MuzzleX { get; private set; }
+    public float MuzzleY { get; private set; }
+
+    /// <summary>Unit aim direction from the hunter; keeps the last aim when input is unaimed.</summary>
+    public (float X, float Y) Aim { get; private set; } = (1, 0);
+    public (float X, float Y) PortalPosition { get; private set; }
+
+    /// <summary>Raised when the hunter takes a hit (drives vignette, flash, blink, sound).</summary>
+    public event Action? HunterHit;
+    /// <summary>Raised once when Health reaches zero.</summary>
+    public event Action? RunEnded;
+    /// <summary>Raised when a projectile hits an enemy: (hitX, hitY, dirX, dirY).</summary>
+    public event Action<float, float, float, float>? EnemyHit;
+    /// <summary>Raised when an enemy is killed: (centerX, centerY, dirX, dirY).</summary>
+    public event Action<float, float, float, float>? EnemyKilled;
+    /// <summary>Raised when all enemies in the active wave are defeated.</summary>
+    public event Action<int>? WaveCleared;
+    /// <summary>Raised when an Upgrade Draft opens with 3 distinct modifier choices.</summary>
+    public event Action<IReadOnlyList<ModifierKind>>? DraftOpened;
+    /// <summary>Raised when the hunter enters the exit portal and loads the next Wave room.</summary>
+    public event Action<int>? RoomTransitioned;
+    /// <summary>Raised when the hunter fires: (pitch in [-1, 1], volume in [0, 1]), scaling with Flow.</summary>
+    public event Action<float, float>? ShotFired;
+
+    public SimulationWorld(TileMap map, (float X, float Y) spawn, int seed = 0, (float X, float Y)? portal = null)
+    {
+        _map = map;
+        Seed = seed;
+        _rng = new Random(seed);
+        _waveDirector = new WaveDirector(map, seed);
+        Hunter.Shield = Tuning.MaxShield;
+        Hunter.Health = Tuning.MaxHealth;
+        _safe = spawn;
+        PortalPosition = portal ?? ((map.Width - 1.5f) * Tuning.TileSize, spawn.Y);
+        Hunter.X = Hunter.PrevX = spawn.X;
+        Hunter.Y = Hunter.PrevY = spawn.Y;
+    }
+
+    public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed);
+
+    public void Tick(InputSnapshot input)
+    {
+        var hunter = Hunter;
+        hunter.PrevX = hunter.X;
+        hunter.PrevY = hunter.Y;
+        if (IsRunOver || IsDraftOpen) return;
+        TickCount++;
+
+        StepHunterMovement(input);
+        UpdateVitals();
+        UpdateFlow();
+        UpdateCombat(input);
+        UpdateWaveAndPortal();
+    }
+
+    internal SimulationWorld CloneForReachability()
+    {
+        var copy = new SimulationWorld(_map, _safe)
+        {
+            _coyote = _coyote,
+            _buffer = _buffer,
+            _wallGrace = _wallGrace,
+            _wallDir = _wallDir,
+            _dropTimer = _dropTimer,
+            _prevJumpHeld = _prevJumpHeld,
+            _sinceHit = _sinceHit,
+            _invuln = _invuln,
+            TickCount = TickCount,
+            IsRunOver = IsRunOver,
+        };
+        copy.Hunter.X = Hunter.X;
+        copy.Hunter.Y = Hunter.Y;
+        copy.Hunter.PrevX = Hunter.PrevX;
+        copy.Hunter.PrevY = Hunter.PrevY;
+        copy.Hunter.VX = Hunter.VX;
+        copy.Hunter.VY = Hunter.VY;
+        copy.Hunter.Grounded = Hunter.Grounded;
+        copy.Hunter.CanDoubleJump = Hunter.CanDoubleJump;
+        copy.Hunter.Shield = Hunter.Shield;
+        copy.Hunter.Health = Hunter.Health;
+        copy.Hunter.Invulnerable = Hunter.Invulnerable;
+        return copy;
+    }
+}

@@ -1,0 +1,4 @@
+- Prepend `export PATH="$HOME/.dotnet:$PATH"` for .NET 8 (`~/.dotnet`).
+- Run tests: `dotnet test tests/Hunter.Tests --blame-hang-timeout 15s /nr:false`.
+- Keep pure simulation in `src/Hunter.Sim/` separate from the MonoGame shell in `src/Hunter.Game/`.
+- Verify `src/Hunter.Game/` via build and manual smoke test; extract testable logic into `src/Hunter.Sim/`.
