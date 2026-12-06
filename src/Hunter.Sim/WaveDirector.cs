@@ -33,7 +33,7 @@ internal sealed partial class WaveDirector
     {
         _map = map;
         _rng = new Random(seed);
-        _difficulty = Enum.IsDefined(difficulty) ? difficulty : Difficulty.Normal;
+        _difficulty = Tuning.NormalizeDifficulty(difficulty);
     }
 
     public void SetMap(TileMap map) => _map = map;

@@ -79,6 +79,6 @@ public sealed class NewRunConfirmTests
     [InlineData((Difficulty)99, 1, Difficulty.Hard)]
     public void CycleDifficulty_wraps_across_presets(Difficulty current, int delta, Difficulty expected)
     {
-        Assert.Equal(expected, NewRunConfirmState.CycleDifficulty(current, delta));
+        Assert.Equal(expected, Tuning.CycleDifficulty(current, delta));
     }
 }

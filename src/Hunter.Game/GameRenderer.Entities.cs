@@ -78,13 +78,11 @@ internal static partial class GameRenderer
         batch.Draw(pixel, new Rectangle((int)(x - Tuning.HunterWidth / 2f), (int)(y - Tuning.HunterHeight),
             (int)Tuning.HunterWidth, (int)Tuning.HunterHeight), primaryColor * 0.14f);
 
-        // Back arm and back leg.
         batch.Draw(pixel, backShoulderPos, null, backLimbColor, backArmAngle,
             new Vector2(0.5f, 0f), new Vector2(5f, 22f), SpriteEffects.None, 0f);
         batch.Draw(pixel, hipPos, null, backLimbColor, backLegAngle,
             new Vector2(0.5f, 0f), new Vector2(7f, 34f), SpriteEffects.None, 0f);
 
-        // Torso, head, and visor.
         batch.Draw(pixel, new Vector2(x, y - 49f + bobY), null, primaryColor, torsoTilt,
             new Vector2(0.5f, 0.5f), new Vector2(16f, 28f), SpriteEffects.None, 0f);
         batch.Draw(pixel, new Vector2(x, y - 70f + bobY), null, primaryColor, 0f,
@@ -92,11 +90,9 @@ internal static partial class GameRenderer
         batch.Draw(pixel, new Vector2(x + pose.Facing * 3f, y - 71f + bobY), null, visorColor, 0f,
             new Vector2(0.5f, 0.5f), new Vector2(9f, 5f), SpriteEffects.None, 0f);
 
-        // Front leg.
         batch.Draw(pixel, hipPos, null, primaryColor, frontLegAngle,
             new Vector2(0.5f, 0f), new Vector2(7f, 34f), SpriteEffects.None, 0f);
 
-        // Aiming arm and pulse rifle (360-degree rotation).
         batch.Draw(pixel, frontShoulderPos, null, primaryColor, pose.AimAngle,
             new Vector2(0f, 0.5f), new Vector2(18f, 6f), SpriteEffects.None, 0f);
         var handPos = frontShoulderPos + new Vector2(MathF.Cos(pose.AimAngle) * 10f, MathF.Sin(pose.AimAngle) * 10f);

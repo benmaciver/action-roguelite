@@ -88,7 +88,7 @@ public sealed partial class SimulationWorld
     {
         _map = map;
         Seed = seed;
-        Difficulty = Enum.IsDefined(difficulty) ? difficulty : Difficulty.Normal;
+        Difficulty = Tuning.NormalizeDifficulty(difficulty);
         _rng = new Random(seed);
         _waveDirector = new WaveDirector(map, seed, Difficulty);
         Hunter.Shield = Tuning.MaxShield;

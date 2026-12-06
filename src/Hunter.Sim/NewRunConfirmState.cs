@@ -38,12 +38,4 @@ public readonly record struct NewRunConfirmState(bool IsOpen, bool IsConfirmSele
             ? (next, NewRunConfirmAction.SelectionChanged)
             : (this, NewRunConfirmAction.None);
     }
-
-    public static Difficulty CycleDifficulty(Difficulty current, int delta)
-    {
-        const int count = 3;
-        var normalized = Enum.IsDefined(current) ? (int)current : 0;
-        var next = ((normalized + delta) % count + count) % count;
-        return (Difficulty)next;
-    }
 }

@@ -95,7 +95,7 @@ public sealed partial class HunterGame
                 displayChanged = true;
                 break;
             case 6 when toggle:
-                _settings.Difficulty = NewRunConfirmState.CycleDifficulty(_settings.Difficulty, delta != 0 ? delta : 1);
+                _settings.Difficulty = Tuning.CycleDifficulty(_settings.Difficulty, delta != 0 ? delta : 1);
                 changed = true;
                 break;
             case 7 when JustPressed(keys, _prevKeys, Keys.Enter) || JustPressed(keys, _prevKeys, Keys.Space):

@@ -4,7 +4,6 @@ internal sealed partial class WaveDirector
 {
     bool TryFindSpawnPoint(EnemyKind kind, float hunterX, float hunterY, out float x, out float y)
     {
-        var tileSize = Tuning.TileSize;
         var minCol = 1;
         var maxCol = _map.Width - 2;
         if (maxCol < minCol)
@@ -18,18 +17,13 @@ internal sealed partial class WaveDirector
         for (var attempt = 0; attempt < 32; attempt++)
         {
             var col = _rng.Next(minCol, maxCol + 1);
-            if (MathF.Abs((col + 0.5f) * tileSize - hunterX) < Tuning.MinSpawnDistanceFromHunter)
-                continue;
-            if (TryPlaceAtColumn(kind, col, out x, out y))
+            if (TryPlaceAtColumnWithMinDistance(kind, col, hunterX, out x, out y))
                 return true;
         }
 
-        // Fallback pass: linear scan of columns at least MinSpawnDistanceFromHunter away
         for (var col = minCol; col <= maxCol; col++)
         {
-            if (MathF.Abs((col + 0.5f) * tileSize - hunterX) < Tuning.MinSpawnDistanceFromHunter)
-                continue;
-            if (TryPlaceAtColumn(kind, col, out x, out y))
+            if (TryPlaceAtColumnWithMinDistance(kind, col, hunterX, out x, out y))
                 return true;
         }
 
@@ -43,6 +37,17 @@ internal sealed partial class WaveDirector
         x = 0;
         y = 0;
         return false;
+    }
+
+    bool TryPlaceAtColumnWithMinDistance(EnemyKind kind, int col, float hunterX, out float x, out float y)
+    {
+        if (MathF.Abs((col + 0.5f) * Tuning.TileSize - hunterX) < Tuning.MinSpawnDistanceFromHunter)
+        {
+            x = 0;
+            y = 0;
+            return false;
+        }
+        return TryPlaceAtColumn(kind, col, out x, out y);
     }
 
     bool TryPlaceAtColumn(EnemyKind kind, int col, out float x, out float y)
