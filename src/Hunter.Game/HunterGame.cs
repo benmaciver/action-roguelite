@@ -13,8 +13,6 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     const int DefaultWindowHeight = 720;
     const double MaxFrameDeltaSeconds = 0.25;
     const float ParticleDrag = 0.9f;
-    const int SettingsRowCount = 8;
-    const float VolumeStep = 0.05f;
     static readonly Color ClearColor = new(10, 12, 22);
 
     readonly GraphicsDeviceManager _graphics;
@@ -38,8 +36,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     RunSummary? _endSummary;
     bool _isNewBest;
     bool _showSettings;
-    int _settingsIndex;
-    NewRunConfirmState _newRunConfirm = NewRunConfirmState.Closed;
+    SettingsMenuState _settingsMenu = SettingsMenuState.Initial;
     int _draftIndex;
     KeyboardState _prevKeys;
     MouseState _prevMouse;
@@ -90,7 +87,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _endSummary = null;
         _isNewBest = false;
         _showSettings = false;
-        _newRunConfirm = NewRunConfirmState.Closed;
+        _settingsMenu = _settingsMenu with { NewRunConfirm = NewRunConfirmState.Closed };
         _draftIndex = 0;
         _accumulator = 0;
 
@@ -270,8 +267,8 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
 
         _batch.Begin(samplerState: SamplerState.PointClamp);
         GameOverlays.DrawHudAndOverlays(
-            _batch, _pixel, _world, _hitFxTicks, _showSettings, _settingsIndex,
-            _newRunConfirm, _settings, _draftIndex, _endSummary, _bestRun, _isNewBest);
+            _batch, _pixel, _world, _hitFxTicks, _showSettings, _settingsMenu.SelectedIndex,
+            _settingsMenu.NewRunConfirm, _settings, _draftIndex, _endSummary, _bestRun, _isNewBest);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);
