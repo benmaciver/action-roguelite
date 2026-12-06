@@ -190,6 +190,11 @@ internal static partial class GameRenderer
                 batch.Draw(pixel, pos, null, new Color(255, 140, 40) * 0.45f, angle, new Vector2(0.5f, 0.5f), new Vector2(26, 26), SpriteEffects.None, 0);
                 batch.Draw(pixel, pos, null, new Color(255, 220, 110), angle, new Vector2(0.5f, 0.5f), new Vector2(16, 14), SpriteEffects.None, 0);
             }
+            else if (proj.Weapon == WeaponKind.Shotgun)
+            {
+                batch.Draw(pixel, new Vector2(px, py), null, new Color(255, 165, 60) * 0.45f, angle, new Vector2(0.5f, 0.5f), new Vector2(22, 14), SpriteEffects.None, 0);
+                batch.Draw(pixel, new Vector2(px, py), null, new Color(255, 225, 130), angle, new Vector2(0.5f, 0.5f), new Vector2(14, 8), SpriteEffects.None, 0);
+            }
             else
             {
                 batch.Draw(pixel, new Vector2(px, py), null, NormalFlowColor * 0.35f, angle, new Vector2(0.5f, 0.5f), new Vector2(44, 16), SpriteEffects.None, 0);

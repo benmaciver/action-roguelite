@@ -614,4 +614,109 @@ public class DroneTurretBruteTests
         bottomWorld.Tick(Idle);
         Assert.False(downShot.Active, "enemy projectile past bottom should deactivate");
     }
+
+    [Fact]
+    public void Brute_stops_at_lethal_cliff_edge()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "..@.............",
+            "#####.....######");
+        w.Run(20, Idle);
+        var brute = w.SpawnBrute(12 * Tuning.TileSize, 3 * Tuning.TileSize);
+
+        w.Run(240, Idle);
+
+        Assert.True(brute.Alive);
+        Assert.True(brute.Grounded);
+        Assert.True(brute.X >= 10 * Tuning.TileSize, $"brute should stop at cliff edge, got X={brute.X}");
+        Assert.Equal(3 * Tuning.TileSize, brute.Y, 0.01);
+    }
+
+    [Fact]
+    public void Brute_steps_off_safe_ledge_with_floor_below()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "..........######",
+            "................",
+            "..@.............",
+            "#####=====######");
+        w.Run(20, Idle);
+        var brute = w.SpawnBrute(12 * Tuning.TileSize, 2 * Tuning.TileSize);
+
+        w.Run(240, Idle);
+
+        Assert.True(brute.Alive);
+        Assert.True(brute.Grounded);
+        Assert.True(brute.X < 10 * Tuning.TileSize, $"brute should step off safe ledge onto floor below, got X={brute.X}");
+        Assert.Equal(5 * Tuning.TileSize, brute.Y, 0.01);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Brute_jumps_over_one_and_two_tile_obstacles_with_headroom(int obstacleTiles)
+    {
+        var row3 = obstacleTiles == 2 ? "........#......." : "................";
+        var w = Build(
+            "................",
+            "................",
+            "................",
+            row3,
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var brute = w.SpawnBrute(12 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        w.Run(300, Idle);
+
+        Assert.True(brute.X < 8 * Tuning.TileSize, $"brute should jump over {obstacleTiles}-tile obstacle at col 8, got X={brute.X}");
+    }
+
+    [Fact]
+    public void Brute_does_not_jump_against_wall_taller_than_two_tiles()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "........#.......",
+            "........#.......",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var brute = w.SpawnBrute(10 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        for (var i = 0; i < 120; i++)
+        {
+            w.Tick(Idle);
+            Assert.Equal(0f, brute.VY);
+            Assert.True(brute.Grounded);
+        }
+        Assert.True(brute.X > 9 * Tuning.TileSize);
+    }
+
+    [Fact]
+    public void Brute_does_not_jump_against_obstacle_without_headroom()
+    {
+        var w = Build(
+            "................",
+            "................",
+            ".......###......",
+            "................",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var brute = w.SpawnBrute(10 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        for (var i = 0; i < 120; i++)
+        {
+            w.Tick(Idle);
+            Assert.Equal(0f, brute.VY);
+            Assert.True(brute.Grounded);
+        }
+        Assert.True(brute.X > 9 * Tuning.TileSize);
+    }
 }

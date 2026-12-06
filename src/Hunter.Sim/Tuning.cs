@@ -47,6 +47,11 @@ public static class Tuning
     public const int GrenadeFireInterval = 30;
     public const float GrenadeBlastRadius = 130;
     public const int GrenadeBlastVisualTicks = 12;
+    public const float ShotgunPelletSpeed = 1900;
+    public const float ShotgunPelletDamage = 7;
+    public const int ShotgunFireInterval = 32;
+    public const int ShotgunPelletCount = 6;
+    public const float ShotgunSpreadRad = 0.24f;
     public const float ShotRecoil = 25;
     public const float MuzzleDistance = 50;
     public const int MuzzleFlashTicks = 3;
@@ -59,6 +64,7 @@ public static class Tuning
     public const float WalkerAccel = 1800;
     public const float WalkerContactDamage = 15;
     public const float WalkerHitKnockback = 360;
+    public const float GroundEnemyJumpSpeed = 840;
     public const int EnemyHitFlashTicks = 4;
 
     public const float MaxFlow = 1f;
@@ -110,18 +116,19 @@ public static class Tuning
     public const float PortalRadius = 48;
     public const float PortalHeight = 100;
 
-    public const float WeaponDamagePerStack = 0.20f;
-    public const float WeaponFireRatePerStack = 0.25f;
-    public const float WeaponProjectileSpeedPerStack = 0.25f;
-    public const float FlowGainRatePerStack = 0.30f;
-    public const float FlowDecayFactorPerStack = 0.70f;
-    public const float FlowMaxDamageBonusPerStack = 0.25f;
-    public const float FlowMaxReloadBonusPerStack = 0.50f;
-    public const float ShieldRechargePerStack = 0.35f;
-    public const float ShieldCapacityPerStack = 25f;
-    public const float HealthRestorePerStack = 15f;
-    public const int WallKickGraceTicksPerStack = 4;
-    public const float DoubleJumpSpeedPerStack = 0.15f;
+    public const float WeaponDamagePerStack = 0.10f;
+    public const float WeaponFireRatePerStack = 0.125f;
+    public const float WeaponProjectileSpeedPerStack = 0.125f;
+    public const float FlowGainRatePerStack = 0.15f;
+    public const float FlowDecayFactorPerStack = 0.85f;
+    public const float FlowMaxDamageBonusPerStack = 0.125f;
+    public const float FlowMaxReloadBonusPerStack = 0.25f;
+    public const float ShieldRechargePerStack = 0.175f;
+    public const float ShieldCapacityPerStack = 12.5f;
+    public const float HealthRestorePerStack = 7.5f;
+    public const float HealthCapacityPerStack = 12.5f;
+    public const int WallKickGraceTicksPerStack = 2;
+    public const float DoubleJumpSpeedPerStack = 0.075f;
 
     public static Difficulty NormalizeDifficulty(Difficulty difficulty) =>
         Enum.IsDefined(difficulty) ? difficulty : Difficulty.Normal;

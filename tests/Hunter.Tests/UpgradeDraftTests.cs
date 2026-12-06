@@ -109,8 +109,8 @@ public class UpgradeDraftTests
         {
             w.Tick(new InputSnapshot
             {
-                MoveX = 1,
-                JumpHeld = tick % 30 < 15,
+                MoveX = w.Hunter.X < w.PortalPosition.X ? 1 : -1,
+                JumpHeld = tick % 16 < 8,
             });
         }
 
@@ -216,5 +216,62 @@ public class UpgradeDraftTests
         Assert.Empty(w.Projectiles.Where(p => p.Active));
         Assert.Empty(w.EnemyProjectiles.Where(p => p.Active));
         Assert.Equal(2, w.WaveNumber);
+    }
+
+    [Fact]
+    public void UnlockShotgun_modifier_unlocks_and_equips_shotgun()
+    {
+        var w = Build(
+            "....................",
+            "..@.................",
+            "####################");
+
+        Assert.False(w.IsWeaponUnlocked(WeaponKind.Shotgun));
+        Assert.Equal(WeaponKind.PulseRifle, w.ActiveWeapon);
+
+        w.ApplyModifier(ModifierKind.UnlockShotgun);
+
+        Assert.True(w.IsWeaponUnlocked(WeaponKind.Shotgun));
+        Assert.Equal(WeaponKind.Shotgun, w.ActiveWeapon);
+    }
+
+    [Fact]
+    public void UnlockShotgun_is_offered_when_locked_and_excluded_once_unlocked()
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "........................................",
+            "........................................",
+            "........................................",
+            "#...................@..................#",
+            "########################################",
+        }, out var spawn);
+
+        var sawUnlockWhenLocked = false;
+        for (var seed = 1; seed <= 30; seed++)
+        {
+            var lockedWorld = new SimulationWorld(map, spawn, seed: seed);
+            lockedWorld.StartWave();
+            ClearActiveWave(lockedWorld);
+            Assert.True(lockedWorld.IsDraftOpen);
+            if (lockedWorld.DraftChoices.Contains(ModifierKind.UnlockShotgun))
+            {
+                sawUnlockWhenLocked = true;
+                var idx = lockedWorld.DraftChoices.ToList().IndexOf(ModifierKind.UnlockShotgun);
+                lockedWorld.SelectDraftChoice(idx);
+                Assert.True(lockedWorld.IsWeaponUnlocked(WeaponKind.Shotgun));
+                Assert.Equal(WeaponKind.Shotgun, lockedWorld.ActiveWeapon);
+            }
+
+            var unlockedWorld = new SimulationWorld(map, spawn, seed: seed);
+            unlockedWorld.ApplyModifier(ModifierKind.UnlockShotgun);
+            unlockedWorld.Tick(new InputSnapshot { WeaponSlot = 1 });
+            unlockedWorld.StartWave();
+            ClearActiveWave(unlockedWorld);
+            Assert.True(unlockedWorld.IsDraftOpen);
+            Assert.DoesNotContain(ModifierKind.UnlockShotgun, unlockedWorld.DraftChoices);
+        }
+
+        Assert.True(sawUnlockWhenLocked, "Expected UnlockShotgun to be offered in Upgrade Draft when Shotgun is locked.");
     }
 }
