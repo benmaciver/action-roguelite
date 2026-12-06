@@ -17,7 +17,17 @@ public readonly record struct WeaponSlotState(
     bool Unlocked,
     bool Equipped);
 
-/// <summary>Weapon slot order and display names.</summary>
+/// <summary>Base stats, display name, and modifier mapping for one <see cref="WeaponKind"/>.</summary>
+public readonly record struct WeaponSpec(
+    string Name,
+    int FireInterval,
+    float ProjectileSpeed,
+    float Damage,
+    ModifierKind DamageModifier,
+    ModifierKind FireRateModifier,
+    ModifierKind ProjectileSpeedModifier);
+
+/// <summary>Weapon slot order, display names, base stats, and modifier mappings.</summary>
 public static class WeaponCatalog
 {
     public static readonly WeaponKind[] All =
@@ -28,12 +38,24 @@ public static class WeaponCatalog
         WeaponKind.GrenadeLauncher,
     };
 
-    public static string GetName(WeaponKind kind) => kind switch
+    static readonly WeaponSpec[] Specs =
     {
-        WeaponKind.PulseRifle => "Pulse Rifle",
-        WeaponKind.Shotgun => "Shotgun",
-        WeaponKind.Railgun => "Railgun",
-        WeaponKind.GrenadeLauncher => "Grenade Launcher",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown weapon kind."),
+        new("Pulse Rifle", Tuning.PulseFireInterval, Tuning.PulseSpeed, Tuning.PulseDamage,
+            ModifierKind.PulseRifleDamage, ModifierKind.PulseRifleFireRate, ModifierKind.PulseRifleProjectileSpeed),
+        new("Shotgun", Tuning.ShotgunFireInterval, Tuning.ShotgunPelletSpeed, Tuning.ShotgunPelletDamage,
+            ModifierKind.ShotgunDamage, ModifierKind.ShotgunFireRate, ModifierKind.ShotgunProjectileSpeed),
+        new("Railgun", Tuning.RailgunFireInterval, Tuning.RailgunSpeed, Tuning.RailgunDamage,
+            ModifierKind.RailgunDamage, ModifierKind.RailgunFireRate, ModifierKind.RailgunProjectileSpeed),
+        new("Grenade Launcher", Tuning.GrenadeFireInterval, Tuning.GrenadeSpeed, Tuning.GrenadeDamage,
+            ModifierKind.GrenadeLauncherDamage, ModifierKind.GrenadeLauncherFireRate, ModifierKind.GrenadeLauncherProjectileSpeed),
     };
+
+    public static WeaponSpec GetSpec(WeaponKind kind)
+    {
+        if ((uint)kind >= (uint)Specs.Length)
+            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown weapon kind.");
+        return Specs[(int)kind];
+    }
+
+    public static string GetName(WeaponKind kind) => GetSpec(kind).Name;
 }

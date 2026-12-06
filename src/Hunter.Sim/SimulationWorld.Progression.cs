@@ -21,12 +21,8 @@ public sealed partial class SimulationWorld
             Hunter.Shield = Math.Min(MaxShield, Hunter.Shield + Tuning.ShieldCapacityPerStack);
         else if (kind == ModifierKind.HealthCapacity)
             Hunter.Health = Math.Min(MaxHealth, Hunter.Health + Tuning.HealthCapacityPerStack);
-        else if (kind == ModifierKind.UnlockShotgun)
-            UnlockWeapon(WeaponKind.Shotgun);
-        else if (kind == ModifierKind.UnlockRailgun)
-            UnlockWeapon(WeaponKind.Railgun);
-        else if (kind == ModifierKind.UnlockGrenadeLauncher)
-            UnlockWeapon(WeaponKind.GrenadeLauncher);
+        else if (ModifierCatalog.TryGetUnlockWeapon(kind, out var weapon))
+            UnlockWeapon(weapon);
     }
 
     /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
@@ -144,14 +140,10 @@ public sealed partial class SimulationWorld
     {
         if (ModifierCatalog.TryGetWeaponTarget(kind, out var weapon))
             return IsWeaponUnlocked(weapon);
+        if (ModifierCatalog.TryGetUnlockWeapon(kind, out var unlockWeapon))
+            return !IsWeaponUnlocked(unlockWeapon);
 
-        return kind switch
-        {
-            ModifierKind.UnlockShotgun => !IsWeaponUnlocked(WeaponKind.Shotgun),
-            ModifierKind.UnlockRailgun => !IsWeaponUnlocked(WeaponKind.Railgun),
-            ModifierKind.UnlockGrenadeLauncher => !IsWeaponUnlocked(WeaponKind.GrenadeLauncher),
-            _ => true,
-        };
+        return true;
     }
 
     void OpenDraft()

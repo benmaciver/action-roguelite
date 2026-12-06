@@ -283,32 +283,44 @@ internal static class GameOverlays
         _ => "MODIFIER",
     };
 
-    static (string Title, string Description) GetModifierText(ModifierKind kind) => kind switch
+    static (string Title, string Description) GetModifierText(ModifierKind kind)
     {
-        ModifierKind.PulseRifleDamage => ("PULSE DAMAGE", "PULSE RIFLE 10% DMG"),
-        ModifierKind.PulseRifleFireRate => ("PULSE RATE", "PULSE RIFLE 12.5% RATE"),
-        ModifierKind.PulseRifleProjectileSpeed => ("PULSE VELOCITY", "PULSE RIFLE 12.5% SPD"),
-        ModifierKind.ShotgunDamage => ("SHOTGUN DAMAGE", "SHOTGUN 10% DMG"),
-        ModifierKind.ShotgunFireRate => ("SHOTGUN RATE", "SHOTGUN 12.5% RATE"),
-        ModifierKind.ShotgunProjectileSpeed => ("SHOTGUN VELOCITY", "SHOTGUN 12.5% SPD"),
-        ModifierKind.RailgunDamage => ("RAILGUN DAMAGE", "RAILGUN 10% DMG"),
-        ModifierKind.RailgunFireRate => ("RAILGUN RATE", "RAILGUN 12.5% RATE"),
-        ModifierKind.RailgunProjectileSpeed => ("RAILGUN VELOCITY", "RAILGUN 12.5% SPD"),
-        ModifierKind.GrenadeLauncherDamage => ("GRENADE DAMAGE", "LAUNCHER 10% DMG"),
-        ModifierKind.GrenadeLauncherFireRate => ("GRENADE RATE", "LAUNCHER 12.5% RATE"),
-        ModifierKind.GrenadeLauncherProjectileSpeed => ("GRENADE VELOCITY", "LAUNCHER 12.5% SPD"),
-        ModifierKind.UnlockShotgun => ("SHOTGUN", "UNLOCK SPREAD WEAPON"),
-        ModifierKind.UnlockGrenadeLauncher => ("GRENADE LAUNCHER", "UNLOCK WEAPON"),
-        ModifierKind.FlowGainRate => ("MOMENTUM", "15% FLOW GAIN"),
-        ModifierKind.FlowDecayReduction => ("INERTIA", "15% LESS DECAY"),
-        ModifierKind.FlowMaxBonus => ("PEAK SURGE", "MAX FLOW BONUS"),
-        ModifierKind.ShieldRecharge => ("CAPACITOR", "17.5% SHIELD REGEN"),
-        ModifierKind.ShieldCapacity => ("AEGIS CELL", "12.5 MAX SHIELD"),
-        ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "7.5 HP PER WAVE"),
-        ModifierKind.HealthCapacity => ("VITALITY CORE", "12.5 MAX HEALTH"),
-        ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
-        ModifierKind.DoubleJumpHeight => ("JET BOOTS", "7.5% DOUBLE JUMP"),
-        ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
-        _ => ("MODIFIER", "STACKABLE BONUS"),
-    };
+        if (ModifierCatalog.TryGetWeaponTarget(kind, out var weapon))
+            return GetWeaponModifierText(weapon, kind);
+
+        return kind switch
+        {
+            ModifierKind.UnlockShotgun => ("SHOTGUN", "UNLOCK SPREAD WEAPON"),
+            ModifierKind.UnlockGrenadeLauncher => ("GRENADE LAUNCHER", "UNLOCK WEAPON"),
+            ModifierKind.FlowGainRate => ("MOMENTUM", "15% FLOW GAIN"),
+            ModifierKind.FlowDecayReduction => ("INERTIA", "15% LESS DECAY"),
+            ModifierKind.FlowMaxBonus => ("PEAK SURGE", "MAX FLOW BONUS"),
+            ModifierKind.ShieldRecharge => ("CAPACITOR", "17.5% SHIELD REGEN"),
+            ModifierKind.ShieldCapacity => ("AEGIS CELL", "12.5 MAX SHIELD"),
+            ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "7.5 HP PER WAVE"),
+            ModifierKind.HealthCapacity => ("VITALITY CORE", "12.5 MAX HEALTH"),
+            ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
+            ModifierKind.DoubleJumpHeight => ("JET BOOTS", "7.5% DOUBLE JUMP"),
+            ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
+            _ => ("MODIFIER", "STACKABLE BONUS"),
+        };
+    }
+
+    static (string Title, string Description) GetWeaponModifierText(WeaponKind weapon, ModifierKind kind)
+    {
+        var (titlePrefix, descPrefix) = weapon switch
+        {
+            WeaponKind.PulseRifle => ("PULSE", "PULSE RIFLE"),
+            WeaponKind.Shotgun => ("SHOTGUN", "SHOTGUN"),
+            WeaponKind.Railgun => ("RAILGUN", "RAILGUN"),
+            WeaponKind.GrenadeLauncher => ("GRENADE", "LAUNCHER"),
+            _ => ("WEAPON", "WEAPON"),
+        };
+        var spec = WeaponCatalog.GetSpec(weapon);
+        if (kind == spec.DamageModifier)
+            return ($"{titlePrefix} DAMAGE", $"{descPrefix} 10% DMG");
+        if (kind == spec.FireRateModifier)
+            return ($"{titlePrefix} RATE", $"{descPrefix} 12.5% RATE");
+        return ($"{titlePrefix} VELOCITY", $"{descPrefix} 12.5% SPD");
+    }
 }

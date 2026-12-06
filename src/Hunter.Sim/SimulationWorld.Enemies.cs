@@ -88,7 +88,7 @@ public sealed partial class SimulationWorld
         var targetVx = dir * maxSpeed;
         var halfW = enemy.Width / 2f;
 
-        if (enemy.Grounded && dir != 0f && IsLethalDropAhead(enemy.X, enemy.Y, halfW, dir, maxSpeed * Tuning.Dt))
+        if (enemy.Grounded && dir != 0f && IsLethalDropAhead(enemy, dir, maxSpeed * Tuning.Dt))
         {
             targetVx = 0f;
             if (enemy.VX * dir > 0f)
@@ -102,7 +102,7 @@ public sealed partial class SimulationWorld
         var wasBlockedX = enemy.Grounded && dir != 0f && enemy.VX * dir > 0f && nextVx == 0f;
         enemy.X = nextX;
         enemy.VX = nextVx;
-        if (wasBlockedX && CanJumpObstacleAhead(enemy.X, enemy.Y, halfW, enemy.Height, dir))
+        if (wasBlockedX && CanJumpObstacleAhead(enemy, dir))
             enemy.VY = -Tuning.GroundEnemyJumpSpeed;
         var (nextY, nextVy, grounded) = MoveBodyY(enemy.X, enemy.Y, enemy.VY, halfW, enemy.Height, allowOneWay: true);
         enemy.Y = nextY;
@@ -119,12 +119,13 @@ public sealed partial class SimulationWorld
         return true;
     }
 
-    bool IsLethalDropAhead(float x, float y, float halfW, float dir, float stepPx)
+    bool IsLethalDropAhead(Enemy enemy, float dir, float stepPx)
     {
         var tileSize = Tuning.TileSize;
-        var leadX = x + dir * (halfW + stepPx);
+        var halfW = enemy.Width / 2f;
+        var leadX = enemy.X + dir * (halfW + stepPx);
         var col = (int)Math.Floor(leadX / tileSize);
-        var floorRow = (int)Math.Floor((y + Eps) / tileSize);
+        var floorRow = (int)Math.Floor((enemy.Y + Eps) / tileSize);
         for (var row = floorRow; row < _map.Height; row++)
         {
             var tile = _map[col, row];
@@ -134,12 +135,13 @@ public sealed partial class SimulationWorld
         return true;
     }
 
-    bool CanJumpObstacleAhead(float x, float y, float halfW, float height, float dir)
+    bool CanJumpObstacleAhead(Enemy enemy, float dir)
     {
         var tileSize = Tuning.TileSize;
-        var aheadCol = (int)Math.Floor((x + dir * (halfW + 1f)) / tileSize);
-        var footRow = (int)Math.Floor((y - Eps) / tileSize);
-        var enemyRows = (int)Math.Ceiling((height - Eps) / tileSize);
+        var halfW = enemy.Width / 2f;
+        var aheadCol = (int)Math.Floor((enemy.X + dir * (halfW + 1f)) / tileSize);
+        var footRow = (int)Math.Floor((enemy.Y - Eps) / tileSize);
+        var enemyRows = (int)Math.Ceiling((enemy.Height - Eps) / tileSize);
 
         var obstacleRows = 0;
         while (obstacleRows <= 2 && _map[aheadCol, footRow - obstacleRows] == Tile.Solid)
@@ -150,8 +152,8 @@ public sealed partial class SimulationWorld
 
         var topClearStart = footRow - obstacleRows;
         var topClearEnd = topClearStart - enemyRows + 1;
-        var curColStart = (int)Math.Floor((x - halfW + Eps) / tileSize);
-        var curColEnd = (int)Math.Floor((x + halfW - Eps) / tileSize);
+        var curColStart = (int)Math.Floor((enemy.X - halfW + Eps) / tileSize);
+        var curColEnd = (int)Math.Floor((enemy.X + halfW - Eps) / tileSize);
 
         for (var row = topClearEnd; row <= topClearStart; row++)
         {
