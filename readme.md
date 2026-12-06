@@ -3,6 +3,48 @@
 `Hunter` is a solo PC 2D action-roguelite platforming shooter in C# on .NET 8 and MonoGame (`DesktopGL`).
 The project separates pure simulation in `src/Hunter.Sim/` from the MonoGame shell in `src/Hunter.Game/`.
 
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Game["src/Hunter.Game (MonoGame Shell)"]
+        HG["HunterGame<br/>60 Hz fixed loop &amp; canvas"]
+        AI["ActionInput<br/>Keyboard/Mouse &amp; Gamepad"]
+        GR["GameRenderer &amp; GameOverlays<br/>World, HUD, Draft &amp; Settings UI"]
+        AB["AudioBank<br/>MonoGame SoundEffect playback"]
+        SS["SteamService<br/>Steamworks.NET"]
+    end
+
+    subgraph Sim["src/Hunter.Sim (Pure .NET 8 Simulation)"]
+        SW["SimulationWorld<br/>Hunter, Physics, Weapons &amp; Run state"]
+        RG["RoomGenerator &amp; ChunkGenerator<br/>32x18 Chunks → 96x18 Room &amp; Portal"]
+        WD["WaveDirector<br/>Walker, Drone, Turret &amp; Brute Waves"]
+        MC["ModifierCatalog<br/>Upgrade Draft Modifiers"]
+        SY["SynthWave<br/>Procedural 22050 Hz PCM audio"]
+        UD["UserDataStore<br/>settings.json &amp; best-run.json"]
+        CAM["Camera2D &amp; CanvasViewport"]
+    end
+
+    subgraph Tests["tests/Hunter.Tests"]
+        UT["Simulation &amp; Unit Tests<br/>(no MonoGame dependency)"]
+    end
+
+    AI -->|"InputSnapshot"| HG
+    HG -->|"Step(dt, input)"| SW
+    HG -->|"Startup buffers"| AB
+    HG -->|"Draw state"| GR
+    HG --- SS
+
+    SW --- RG
+    SW --- WD
+    SW --- MC
+    AB -->|"Generate PCM"| SY
+    HG -->|"Load / Save"| UD
+    GR -->|"Project world"| CAM
+
+    UT -->|"Tests directly"| Sim
+```
+
 ## Core Gameplay Loop
 
 1. You control the **Hunter** in a **Run** from spawn until **Health** reaches `0`.
