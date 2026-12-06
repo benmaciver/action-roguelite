@@ -274,4 +274,76 @@ public class UpgradeDraftTests
 
         Assert.True(sawUnlockWhenLocked, "Expected UnlockShotgun to be offered in Upgrade Draft when Shotgun is locked.");
     }
+
+    [Fact]
+    public void Per_weapon_modifiers_are_only_offered_for_unlocked_weapons()
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "........................................",
+            "........................................",
+            "........................................",
+            "#...................@..................#",
+            "########################################",
+        }, out var spawn);
+
+        var lockedWeaponStats = new[]
+        {
+            ModifierKind.ShotgunDamage,
+            ModifierKind.ShotgunFireRate,
+            ModifierKind.ShotgunProjectileSpeed,
+            ModifierKind.RailgunDamage,
+            ModifierKind.RailgunFireRate,
+            ModifierKind.RailgunProjectileSpeed,
+            ModifierKind.GrenadeLauncherDamage,
+            ModifierKind.GrenadeLauncherFireRate,
+            ModifierKind.GrenadeLauncherProjectileSpeed,
+        };
+
+        var sawPulseStat = false;
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed: seed);
+            w.StartWave();
+            ClearActiveWave(w);
+            Assert.True(w.IsDraftOpen);
+
+            foreach (var choice in w.DraftChoices)
+            {
+                Assert.DoesNotContain(choice, lockedWeaponStats);
+                if (choice is ModifierKind.PulseRifleDamage
+                    or ModifierKind.PulseRifleFireRate
+                    or ModifierKind.PulseRifleProjectileSpeed)
+                    sawPulseStat = true;
+            }
+        }
+        Assert.True(sawPulseStat, "Expected PulseRifle stat modifiers to be offered at run start.");
+
+        var sawShotgunStat = false;
+        var sawRailgunStat = false;
+        var sawGrenadeStat = false;
+        for (var seed = 1; seed <= 60; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed: seed);
+            w.ApplyModifier(ModifierKind.UnlockShotgun);
+            w.ApplyModifier(ModifierKind.UnlockRailgun);
+            w.ApplyModifier(ModifierKind.UnlockGrenadeLauncher);
+            w.StartWave();
+            ClearActiveWave(w);
+
+            foreach (var choice in w.DraftChoices)
+            {
+                if (choice is ModifierKind.ShotgunDamage or ModifierKind.ShotgunFireRate or ModifierKind.ShotgunProjectileSpeed)
+                    sawShotgunStat = true;
+                if (choice is ModifierKind.RailgunDamage or ModifierKind.RailgunFireRate or ModifierKind.RailgunProjectileSpeed)
+                    sawRailgunStat = true;
+                if (choice is ModifierKind.GrenadeLauncherDamage or ModifierKind.GrenadeLauncherFireRate or ModifierKind.GrenadeLauncherProjectileSpeed)
+                    sawGrenadeStat = true;
+            }
+        }
+
+        Assert.True(sawShotgunStat, "Expected Shotgun stat modifiers to be offered once Shotgun is unlocked.");
+        Assert.True(sawRailgunStat, "Expected Railgun stat modifiers to be offered once Railgun is unlocked.");
+        Assert.True(sawGrenadeStat, "Expected GrenadeLauncher stat modifiers to be offered once GrenadeLauncher is unlocked.");
+    }
 }

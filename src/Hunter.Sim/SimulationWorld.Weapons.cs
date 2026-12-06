@@ -177,10 +177,11 @@ public sealed partial class SimulationWorld
             WeaponKind.GrenadeLauncher => (Tuning.GrenadeFireInterval, Tuning.GrenadeSpeed, Tuning.GrenadeDamage),
             _ => (Tuning.PulseFireInterval, Tuning.PulseSpeed, Tuning.PulseDamage),
         };
+        var (damageMod, fireRateMod, speedMod) = ModifierCatalog.GetWeaponStatModifiers(ActiveWeapon);
         var flow = Hunter.Flow;
         var maxFlowStacks = Hunter.IsMaxFlow ? GetModifierStacks(ModifierKind.FlowMaxBonus) : 0;
         var reloadMult = (1f + Tuning.FlowReloadBonus * flow + maxFlowStacks * Tuning.FlowMaxReloadBonusPerStack)
-            * (1f + GetModifierStacks(ModifierKind.WeaponFireRate) * Tuning.WeaponFireRatePerStack);
+            * (1f + GetModifierStacks(fireRateMod) * Tuning.WeaponFireRatePerStack);
         _fireCooldown = Math.Max(1, (int)MathF.Round(baseInterval / reloadMult));
         ShotsFired++;
         ShotFired?.Invoke(-0.15f + 0.65f * flow, 0.45f + 0.55f * flow);
@@ -199,9 +200,9 @@ public sealed partial class SimulationWorld
 
         if (Geometry2D.SegmentHitsSolid(_map, new Segment(centerX, centerY, muzzleX, muzzleY), out _, out _)) return;
 
-        var speedMult = 1f + GetModifierStacks(ModifierKind.WeaponProjectileSpeed) * Tuning.WeaponProjectileSpeedPerStack;
+        var speedMult = 1f + GetModifierStacks(speedMod) * Tuning.WeaponProjectileSpeedPerStack;
         var dmgMult = (1f + Tuning.FlowDamageBonus * flow + maxFlowStacks * Tuning.FlowMaxDamageBonusPerStack)
-            * (1f + GetModifierStacks(ModifierKind.WeaponDamage) * Tuning.WeaponDamagePerStack);
+            * (1f + GetModifierStacks(damageMod) * Tuning.WeaponDamagePerStack);
         var projSpeed = baseSpeed * speedMult;
         var projDamage = baseDamage * dmgMult;
 

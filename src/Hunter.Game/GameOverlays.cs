@@ -285,9 +285,18 @@ internal static class GameOverlays
 
     static (string Title, string Description) GetModifierText(ModifierKind kind) => kind switch
     {
-        ModifierKind.WeaponDamage => ("OVERCHARGE", "10% SHOT DAMAGE"),
-        ModifierKind.WeaponFireRate => ("RAPID CYCLER", "12.5% FIRE RATE"),
-        ModifierKind.WeaponProjectileSpeed => ("ACCELERATOR", "12.5% SHOT SPEED"),
+        ModifierKind.PulseRifleDamage => ("PULSE DAMAGE", "PULSE RIFLE 10% DMG"),
+        ModifierKind.PulseRifleFireRate => ("PULSE RATE", "PULSE RIFLE 12.5% RATE"),
+        ModifierKind.PulseRifleProjectileSpeed => ("PULSE VELOCITY", "PULSE RIFLE 12.5% SPD"),
+        ModifierKind.ShotgunDamage => ("SHOTGUN DAMAGE", "SHOTGUN 10% DMG"),
+        ModifierKind.ShotgunFireRate => ("SHOTGUN RATE", "SHOTGUN 12.5% RATE"),
+        ModifierKind.ShotgunProjectileSpeed => ("SHOTGUN VELOCITY", "SHOTGUN 12.5% SPD"),
+        ModifierKind.RailgunDamage => ("RAILGUN DAMAGE", "RAILGUN 10% DMG"),
+        ModifierKind.RailgunFireRate => ("RAILGUN RATE", "RAILGUN 12.5% RATE"),
+        ModifierKind.RailgunProjectileSpeed => ("RAILGUN VELOCITY", "RAILGUN 12.5% SPD"),
+        ModifierKind.GrenadeLauncherDamage => ("GRENADE DAMAGE", "LAUNCHER 10% DMG"),
+        ModifierKind.GrenadeLauncherFireRate => ("GRENADE RATE", "LAUNCHER 12.5% RATE"),
+        ModifierKind.GrenadeLauncherProjectileSpeed => ("GRENADE VELOCITY", "LAUNCHER 12.5% SPD"),
         ModifierKind.UnlockShotgun => ("SHOTGUN", "UNLOCK SPREAD WEAPON"),
         ModifierKind.UnlockGrenadeLauncher => ("GRENADE LAUNCHER", "UNLOCK WEAPON"),
         ModifierKind.FlowGainRate => ("MOMENTUM", "15% FLOW GAIN"),

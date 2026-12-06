@@ -140,13 +140,19 @@ public sealed partial class SimulationWorld
             EnterPortal();
     }
 
-    bool IsModifierAvailableInDraft(ModifierKind kind) => kind switch
+    bool IsModifierAvailableInDraft(ModifierKind kind)
     {
-        ModifierKind.UnlockShotgun => !IsWeaponUnlocked(WeaponKind.Shotgun),
-        ModifierKind.UnlockRailgun => !IsWeaponUnlocked(WeaponKind.Railgun),
-        ModifierKind.UnlockGrenadeLauncher => !IsWeaponUnlocked(WeaponKind.GrenadeLauncher),
-        _ => true,
-    };
+        if (ModifierCatalog.TryGetWeaponTarget(kind, out var weapon))
+            return IsWeaponUnlocked(weapon);
+
+        return kind switch
+        {
+            ModifierKind.UnlockShotgun => !IsWeaponUnlocked(WeaponKind.Shotgun),
+            ModifierKind.UnlockRailgun => !IsWeaponUnlocked(WeaponKind.Railgun),
+            ModifierKind.UnlockGrenadeLauncher => !IsWeaponUnlocked(WeaponKind.GrenadeLauncher),
+            _ => true,
+        };
+    }
 
     void OpenDraft()
     {

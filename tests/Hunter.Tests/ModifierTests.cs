@@ -25,9 +25,9 @@ public class ModifierTests
         var baseShots = baseW.ShotsFired - baseStart;
 
         var oneW = Build(Flat);
-        oneW.ApplyModifier(ModifierKind.WeaponDamage);
-        oneW.ApplyModifier(ModifierKind.WeaponFireRate);
-        oneW.ApplyModifier(ModifierKind.WeaponProjectileSpeed);
+        oneW.ApplyModifier(ModifierKind.PulseRifleDamage);
+        oneW.ApplyModifier(ModifierKind.PulseRifleFireRate);
+        oneW.ApplyModifier(ModifierKind.PulseRifleProjectileSpeed);
         oneW.Tick(new InputSnapshot { Fire = true, AimX = 1 });
         var oneProj = Assert.Single(oneW.Projectiles, p => p.Active);
         var oneStart = oneW.ShotsFired;
@@ -35,19 +35,19 @@ public class ModifierTests
         var oneShots = oneW.ShotsFired - oneStart;
 
         var twoW = Build(Flat);
-        twoW.ApplyModifier(ModifierKind.WeaponDamage);
-        twoW.ApplyModifier(ModifierKind.WeaponDamage);
-        twoW.ApplyModifier(ModifierKind.WeaponFireRate);
-        twoW.ApplyModifier(ModifierKind.WeaponFireRate);
-        twoW.ApplyModifier(ModifierKind.WeaponProjectileSpeed);
-        twoW.ApplyModifier(ModifierKind.WeaponProjectileSpeed);
+        twoW.ApplyModifier(ModifierKind.PulseRifleDamage);
+        twoW.ApplyModifier(ModifierKind.PulseRifleDamage);
+        twoW.ApplyModifier(ModifierKind.PulseRifleFireRate);
+        twoW.ApplyModifier(ModifierKind.PulseRifleFireRate);
+        twoW.ApplyModifier(ModifierKind.PulseRifleProjectileSpeed);
+        twoW.ApplyModifier(ModifierKind.PulseRifleProjectileSpeed);
         twoW.Tick(new InputSnapshot { Fire = true, AimX = 1 });
         var twoProj = Assert.Single(twoW.Projectiles, p => p.Active);
         var twoStart = twoW.ShotsFired;
         twoW.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
         var twoShots = twoW.ShotsFired - twoStart;
 
-        twoW.ApplyModifier(ModifierKind.WeaponFireRate);
+        twoW.ApplyModifier(ModifierKind.PulseRifleFireRate);
         var threeStart = twoW.ShotsFired;
         twoW.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
         var threeShots = twoW.ShotsFired - threeStart;
@@ -295,11 +295,20 @@ public class ModifierTests
     [Fact]
     public void ModifierCatalog_GetGroup_maps_all_modifiers()
     {
-        Assert.Equal(15, ModifierCatalog.All.Count);
+        Assert.Equal(24, ModifierCatalog.All.Count);
 
-        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponDamage));
-        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponFireRate));
-        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponProjectileSpeed));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.PulseRifleDamage));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.PulseRifleFireRate));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.PulseRifleProjectileSpeed));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.ShotgunDamage));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.ShotgunFireRate));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.ShotgunProjectileSpeed));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.RailgunDamage));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.RailgunFireRate));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.RailgunProjectileSpeed));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.GrenadeLauncherDamage));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.GrenadeLauncherFireRate));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.GrenadeLauncherProjectileSpeed));
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.UnlockShotgun));
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.UnlockRailgun));
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.UnlockGrenadeLauncher));
@@ -391,5 +400,117 @@ public class ModifierTests
 
         Assert.True(waveHeal.IsWaveCleared);
         Assert.Equal(109.5f, waveHeal.Hunter.Health, 0.01f);
+    }
+
+    [Fact]
+    public void Per_weapon_modifiers_affect_only_their_target_weapon()
+    {
+        static (float Damage, float Speed, int Shots) MeasureWeapon(
+            WeaponKind weapon,
+            params ModifierKind[] modifiers)
+        {
+            var w = Build(Flat);
+            w.ApplyModifier(ModifierKind.UnlockShotgun);
+            w.ApplyModifier(ModifierKind.UnlockRailgun);
+            w.ApplyModifier(ModifierKind.UnlockGrenadeLauncher);
+            foreach (var m in modifiers)
+                w.ApplyModifier(m);
+
+            var slot = (int)weapon + 1;
+            w.Tick(new InputSnapshot { WeaponSlot = slot });
+            Assert.Equal(weapon, w.ActiveWeapon);
+
+            w.Tick(new InputSnapshot { Fire = true, AimX = 1 });
+            var proj = w.Projectiles.First(p => p.Active);
+            var speed = MathF.Sqrt(proj.VX * proj.VX + proj.VY * proj.VY);
+            var damage = proj.Damage;
+
+            var startShots = w.ShotsFired;
+            w.Run(120, new InputSnapshot { Fire = true, AimX = 1 });
+            var shots = w.ShotsFired - startShots;
+            return (damage, speed, shots);
+        }
+
+        var basePulse = MeasureWeapon(WeaponKind.PulseRifle);
+        var baseShotgun = MeasureWeapon(WeaponKind.Shotgun);
+        var baseRailgun = MeasureWeapon(WeaponKind.Railgun);
+        var baseGrenade = MeasureWeapon(WeaponKind.GrenadeLauncher);
+
+        // Boosting PulseRifle does not affect Shotgun, Railgun, or GrenadeLauncher
+        var pulseBoostedShotgun = MeasureWeapon(
+            WeaponKind.Shotgun,
+            ModifierKind.PulseRifleDamage,
+            ModifierKind.PulseRifleDamage,
+            ModifierKind.PulseRifleFireRate,
+            ModifierKind.PulseRifleFireRate,
+            ModifierKind.PulseRifleProjectileSpeed,
+            ModifierKind.PulseRifleProjectileSpeed);
+        Assert.Equal(baseShotgun.Damage, pulseBoostedShotgun.Damage, 0.01f);
+        Assert.Equal(baseShotgun.Speed, pulseBoostedShotgun.Speed, 0.01f);
+        Assert.Equal(baseShotgun.Shots, pulseBoostedShotgun.Shots);
+
+        var pulseBoostedRailgun = MeasureWeapon(
+            WeaponKind.Railgun,
+            ModifierKind.PulseRifleDamage,
+            ModifierKind.PulseRifleFireRate,
+            ModifierKind.PulseRifleProjectileSpeed);
+        Assert.Equal(baseRailgun.Damage, pulseBoostedRailgun.Damage, 0.01f);
+        Assert.Equal(baseRailgun.Speed, pulseBoostedRailgun.Speed, 0.01f);
+        Assert.Equal(baseRailgun.Shots, pulseBoostedRailgun.Shots);
+
+        var pulseBoostedGrenade = MeasureWeapon(
+            WeaponKind.GrenadeLauncher,
+            ModifierKind.PulseRifleDamage,
+            ModifierKind.PulseRifleFireRate,
+            ModifierKind.PulseRifleProjectileSpeed);
+        Assert.Equal(baseGrenade.Damage, pulseBoostedGrenade.Damage, 0.01f);
+        Assert.Equal(baseGrenade.Speed, pulseBoostedGrenade.Speed, 0.01f);
+        Assert.Equal(baseGrenade.Shots, pulseBoostedGrenade.Shots);
+
+        // Boosting Shotgun, Railgun, GrenadeLauncher affects each target weapon but not PulseRifle
+        var boostedShotgun = MeasureWeapon(
+            WeaponKind.Shotgun,
+            ModifierKind.ShotgunDamage,
+            ModifierKind.ShotgunFireRate,
+            ModifierKind.ShotgunFireRate,
+            ModifierKind.ShotgunProjectileSpeed);
+        Assert.Equal(baseShotgun.Damage * (1f + Tuning.WeaponDamagePerStack), boostedShotgun.Damage, 0.01f);
+        Assert.Equal(baseShotgun.Speed * (1f + Tuning.WeaponProjectileSpeedPerStack), boostedShotgun.Speed, 0.01f);
+        Assert.True(boostedShotgun.Shots > baseShotgun.Shots);
+
+        var boostedRailgun = MeasureWeapon(
+            WeaponKind.Railgun,
+            ModifierKind.RailgunDamage,
+            ModifierKind.RailgunFireRate,
+            ModifierKind.RailgunFireRate,
+            ModifierKind.RailgunProjectileSpeed);
+        Assert.Equal(baseRailgun.Damage * (1f + Tuning.WeaponDamagePerStack), boostedRailgun.Damage, 0.01f);
+        Assert.Equal(baseRailgun.Speed * (1f + Tuning.WeaponProjectileSpeedPerStack), boostedRailgun.Speed, 0.01f);
+        Assert.True(boostedRailgun.Shots > baseRailgun.Shots);
+
+        var boostedGrenade = MeasureWeapon(
+            WeaponKind.GrenadeLauncher,
+            ModifierKind.GrenadeLauncherDamage,
+            ModifierKind.GrenadeLauncherFireRate,
+            ModifierKind.GrenadeLauncherFireRate,
+            ModifierKind.GrenadeLauncherProjectileSpeed);
+        Assert.Equal(baseGrenade.Damage * (1f + Tuning.WeaponDamagePerStack), boostedGrenade.Damage, 0.01f);
+        Assert.Equal(baseGrenade.Speed * (1f + Tuning.WeaponProjectileSpeedPerStack), boostedGrenade.Speed, 0.01f);
+        Assert.True(boostedGrenade.Shots > baseGrenade.Shots);
+
+        var otherBoostedPulse = MeasureWeapon(
+            WeaponKind.PulseRifle,
+            ModifierKind.ShotgunDamage,
+            ModifierKind.ShotgunFireRate,
+            ModifierKind.ShotgunProjectileSpeed,
+            ModifierKind.RailgunDamage,
+            ModifierKind.RailgunFireRate,
+            ModifierKind.RailgunProjectileSpeed,
+            ModifierKind.GrenadeLauncherDamage,
+            ModifierKind.GrenadeLauncherFireRate,
+            ModifierKind.GrenadeLauncherProjectileSpeed);
+        Assert.Equal(basePulse.Damage, otherBoostedPulse.Damage, 0.01f);
+        Assert.Equal(basePulse.Speed, otherBoostedPulse.Speed, 0.01f);
+        Assert.Equal(basePulse.Shots, otherBoostedPulse.Shots);
     }
 }
