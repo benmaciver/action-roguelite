@@ -587,4 +587,35 @@ public class WalkerTests
 
         Assert.True(sawJump, "walker with right edge aligned to col 10 boundary should not be blocked by col 10");
     }
+
+    [Fact]
+    public void Walker_jump_reaches_three_times_original_height()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var floorY = 11f * Tuning.TileSize;
+        var walker = w.SpawnWalker(10 * Tuning.TileSize, floorY);
+
+        var minY = floorY;
+        for (var i = 0; i < 120; i++)
+        {
+            w.Tick(Idle);
+            if (walker.Y < minY) minY = walker.Y;
+        }
+
+        var jumpHeight = floorY - minY;
+        Assert.InRange(jumpHeight, 440f, 470f);
+    }
 }
