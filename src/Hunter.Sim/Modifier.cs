@@ -22,6 +22,7 @@ public enum ModifierKind
     ShieldRecharge,
     ShieldCapacity,
     HealthRestoreOnWaveClear,
+    HealthCapacity,
     WallKickResetWindow,
     DoubleJumpHeight,
 }
@@ -35,7 +36,7 @@ public static class ModifierCatalog
     {
         ModifierKind.WeaponDamage or ModifierKind.WeaponFireRate or ModifierKind.WeaponProjectileSpeed or ModifierKind.UnlockShotgun => ModifierGroup.Weapon,
         ModifierKind.FlowGainRate or ModifierKind.FlowDecayReduction or ModifierKind.FlowMaxBonus => ModifierGroup.Flow,
-        ModifierKind.ShieldRecharge or ModifierKind.ShieldCapacity or ModifierKind.HealthRestoreOnWaveClear => ModifierGroup.Survival,
+        ModifierKind.ShieldRecharge or ModifierKind.ShieldCapacity or ModifierKind.HealthRestoreOnWaveClear or ModifierKind.HealthCapacity => ModifierGroup.Survival,
         ModifierKind.WallKickResetWindow or ModifierKind.DoubleJumpHeight => ModifierGroup.Mobility,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
