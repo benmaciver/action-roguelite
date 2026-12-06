@@ -52,6 +52,7 @@ internal static partial class GameRenderer
         int hitFxTicks,
         float lastAimX,
         float lastAimY,
+        float stridePhase,
         float alpha)
     {
         var map = world.Map;
@@ -68,7 +69,7 @@ internal static partial class GameRenderer
         var interpY = MathHelper.Lerp(hunter.PrevY, hunter.Y, alpha);
 
         DrawHunterTrail(batch, pixel, hunter, trail);
-        DrawHunterBody(batch, pixel, hunter, world.TickCount, hitFxTicks, lastAimX, lastAimY, interpX, interpY);
+        DrawHunterBody(batch, pixel, hunter, world.TickCount, hitFxTicks, lastAimX, lastAimY, stridePhase, interpX, interpY);
 
         if (input.ActiveDevice == InputDeviceKind.Gamepad)
             DrawGamepadReticle(batch, pixel, input.RingRadius, lastAimX, lastAimY, interpX, interpY);
