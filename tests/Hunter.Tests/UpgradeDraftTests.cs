@@ -109,8 +109,8 @@ public class UpgradeDraftTests
         {
             w.Tick(new InputSnapshot
             {
-                MoveX = 1,
-                JumpHeld = tick % 30 < 15,
+                MoveX = w.Hunter.X < w.PortalPosition.X ? 1 : -1,
+                JumpHeld = tick % 16 < 8,
             });
         }
 
@@ -216,5 +216,227 @@ public class UpgradeDraftTests
         Assert.Empty(w.Projectiles.Where(p => p.Active));
         Assert.Empty(w.EnemyProjectiles.Where(p => p.Active));
         Assert.Equal(2, w.WaveNumber);
+    }
+
+    [Fact]
+    public void UnlockShotgun_modifier_unlocks_and_equips_shotgun()
+    {
+        var w = Build(
+            "....................",
+            "..@.................",
+            "####################");
+
+        Assert.False(w.IsWeaponUnlocked(WeaponKind.Shotgun));
+        Assert.Equal(WeaponKind.PulseRifle, w.ActiveWeapon);
+
+        w.ApplyModifier(ModifierKind.UnlockShotgun);
+
+        Assert.True(w.IsWeaponUnlocked(WeaponKind.Shotgun));
+        Assert.Equal(WeaponKind.Shotgun, w.ActiveWeapon);
+    }
+
+    [Fact]
+    public void UnlockShotgun_is_offered_when_locked_and_excluded_once_unlocked()
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "........................................",
+            "........................................",
+            "........................................",
+            "#...................@..................#",
+            "########################################",
+        }, out var spawn);
+
+        var sawUnlockWhenLocked = false;
+        for (var seed = 1; seed <= 30; seed++)
+        {
+            var lockedWorld = new SimulationWorld(map, spawn, seed: seed);
+            lockedWorld.StartWave();
+            ClearActiveWave(lockedWorld);
+            Assert.True(lockedWorld.IsDraftOpen);
+            if (lockedWorld.DraftChoices.Contains(ModifierKind.UnlockShotgun))
+            {
+                sawUnlockWhenLocked = true;
+                var idx = lockedWorld.DraftChoices.ToList().IndexOf(ModifierKind.UnlockShotgun);
+                lockedWorld.SelectDraftChoice(idx);
+                Assert.True(lockedWorld.IsWeaponUnlocked(WeaponKind.Shotgun));
+                Assert.Equal(WeaponKind.Shotgun, lockedWorld.ActiveWeapon);
+            }
+
+            var unlockedWorld = new SimulationWorld(map, spawn, seed: seed);
+            unlockedWorld.ApplyModifier(ModifierKind.UnlockShotgun);
+            unlockedWorld.Tick(new InputSnapshot { WeaponSlot = 1 });
+            unlockedWorld.StartWave();
+            ClearActiveWave(unlockedWorld);
+            Assert.True(unlockedWorld.IsDraftOpen);
+            Assert.DoesNotContain(ModifierKind.UnlockShotgun, unlockedWorld.DraftChoices);
+        }
+
+        Assert.True(sawUnlockWhenLocked, "Expected UnlockShotgun to be offered in Upgrade Draft when Shotgun is locked.");
+    }
+
+    [Fact]
+    public void Per_weapon_modifiers_are_only_offered_for_unlocked_weapons()
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "........................................",
+            "........................................",
+            "........................................",
+            "#...................@..................#",
+            "########################################",
+        }, out var spawn);
+
+        var lockedWeaponStats = new[]
+        {
+            ModifierKind.ShotgunDamage,
+            ModifierKind.ShotgunFireRate,
+            ModifierKind.ShotgunProjectileSpeed,
+            ModifierKind.RailgunDamage,
+            ModifierKind.RailgunFireRate,
+            ModifierKind.RailgunProjectileSpeed,
+            ModifierKind.GrenadeLauncherDamage,
+            ModifierKind.GrenadeLauncherFireRate,
+            ModifierKind.GrenadeLauncherProjectileSpeed,
+        };
+
+        var sawPulseStat = false;
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed: seed);
+            w.StartWave();
+            ClearActiveWave(w);
+            Assert.True(w.IsDraftOpen);
+
+            foreach (var choice in w.DraftChoices)
+            {
+                Assert.DoesNotContain(choice, lockedWeaponStats);
+                if (choice is ModifierKind.PulseRifleDamage
+                    or ModifierKind.PulseRifleFireRate
+                    or ModifierKind.PulseRifleProjectileSpeed)
+                    sawPulseStat = true;
+            }
+        }
+        Assert.True(sawPulseStat, "Expected PulseRifle stat modifiers to be offered at run start.");
+
+        var sawShotgunStat = false;
+        var sawRailgunStat = false;
+        var sawGrenadeStat = false;
+        for (var seed = 1; seed <= 60; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed: seed);
+            w.ApplyModifier(ModifierKind.UnlockShotgun);
+            w.ApplyModifier(ModifierKind.UnlockRailgun);
+            w.ApplyModifier(ModifierKind.UnlockGrenadeLauncher);
+            w.StartWave();
+            ClearActiveWave(w);
+
+            foreach (var choice in w.DraftChoices)
+            {
+                if (choice is ModifierKind.ShotgunDamage or ModifierKind.ShotgunFireRate or ModifierKind.ShotgunProjectileSpeed)
+                    sawShotgunStat = true;
+                if (choice is ModifierKind.RailgunDamage or ModifierKind.RailgunFireRate or ModifierKind.RailgunProjectileSpeed)
+                    sawRailgunStat = true;
+                if (choice is ModifierKind.GrenadeLauncherDamage or ModifierKind.GrenadeLauncherFireRate or ModifierKind.GrenadeLauncherProjectileSpeed)
+                    sawGrenadeStat = true;
+            }
+        }
+
+        Assert.True(sawShotgunStat, "Expected Shotgun stat modifiers to be offered once Shotgun is unlocked.");
+        Assert.True(sawRailgunStat, "Expected Railgun stat modifiers to be offered once Railgun is unlocked.");
+        Assert.True(sawGrenadeStat, "Expected GrenadeLauncher stat modifiers to be offered once GrenadeLauncher is unlocked.");
+    }
+
+    [Fact]
+    public void OpenDraft_can_offer_non_weapon_modifiers()
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "........................................",
+            "........................................",
+            "........................................",
+            "#...................@..................#",
+            "########################################",
+        }, out var spawn);
+
+        var offeredGroups = new HashSet<ModifierGroup>();
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed: seed);
+            w.StartWave();
+            ClearActiveWave(w);
+            Assert.True(w.IsDraftOpen);
+
+            foreach (var choice in w.DraftChoices)
+                offeredGroups.Add(ModifierCatalog.GetGroup(choice));
+        }
+
+        Assert.Contains(ModifierGroup.Flow, offeredGroups);
+        Assert.Contains(ModifierGroup.Survival, offeredGroups);
+        Assert.Contains(ModifierGroup.Mobility, offeredGroups);
+    }
+
+    [Fact]
+    public void Entering_portal_clears_active_blast_effects()
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "#..................#",
+            "#..................#",
+            "#.@................#",
+            "####################",
+        }, out var spawn);
+
+        var hunterWallX = Tuning.TileSize + Tuning.HunterWidth / 2f;
+        var floorY = 3 * Tuning.TileSize;
+        var portal = (hunterWallX + Tuning.PortalRadius + Tuning.HunterWidth / 2f + Tuning.TileSize, floorY);
+        var w = new SimulationWorld(map, spawn, seed: 7, portal: portal);
+        w.StartWave();
+
+        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        {
+            var input = Left;
+            if (w.Enemies.Count > 0)
+            {
+                var target = w.Enemies[0];
+                var dx = target.X - w.Hunter.X;
+                var dy = (target.Y - target.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
+                var len = MathF.Sqrt(dx * dx + dy * dy);
+                if (len > 0.001f)
+                {
+                    input = new InputSnapshot
+                    {
+                        MoveX = -1,
+                        AimX = dx / len,
+                        AimY = dy / len,
+                        Fire = true,
+                    };
+                }
+            }
+            w.Tick(input);
+        }
+
+        Assert.True(w.IsDraftOpen);
+        w.SelectDraftChoice(0);
+        Assert.True(w.IsPortalOpen);
+
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+        w.Run(Tuning.PulseFireInterval, Idle);
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1f, AimY = 0.5f });
+        for (var tick = 0; tick < 30 && w.BlastEffects.Count == 0; tick++)
+            w.Tick(Idle);
+
+        Assert.NotEmpty(w.BlastEffects);
+        Assert.True(w.BlastEffects[0].TicksRemaining > 5);
+
+        for (var tick = 0; tick < 120 && w.IsPortalOpen; tick++)
+        {
+            Assert.NotEmpty(w.BlastEffects);
+            w.Tick(Right);
+        }
+
+        Assert.False(w.IsPortalOpen);
+        Assert.Equal(2, w.WaveNumber);
+        Assert.Empty(w.BlastEffects);
     }
 }

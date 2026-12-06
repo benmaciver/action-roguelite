@@ -125,7 +125,7 @@ public class WalkerTests
             "..@.............",
             "#####.....######");
         w.Run(20, Idle);
-        w.SpawnWalker(12 * Tuning.TileSize, 3 * Tuning.TileSize);
+        w.SpawnWalker(7.5f * Tuning.TileSize, 3 * Tuning.TileSize);
 
         w.Run(180, Idle);
 
@@ -224,5 +224,367 @@ public class WalkerTests
         w.Tick(Idle);
         Assert.False(walker.Alive);
         Assert.Empty(w.Enemies);
+    }
+
+    [Fact]
+    public void Walker_stops_at_lethal_cliff_edge()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "..@.............",
+            "#####.....######");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(12 * Tuning.TileSize, 3 * Tuning.TileSize);
+
+        w.Run(180, Idle);
+
+        Assert.True(walker.Alive);
+        Assert.True(walker.Grounded);
+        Assert.True(walker.X >= 10 * Tuning.TileSize, $"walker should stop at cliff edge (col 10 = {10 * Tuning.TileSize}), got X={walker.X}");
+        Assert.Equal(3 * Tuning.TileSize, walker.Y, 0.01);
+    }
+
+    [Fact]
+    public void Walker_steps_off_safe_ledge_with_floor_below()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "..........######",
+            "................",
+            "..@.............",
+            "#####=====######");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(12 * Tuning.TileSize, 2 * Tuning.TileSize);
+
+        w.Run(180, Idle);
+
+        Assert.True(walker.Alive);
+        Assert.True(walker.Grounded);
+        Assert.True(walker.X < 10 * Tuning.TileSize, $"walker should step off safe ledge onto one-way/solid floor below, got X={walker.X}");
+        Assert.Equal(5 * Tuning.TileSize, walker.Y, 0.01);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Walker_jumps_over_one_and_two_tile_obstacles_with_headroom(int obstacleTiles)
+    {
+        var row3 = obstacleTiles == 2 ? "........#......." : "................";
+        var w = Build(
+            "................",
+            "................",
+            "................",
+            row3,
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(12 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        w.Run(180, Idle);
+
+        Assert.True(walker.X < 8 * Tuning.TileSize, $"walker should jump over {obstacleTiles}-tile obstacle at col 8, got X={walker.X}");
+    }
+
+    [Fact]
+    public void Walker_does_not_jump_against_wall_taller_than_two_tiles()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "........#.......",
+            "........#.......",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(10 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        for (var i = 0; i < 120; i++)
+        {
+            w.Tick(Idle);
+            Assert.Equal(0f, walker.VY);
+            Assert.True(walker.Grounded);
+        }
+        Assert.True(walker.X > 9 * Tuning.TileSize);
+    }
+
+    [Fact]
+    public void Walker_does_not_jump_against_obstacle_without_headroom()
+    {
+        var w = Build(
+            "................",
+            "................",
+            ".......###......",
+            "................",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(10 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        for (var i = 0; i < 120; i++)
+        {
+            w.Tick(Idle);
+            Assert.Equal(0f, walker.VY);
+            Assert.True(walker.Grounded);
+        }
+        Assert.True(walker.X > 9 * Tuning.TileSize);
+    }
+
+    [Fact]
+    public void Walker_accelerates_while_airborne_over_a_gap()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "..@.............",
+            "#####.....######");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(7.5f * Tuning.TileSize, 2 * Tuning.TileSize);
+
+        w.Tick(Idle);
+
+        Assert.False(walker.Grounded);
+        Assert.True(walker.VX < 0f, $"airborne walker over gap should still accelerate toward hunter, got VX={walker.VX}");
+    }
+
+    [Fact]
+    public void Walker_approaching_lethal_cliff_at_full_speed_zeroes_velocity_immediately_and_stops_at_edge()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "..@.............",
+            "#####.....######");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(12 * Tuning.TileSize, 3 * Tuning.TileSize);
+
+        var reachedFullSpeed = false;
+        var zeroedImmediately = false;
+        for (var i = 0; i < 180; i++)
+        {
+            var prevVx = walker.VX;
+            w.Tick(Idle);
+            if (walker.VX == -Tuning.WalkerSpeed)
+                reachedFullSpeed = true;
+            else if (reachedFullSpeed && prevVx == -Tuning.WalkerSpeed)
+            {
+                Assert.Equal(0f, walker.VX);
+                zeroedImmediately = true;
+                break;
+            }
+        }
+
+        Assert.True(reachedFullSpeed, "walker should reach full speed before the cliff");
+        Assert.True(zeroedImmediately, "walker should zero VX immediately on the tick it detects the lethal drop");
+        Assert.True(walker.X >= 10 * Tuning.TileSize + Tuning.WalkerWidth / 2f,
+            $"walker leading edge should stop before cliff (X >= {10 * Tuning.TileSize + Tuning.WalkerWidth / 2f}), got X={walker.X}");
+        Assert.True(walker.X <= 10 * Tuning.TileSize + Tuning.WalkerWidth,
+            $"walker should approach within halfW + stepPx of cliff, got X={walker.X}");
+    }
+
+    [Fact]
+    public void Airborne_walker_hitting_obstacle_does_not_jump_mid_air()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        // Spawn airborne 2px right of col 8 obstacle, near top of row 2 so it hits wall while airborne
+        var walker = w.SpawnWalker(9 * Tuning.TileSize + Tuning.WalkerWidth / 2f + 2f, 2.05f * Tuning.TileSize);
+
+        var hitWallAirborne = false;
+        for (var i = 0; i < 5; i++)
+        {
+            w.Tick(Idle);
+            Assert.False(walker.Grounded);
+            Assert.True(walker.VY > 0f, $"airborne walker must not jump mid-air, got VY={walker.VY}");
+            if (walker.VX == 0f)
+                hitWallAirborne = true;
+        }
+
+        Assert.True(hitWallAirborne, "airborne walker should have collided horizontally with the obstacle before landing");
+    }
+
+    [Fact]
+    public void Grounded_walker_with_zero_velocity_against_obstacle_does_not_jump()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "......#........@",
+            "################");
+        w.Run(1, Idle); // ground hunter so GroundAccel applies from tick 1
+        w.Run(50, Left);
+        // Hunter is at X=455 moving left at -600; on tick 1 UpdateHunter moves it to 445 (dx = +5 > 4)
+        var walker = w.SpawnWalker(7 * Tuning.TileSize + Tuning.WalkerWidth / 2f, 3 * Tuning.TileSize);
+
+        // Tick 1: hunter is slightly right of walker (dx > 4), so walker accelerates right (+30)
+        w.Tick(Left);
+        Assert.True(walker.VX > 0f);
+        Assert.Equal(0f, walker.VY);
+
+        // Tick 2: hunter is now left of walker (dir = -1), so Approach(+30, -240, 30) yields VX == 0
+        w.Tick(Left);
+        Assert.Equal(0f, walker.VX);
+        Assert.Equal(0f, walker.VY);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Walker_jumps_obstacles_above_multi_row_solid_floor(int obstacleTiles)
+    {
+        var row3 = obstacleTiles == 2 ? "........#......." : "................";
+        var w = Build(
+            "................",
+            "................",
+            "................",
+            row3,
+            "..@.....#.......",
+            "################",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(10 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        var sawJump = false;
+        for (var i = 0; i < 180; i++)
+        {
+            w.Tick(Idle);
+            if (walker.VY < 0f) sawJump = true;
+        }
+
+        Assert.True(sawJump, $"walker should jump over {obstacleTiles}-tile obstacle above thick floor");
+        Assert.True(walker.X < 8 * Tuning.TileSize);
+    }
+
+    [Fact]
+    public void Brute_with_exact_tile_multiple_height_jumps_with_exact_headroom()
+    {
+        var w = Build(
+            "................",
+            "################",
+            "................",
+            "................",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var brute = w.SpawnBrute(10 * Tuning.TileSize, 5 * Tuning.TileSize);
+        brute.Height = 2 * Tuning.TileSize;
+
+        var sawJump = false;
+        for (var i = 0; i < 180; i++)
+        {
+            w.Tick(Idle);
+            if (brute.VY < 0f)
+            {
+                sawJump = true;
+                break;
+            }
+        }
+
+        Assert.True(sawJump, "brute with height = 2 * TileSize should jump when 2 rows of headroom are clear");
+    }
+
+    [Fact]
+    public void Walker_does_not_jump_when_ceiling_blocks_current_column_only_moving_right()
+    {
+        var w = Build(
+            "................",
+            "................",
+            ".........#......",
+            "..........#.....",
+            "..........#....@",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(7.5f * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        for (var i = 0; i < 120; i++)
+        {
+            w.Tick(Idle);
+            Assert.Equal(0f, walker.VY);
+            Assert.True(walker.Grounded);
+        }
+        Assert.True(walker.X < 10 * Tuning.TileSize);
+    }
+
+    [Fact]
+    public void Walker_does_not_jump_when_ceiling_blocks_current_column_only_moving_left()
+    {
+        var w = Build(
+            "................",
+            "................",
+            ".........#......",
+            "........#.......",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(12 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        for (var i = 0; i < 120; i++)
+        {
+            w.Tick(Idle);
+            Assert.Equal(0f, walker.VY);
+            Assert.True(walker.Grounded);
+        }
+        Assert.True(walker.X > 9 * Tuning.TileSize);
+    }
+
+    [Fact]
+    public void Obstacle_jump_ignores_solid_tile_behind_tile_aligned_left_edge()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "........#.......",
+            "................",
+            "..........#....@",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(9.5f * Tuning.TileSize - 2f, 5 * Tuning.TileSize);
+        walker.Width = Tuning.TileSize;
+
+        var sawJump = false;
+        for (var i = 0; i < 60; i++)
+        {
+            w.Tick(Idle);
+            if (walker.VY < 0f)
+            {
+                sawJump = true;
+                break;
+            }
+        }
+
+        Assert.True(sawJump, "walker with left edge aligned to col 9 boundary should not be blocked by col 8");
+    }
+
+    [Fact]
+    public void Obstacle_jump_ignores_solid_tile_behind_tile_aligned_right_edge()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "..........#.....",
+            "................",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(9.5f * Tuning.TileSize + 2f, 5 * Tuning.TileSize);
+        walker.Width = Tuning.TileSize;
+
+        var sawJump = false;
+        for (var i = 0; i < 60; i++)
+        {
+            w.Tick(Idle);
+            if (walker.VY < 0f)
+            {
+                sawJump = true;
+                break;
+            }
+        }
+
+        Assert.True(sawJump, "walker with right edge aligned to col 10 boundary should not be blocked by col 10");
     }
 }

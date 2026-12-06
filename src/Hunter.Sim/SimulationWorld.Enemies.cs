@@ -84,14 +84,27 @@ public sealed partial class SimulationWorld
         var contactDamage = isBrute ? Tuning.BruteContactDamage : Tuning.WalkerContactDamage;
 
         var dx = Hunter.X - enemy.X;
-        var targetVx = MathF.Abs(dx) > 4f ? MathF.Sign(dx) * maxSpeed : 0f;
+        var dir = MathF.Abs(dx) > 4f ? MathF.Sign(dx) : 0f;
+        var targetVx = dir * maxSpeed;
+        var halfW = enemy.Width / 2f;
+
+        if (enemy.Grounded && dir != 0f && IsLethalDropAhead(enemy, dir, maxSpeed * Tuning.Dt))
+        {
+            targetVx = 0f;
+            if (enemy.VX * dir > 0f)
+                enemy.VX = 0f;
+        }
+
         enemy.VX = Approach(enemy.VX, targetVx, accel * Tuning.Dt);
         enemy.VY = Math.Min(enemy.VY + Tuning.Gravity * Tuning.Dt, Tuning.MaxFallSpeed);
 
-        var (nextX, nextVx) = MoveBodyX(enemy.X, enemy.Y, enemy.VX, enemy.Width / 2f, enemy.Height);
+        var (nextX, nextVx) = MoveBodyX(enemy.X, enemy.Y, enemy.VX, halfW, enemy.Height);
+        var wasBlockedX = enemy.Grounded && dir != 0f && enemy.VX * dir > 0f && nextVx == 0f;
         enemy.X = nextX;
         enemy.VX = nextVx;
-        var (nextY, nextVy, grounded) = MoveBodyY(enemy.X, enemy.Y, enemy.VY, enemy.Width / 2f, enemy.Height, allowOneWay: true);
+        if (wasBlockedX && CanJumpObstacleAhead(enemy, dir))
+            enemy.VY = -Tuning.GroundEnemyJumpSpeed;
+        var (nextY, nextVy, grounded) = MoveBodyY(enemy.X, enemy.Y, enemy.VY, halfW, enemy.Height, allowOneWay: true);
         enemy.Y = nextY;
         enemy.VY = nextVy;
         enemy.Grounded = grounded;
@@ -103,6 +116,55 @@ public sealed partial class SimulationWorld
         }
 
         CheckHunterContactDamage(enemy, contactDamage);
+        return true;
+    }
+
+    bool IsLethalDropAhead(Enemy enemy, float dir, float stepPx)
+    {
+        var tileSize = Tuning.TileSize;
+        var halfW = enemy.Width / 2f;
+        var leadX = enemy.X + dir * (halfW + stepPx);
+        var col = (int)Math.Floor(leadX / tileSize);
+        var floorRow = (int)Math.Floor((enemy.Y + Eps) / tileSize);
+        for (var row = floorRow; row < _map.Height; row++)
+        {
+            var tile = _map[col, row];
+            if (tile == Tile.Solid || tile == Tile.OneWay)
+                return false;
+        }
+        return true;
+    }
+
+    bool CanJumpObstacleAhead(Enemy enemy, float dir)
+    {
+        var tileSize = Tuning.TileSize;
+        var halfW = enemy.Width / 2f;
+        var aheadCol = (int)Math.Floor((enemy.X + dir * (halfW + 1f)) / tileSize);
+        var footRow = (int)Math.Floor((enemy.Y - Eps) / tileSize);
+        var enemyRows = (int)Math.Ceiling((enemy.Height - Eps) / tileSize);
+
+        var obstacleRows = 0;
+        while (obstacleRows <= 2 && _map[aheadCol, footRow - obstacleRows] == Tile.Solid)
+            obstacleRows++;
+
+        if (obstacleRows is 0 or > 2)
+            return false;
+
+        var topClearStart = footRow - obstacleRows;
+        var topClearEnd = topClearStart - enemyRows + 1;
+        var curColStart = (int)Math.Floor((enemy.X - halfW + Eps) / tileSize);
+        var curColEnd = (int)Math.Floor((enemy.X + halfW - Eps) / tileSize);
+
+        for (var row = topClearEnd; row <= topClearStart; row++)
+        {
+            if (_map[aheadCol, row] == Tile.Solid)
+                return false;
+            for (var col = curColStart; col <= curColEnd; col++)
+            {
+                if (_map[col, row] == Tile.Solid)
+                    return false;
+            }
+        }
         return true;
     }
 

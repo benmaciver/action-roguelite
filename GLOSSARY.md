@@ -33,7 +33,7 @@ A 32×18-tile procedurally generated block of level, either an arena chunk or a 
 _Avoid_: Tile, screen, segment
 
 **Hunter**:
-The player-controlled kinetic sci-fi character with a pulse rifle, 360-degree aiming, jump, wall-kick, and double jump.
+The player-controlled kinetic sci-fi character with 360-degree aiming, jump, wall-kick, double jump, a starting **Pulse Rifle**, and unlockable **Weapon**s.
 _Avoid_: Player character, avatar, protagonist
 
 **Walker**:
@@ -53,8 +53,12 @@ A slow, heavily armoured enemy that deals heavy damage up close.
 _Avoid_: Tank, boss
 
 **Modifier**:
-An upgrade offered in an **Upgrade Draft** whose effect stacks on the **Hunter** for the rest of the **Run**.
+An upgrade offered in an **Upgrade Draft** whose effect stacks on the **Hunter** or a specific **Weapon** for the rest of the **Run**.
 _Avoid_: Perk, power-up, buff
+
+**Weapon**:
+An equippable firearm (`Pulse Rifle`, `Shotgun`, `Railgun`, or `Grenade Launcher`) used by the **Hunter** during a **Run**.
+_Avoid_: Gun, tool, slot
 
 **Portal**:
 The exit that opens after a **Wave** is cleared and the **Upgrade Draft** is resolved, leading to the next room.

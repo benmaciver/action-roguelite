@@ -87,9 +87,45 @@ internal static class GameOverlays
 
         PixelFont.DrawString(batch, pixel, $"WAVE {world.WaveNumber}   TIME {FormatTime(world.SurvivalTimeSeconds)}",
             HudMarginX, 98, 3, Color.White * 0.85f);
+        DrawWeaponHud(batch, pixel, world);
         if (world.IsPortalOpen)
             PixelFont.DrawCentered(batch, pixel, "EXIT PORTAL OPEN - HEAD RIGHT", CanvasViewport.CanvasWidth / 2, 46, 3, new Color(120, 240, 255));
         PixelFont.DrawString(batch, pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
+    }
+
+    static void DrawWeaponHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
+    {
+        PixelFont.DrawString(batch, pixel, $"WEAPON: {world.ActiveWeaponName}", HudMarginX, 128, 3, new Color(110, 230, 255));
+
+        const int slotY = 158;
+        const int slotWidth = 66;
+        const int slotHeight = 32;
+        const int slotGap = 10;
+        var slots = world.WeaponSlots;
+        for (var i = 0; i < slots.Count; i++)
+        {
+            var slot = slots[i];
+            var x = HudMarginX + i * (slotWidth + slotGap);
+            var bgColor = slot.Equipped
+                ? new Color(36, 72, 98)
+                : slot.Unlocked
+                    ? new Color(26, 32, 48)
+                    : new Color(14, 16, 26);
+            var borderColor = slot.Equipped
+                ? new Color(110, 230, 255)
+                : slot.Unlocked
+                    ? new Color(110, 130, 165)
+                    : new Color(45, 50, 70);
+            var textColor = slot.Equipped
+                ? Color.White
+                : slot.Unlocked
+                    ? Color.White * 0.8f
+                    : Color.White * 0.28f;
+
+            batch.Draw(pixel, new Rectangle(x - 2, slotY - 2, slotWidth + 4, slotHeight + 4), borderColor);
+            batch.Draw(pixel, new Rectangle(x, slotY, slotWidth, slotHeight), bgColor);
+            PixelFont.DrawCentered(batch, pixel, $"[{slot.SlotNumber}]", x + slotWidth / 2, slotY + 6, 3, textColor);
+        }
     }
 
     static void DrawHitVignette(SpriteBatch batch, Texture2D pixel, int hitFxTicks)
@@ -247,19 +283,44 @@ internal static class GameOverlays
         _ => "MODIFIER",
     };
 
-    static (string Title, string Description) GetModifierText(ModifierKind kind) => kind switch
+    static (string Title, string Description) GetModifierText(ModifierKind kind)
     {
-        ModifierKind.WeaponDamage => ("OVERCHARGE", "20% SHOT DAMAGE"),
-        ModifierKind.WeaponFireRate => ("RAPID CYCLER", "25% FIRE RATE"),
-        ModifierKind.WeaponProjectileSpeed => ("ACCELERATOR", "25% SHOT SPEED"),
-        ModifierKind.FlowGainRate => ("MOMENTUM", "30% FLOW GAIN"),
-        ModifierKind.FlowDecayReduction => ("INERTIA", "30% LESS DECAY"),
-        ModifierKind.FlowMaxBonus => ("PEAK SURGE", "MAX FLOW BONUS"),
-        ModifierKind.ShieldRecharge => ("CAPACITOR", "35% SHIELD REGEN"),
-        ModifierKind.ShieldCapacity => ("AEGIS CELL", "25 MAX SHIELD"),
-        ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "15 HP PER WAVE"),
-        ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
-        ModifierKind.DoubleJumpHeight => ("JET BOOTS", "15% DOUBLE JUMP"),
-        _ => ("MODIFIER", "STACKABLE BONUS"),
-    };
+        if (ModifierCatalog.TryGetWeaponTarget(kind, out var weapon))
+            return GetWeaponModifierText(weapon, kind);
+
+        return kind switch
+        {
+            ModifierKind.UnlockShotgun => ("SHOTGUN", "UNLOCK SPREAD WEAPON"),
+            ModifierKind.UnlockGrenadeLauncher => ("GRENADE LAUNCHER", "UNLOCK WEAPON"),
+            ModifierKind.FlowGainRate => ("MOMENTUM", "15% FLOW GAIN"),
+            ModifierKind.FlowDecayReduction => ("INERTIA", "15% LESS DECAY"),
+            ModifierKind.FlowMaxBonus => ("PEAK SURGE", "MAX FLOW BONUS"),
+            ModifierKind.ShieldRecharge => ("CAPACITOR", "17.5% SHIELD REGEN"),
+            ModifierKind.ShieldCapacity => ("AEGIS CELL", "12.5 MAX SHIELD"),
+            ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "7.5 HP PER WAVE"),
+            ModifierKind.HealthCapacity => ("VITALITY CORE", "12.5 MAX HEALTH"),
+            ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
+            ModifierKind.DoubleJumpHeight => ("JET BOOTS", "7.5% DOUBLE JUMP"),
+            ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
+            _ => ("MODIFIER", "STACKABLE BONUS"),
+        };
+    }
+
+    static (string Title, string Description) GetWeaponModifierText(WeaponKind weapon, ModifierKind kind)
+    {
+        var (titlePrefix, descPrefix) = weapon switch
+        {
+            WeaponKind.PulseRifle => ("PULSE", "PULSE RIFLE"),
+            WeaponKind.Shotgun => ("SHOTGUN", "SHOTGUN"),
+            WeaponKind.Railgun => ("RAILGUN", "RAILGUN"),
+            WeaponKind.GrenadeLauncher => ("GRENADE", "LAUNCHER"),
+            _ => ("WEAPON", "WEAPON"),
+        };
+        var spec = WeaponCatalog.GetSpec(weapon);
+        if (kind == spec.DamageModifier)
+            return ($"{titlePrefix} DAMAGE", $"{descPrefix} 10% DMG");
+        if (kind == spec.FireRateModifier)
+            return ($"{titlePrefix} RATE", $"{descPrefix} 12.5% RATE");
+        return ($"{titlePrefix} VELOCITY", $"{descPrefix} 12.5% SPD");
+    }
 }

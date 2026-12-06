@@ -2,7 +2,7 @@ namespace Hunter.Sim;
 
 public sealed partial class SimulationWorld
 {
-    public float MaxHealth => Tuning.MaxHealth;
+    public float MaxHealth => Tuning.MaxHealth + GetModifierStacks(ModifierKind.HealthCapacity) * Tuning.HealthCapacityPerStack;
     public float MaxShield => Tuning.MaxShield + GetModifierStacks(ModifierKind.ShieldCapacity) * Tuning.ShieldCapacityPerStack;
     public float MaxFlow => Tuning.MaxFlow;
 
@@ -19,6 +19,10 @@ public sealed partial class SimulationWorld
         _modifiers[kind] = GetModifierStacks(kind) + 1;
         if (kind == ModifierKind.ShieldCapacity)
             Hunter.Shield = Math.Min(MaxShield, Hunter.Shield + Tuning.ShieldCapacityPerStack);
+        else if (kind == ModifierKind.HealthCapacity)
+            Hunter.Health = Math.Min(MaxHealth, Hunter.Health + Tuning.HealthCapacityPerStack);
+        else if (ModifierCatalog.TryGetUnlockWeapon(kind, out var weapon))
+            UnlockWeapon(weapon);
     }
 
     /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
@@ -124,7 +128,7 @@ public sealed partial class SimulationWorld
             WavesCleared++;
             var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
             if (healStacks > 0)
-                Hunter.Health = Math.Min(Tuning.MaxHealth, Hunter.Health + healStacks * Tuning.HealthRestorePerStack);
+                Hunter.Health = Math.Min(MaxHealth, Hunter.Health + healStacks * Tuning.HealthRestorePerStack);
             WaveCleared?.Invoke(_waveDirector.WaveNumber);
             OpenDraft();
         }
@@ -132,11 +136,22 @@ public sealed partial class SimulationWorld
             EnterPortal();
     }
 
+    bool IsModifierAvailableInDraft(ModifierKind kind)
+    {
+        if (ModifierCatalog.TryGetWeaponTarget(kind, out var weapon))
+            return IsWeaponUnlocked(weapon);
+        if (ModifierCatalog.TryGetUnlockWeapon(kind, out var unlockWeapon))
+            return !IsWeaponUnlocked(unlockWeapon);
+
+        return true;
+    }
+
     void OpenDraft()
     {
         _draftChoices.Clear();
-        var pool = ModifierCatalog.All.ToArray();
-        for (var i = 0; i < 3; i++)
+        var pool = ModifierCatalog.All.Where(IsModifierAvailableInDraft).ToArray();
+        var count = Math.Min(3, pool.Length);
+        for (var i = 0; i < count; i++)
         {
             var swap = _rng.Next(i, pool.Length);
             (pool[i], pool[swap]) = (pool[swap], pool[i]);
@@ -168,6 +183,7 @@ public sealed partial class SimulationWorld
         _safe = nextRoom.Spawn;
 
         _enemies.Clear();
+        _blastEffects.Clear();
         foreach (var proj in _projectiles) proj.Active = false;
         foreach (var proj in _enemyProjectiles) proj.Active = false;
 

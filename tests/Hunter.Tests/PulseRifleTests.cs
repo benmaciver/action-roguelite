@@ -304,8 +304,8 @@ public class PulseRifleTests
         w.Run(20, Idle);
         w.Run(2, Right);
         w.Run(10, Idle); // Hunter.X ~ 96.7, muzzleX ~ 146.7
-        for (var i = 0; i < 4; i++)
-            w.ApplyModifier(ModifierKind.WeaponProjectileSpeed); // 80 px/tick: tick 2 -> ~226.7, tick 3 -> ~306.7 (crosses wall at 240..300)
+        for (var i = 0; i < 8; i++)
+            w.ApplyModifier(ModifierKind.PulseRifleProjectileSpeed); // 80 px/tick: tick 2 -> ~226.7, tick 3 -> ~306.7 (crosses wall at 240..300)
 
         var turret = w.SpawnTurret(322f, 3 * Tuning.TileSize); // left edge at 300, right behind wall [240..300]
         w.Tick(Shoot(1, 0));
@@ -334,5 +334,206 @@ public class PulseRifleTests
         var vert = JumpAndTick(Shoot(0, 1));
         Assert.Equal(baseline.Hunter.VX, vert.Hunter.VX, 0.01f);
         Assert.Equal(baseline.Hunter.VY - Tuning.ShotRecoil, vert.Hunter.VY, 0.01f);
+    }
+
+    [Fact]
+    public void Enemy_projectile_pool_exhaustion_drops_extra_shots_without_throwing()
+    {
+        var w = Build(
+            "..............................",
+            "..............................",
+            "..............................",
+            "..............................",
+            "#..@.........................#",
+            "##############################");
+        w.Run(10, Idle);
+
+        for (var i = 0; i < Tuning.EnemyProjectilePoolSize + 3; i++)
+            w.SpawnTurret(w.Hunter.X + 200f + i * 10f, 5 * Tuning.TileSize);
+
+        w.Run(Tuning.TurretFireInterval / 2 + Tuning.EnemyTelegraphTicks + 5, Idle);
+
+        Assert.Equal(Tuning.EnemyProjectilePoolSize, w.EnemyProjectiles.Count(p => p.Active));
+    }
+
+    [Fact]
+    public void Shotgun_with_nearly_full_pool_spawns_only_remaining_slots_cleanly()
+    {
+        var openRow = "." + new string('.', 98) + "#";
+        var floorRow = new string('#', 100);
+        var spawnRow = "#..@" + new string('.', 95) + "#";
+        var w = Build(openRow, openRow, spawnRow, floorRow);
+        w.UnlockWeapon(WeaponKind.Shotgun);
+        for (var i = 0; i < 40; i++)
+            w.ApplyModifier(ModifierKind.PulseRifleFireRate);
+
+        // Switch to PulseRifle and fill pool to ProjectilePoolSize - 2
+        w.Tick(new InputSnapshot { WeaponSlot = 1, AimX = 1 });
+        for (var i = 0; i < Tuning.ProjectilePoolSize - 2; i++)
+            w.Tick(Shoot(1, 0));
+
+        Assert.Equal(Tuning.ProjectilePoolSize - 2, Active(w));
+
+        // Switch to Shotgun and fire: only the 2 remaining slots should spawn
+        w.Tick(new InputSnapshot { WeaponSlot = 2, Fire = true, AimX = 1 });
+        Assert.Equal(Tuning.ProjectilePoolSize, Active(w));
+    }
+
+    [Fact]
+    public void Enemy_projectile_stops_at_hunter_impact_point_and_solid_wall_hit_point()
+    {
+        // Hunter impact point
+        var w1 = Build(Corridor);
+        w1.Run(10, Idle);
+        w1.SpawnTurret(w1.Hunter.X + 200f, 3 * Tuning.TileSize);
+
+        Projectile? hitProj = null;
+        for (var i = 0; i < 120; i++)
+        {
+            w1.Tick(Idle);
+            hitProj ??= w1.EnemyProjectiles.FirstOrDefault(p => p.Active);
+            if (hitProj != null && !hitProj.Active) break;
+        }
+
+        Assert.NotNull(hitProj);
+        Assert.False(hitProj.Active);
+        Assert.True(w1.Hunter.Shield < Tuning.MaxShield);
+        Assert.Equal(w1.Hunter.X + Tuning.HunterWidth / 2f, hitProj.X, 0.01f);
+        Assert.True(MathF.Abs(hitProj.X - (hitProj.PrevX + hitProj.VX * Tuning.Dt)) > 0.1f);
+
+        // Solid wall hit point (Brutal shot speed > 8 px/tick so SegmentHitsSolid stops before Segment.EndX)
+        var wallMap = TileMap.Parse(new[]
+        {
+            "....................",
+            "....................",
+            "....................",
+            "....................",
+            "#..@...............#",
+            "####################",
+        }, out var wallSpawn);
+        var w2 = new SimulationWorld(wallMap, wallSpawn, difficulty: Difficulty.Brutal);
+        w2.Run(10, Idle);
+        w2.SpawnTurret(w2.Hunter.X + 197.5f, 5 * Tuning.TileSize);
+
+        Projectile? wallProj = null;
+        for (var i = 0; i < 160; i++)
+        {
+            w2.Tick(wallProj != null ? Jump : Idle);
+            wallProj ??= w2.EnemyProjectiles.FirstOrDefault(p => p.Active);
+            if (wallProj != null && !wallProj.Active) break;
+        }
+
+        Assert.NotNull(wallProj);
+        Assert.False(wallProj.Active);
+        Assert.InRange(wallProj.X, Tuning.TileSize - 8f, Tuning.TileSize);
+        Assert.True(MathF.Abs(wallProj.X - (wallProj.PrevX + wallProj.VX * Tuning.Dt)) > 0.1f);
+    }
+
+    [Fact]
+    public void Enemy_projectile_remains_active_near_top_of_map_above_zero()
+    {
+        var w = Build(
+            "..........",
+            "..........",
+            "..@.......",
+            "..===.....",
+            "..........",
+            "##########");
+        w.Run(10, Idle);
+        w.SpawnTurret(w.Hunter.X, 5 * Tuning.TileSize);
+
+        Projectile? proj = null;
+        var seenInTopRow = false;
+        for (var i = 0; i < 150; i++)
+        {
+            w.Tick(proj != null ? Right : Idle);
+            proj ??= w.EnemyProjectiles.FirstOrDefault(p => p.Active);
+            if (proj != null && proj.Active && proj.Y > 0f && proj.Y < Tuning.TileSize)
+            {
+                seenInTopRow = true;
+                break;
+            }
+        }
+
+        Assert.True(seenInTopRow, "Enemy projectile should remain active while 0 < Y < TileSize");
+    }
+
+    [Fact]
+    public void Player_projectile_stops_at_solid_hit_point_not_segment_end()
+    {
+        var w = Build(
+            "..........",
+            "..@..#....",
+            "##########");
+        w.Run(10, Idle);
+        w.Run(2, Right);
+        w.Run(10, Idle);
+
+        w.Tick(Shoot(1, 0));
+        var proj = Assert.Single(w.Projectiles, p => p.Active);
+        for (var i = 0; i < 10 && proj.Active; i++)
+            w.Tick(Idle);
+
+        Assert.False(proj.Active);
+        Assert.InRange(proj.X, 5 * Tuning.TileSize, 5 * Tuning.TileSize + 8f);
+        Assert.True(proj.X < proj.PrevX + proj.VX * Tuning.Dt - 0.1f);
+    }
+
+    [Fact]
+    public void Shotgun_pellets_skip_enemy_killed_earlier_in_same_tick()
+    {
+        var w = Build(Corridor);
+        w.Run(10, Idle);
+        w.UnlockWeapon(WeaponKind.Shotgun);
+
+        // Walker has 30 HP; each Shotgun pellet deals 7 damage, so pellet 5 kills it and pellet 6 must skip it
+        var walker = w.SpawnWalker(w.Hunter.X + Tuning.MuzzleDistance + 25f, 3 * Tuning.TileSize);
+        var hitCount = 0;
+        w.EnemyHit += (_, _, _, _) => hitCount++;
+
+        w.Tick(Shoot(1, 0));
+        w.Run(2, Idle);
+
+        Assert.False(walker.Alive);
+        Assert.Equal(5, hitCount);
+    }
+
+    [Fact]
+    public void Diagonal_shot_applies_vertical_knockback_to_drone_but_not_walker()
+    {
+        // Drone receives vertical knockback on diagonal shot (room tall enough for headroom above Y=0)
+        var wDrone = Build(
+            "....................",
+            "....................",
+            "....................",
+            "....................",
+            "#..@...............#",
+            "####################");
+        wDrone.Run(10, Idle);
+        var drone = wDrone.SpawnDrone(wDrone.Hunter.X + 90f, wDrone.Hunter.Y - Tuning.HunterHeight / 2f - 120f + Tuning.DroneHeight / 2f);
+
+        wDrone.Tick(Shoot(0.6f, -0.8f));
+        for (var i = 0; i < 15 && drone.Health == drone.MaxHealth; i++)
+            wDrone.Tick(Idle);
+
+        Assert.True(drone.Health < drone.MaxHealth);
+        Assert.Equal(-0.8f * Tuning.WalkerHitKnockback + Tuning.DroneAccel * Tuning.Dt, drone.VY, 0.01f);
+
+        // Walker on elevated platform does NOT receive vertical knockback from upward diagonal shot
+        var wWalker = Build(
+            "....................",
+            "....====............",
+            "#..@...............#",
+            "####################");
+        wWalker.Run(10, Idle);
+        var walker = wWalker.SpawnWalker(wWalker.Hunter.X + 70f, 1 * Tuning.TileSize);
+        wWalker.Run(5, Idle);
+
+        wWalker.Tick(Shoot(0.6f, -0.8f));
+        for (var i = 0; i < 15 && walker.Health == walker.MaxHealth; i++)
+            wWalker.Tick(Idle);
+
+        Assert.True(walker.Health < walker.MaxHealth);
+        Assert.Equal(0f, walker.VY, 0.01f);
     }
 }
