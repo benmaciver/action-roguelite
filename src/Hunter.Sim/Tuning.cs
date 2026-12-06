@@ -41,6 +41,12 @@ public static class Tuning
     public const float PulseSpeed = 2400;
     public const float PulseDamage = 10;
     public const int PulseFireInterval = 6;
+    public const float GrenadeSpeed = 1000;
+    public const float GrenadeGravity = 600;
+    public const float GrenadeDamage = 35;
+    public const int GrenadeFireInterval = 30;
+    public const float GrenadeBlastRadius = 130;
+    public const int GrenadeBlastVisualTicks = 12;
     public const float ShotgunPelletSpeed = 1900;
     public const float ShotgunPelletDamage = 7;
     public const int ShotgunFireInterval = 32;

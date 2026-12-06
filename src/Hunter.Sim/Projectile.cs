@@ -20,3 +20,6 @@ public sealed class Projectile
     internal bool HasHit(Enemy enemy) => _hitEnemies.Contains(enemy);
     internal void MarkHit(Enemy enemy) => _hitEnemies.Add(enemy);
 }
+
+/// <summary>Transient explosive blast visual state exposed to the renderer.</summary>
+public readonly record struct BlastEffect(float X, float Y, float Radius, int TicksRemaining, int MaxTicks);

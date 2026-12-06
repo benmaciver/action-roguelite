@@ -16,6 +16,7 @@ public enum ModifierKind
     WeaponFireRate,
     WeaponProjectileSpeed,
     UnlockShotgun,
+    UnlockGrenadeLauncher,
     FlowGainRate,
     FlowDecayReduction,
     FlowMaxBonus,
@@ -35,7 +36,12 @@ public static class ModifierCatalog
 
     public static ModifierGroup GetGroup(ModifierKind kind) => kind switch
     {
-        ModifierKind.WeaponDamage or ModifierKind.WeaponFireRate or ModifierKind.WeaponProjectileSpeed or ModifierKind.UnlockShotgun or ModifierKind.UnlockRailgun => ModifierGroup.Weapon,
+        ModifierKind.WeaponDamage
+            or ModifierKind.WeaponFireRate
+            or ModifierKind.WeaponProjectileSpeed
+            or ModifierKind.UnlockShotgun
+            or ModifierKind.UnlockRailgun
+            or ModifierKind.UnlockGrenadeLauncher => ModifierGroup.Weapon,
         ModifierKind.FlowGainRate or ModifierKind.FlowDecayReduction or ModifierKind.FlowMaxBonus => ModifierGroup.Flow,
         ModifierKind.ShieldRecharge or ModifierKind.ShieldCapacity or ModifierKind.HealthRestoreOnWaveClear or ModifierKind.HealthCapacity => ModifierGroup.Survival,
         ModifierKind.WallKickResetWindow or ModifierKind.DoubleJumpHeight => ModifierGroup.Mobility,

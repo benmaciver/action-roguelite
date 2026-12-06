@@ -25,6 +25,8 @@ public sealed partial class SimulationWorld
             UnlockWeapon(WeaponKind.Shotgun);
         else if (kind == ModifierKind.UnlockRailgun)
             UnlockWeapon(WeaponKind.Railgun);
+        else if (kind == ModifierKind.UnlockGrenadeLauncher)
+            UnlockWeapon(WeaponKind.GrenadeLauncher);
     }
 
     /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
@@ -142,6 +144,7 @@ public sealed partial class SimulationWorld
     {
         ModifierKind.UnlockShotgun => !IsWeaponUnlocked(WeaponKind.Shotgun),
         ModifierKind.UnlockRailgun => !IsWeaponUnlocked(WeaponKind.Railgun),
+        ModifierKind.UnlockGrenadeLauncher => !IsWeaponUnlocked(WeaponKind.GrenadeLauncher),
         _ => true,
     };
 
@@ -182,6 +185,7 @@ public sealed partial class SimulationWorld
         _safe = nextRoom.Spawn;
 
         _enemies.Clear();
+        _blastEffects.Clear();
         foreach (var proj in _projectiles) proj.Active = false;
         foreach (var proj in _enemyProjectiles) proj.Active = false;
 
