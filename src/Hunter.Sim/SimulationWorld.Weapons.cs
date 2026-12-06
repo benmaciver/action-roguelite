@@ -158,7 +158,8 @@ public sealed partial class SimulationWorld
         var maxFlowStacks = Hunter.IsMaxFlow ? GetModifierStacks(ModifierKind.FlowMaxBonus) : 0;
         var reloadMult = (1f + Tuning.FlowReloadBonus * flow + maxFlowStacks * Tuning.FlowMaxReloadBonusPerStack)
             * (1f + GetModifierStacks(ModifierKind.WeaponFireRate) * Tuning.WeaponFireRatePerStack);
-        _fireCooldown = Math.Max(1, (int)MathF.Round(Tuning.PulseFireInterval / reloadMult));
+        var baseInterval = ActiveWeapon == WeaponKind.Shotgun ? Tuning.ShotgunFireInterval : Tuning.PulseFireInterval;
+        _fireCooldown = Math.Max(1, (int)MathF.Round(baseInterval / reloadMult));
         ShotsFired++;
         ShotFired?.Invoke(-0.15f + 0.65f * flow, 0.45f + 0.55f * flow);
 
@@ -174,19 +175,46 @@ public sealed partial class SimulationWorld
         MuzzleY = muzzleY;
         MuzzleFlashTicks = Tuning.MuzzleFlashTicks;
 
-        var slot = Array.Find(_projectiles, proj => !proj.Active);
-        if (slot == null) return;
         if (Geometry2D.SegmentHitsSolid(_map, new Segment(centerX, centerY, muzzleX, muzzleY), out _, out _)) return;
 
-        slot.Active = true;
-        slot.X = slot.PrevX = muzzleX;
-        slot.Y = slot.PrevY = muzzleY;
-        var projSpeed = Tuning.PulseSpeed * (1f + GetModifierStacks(ModifierKind.WeaponProjectileSpeed) * Tuning.WeaponProjectileSpeedPerStack);
-        slot.VX = Aim.X * projSpeed;
-        slot.VY = Aim.Y * projSpeed;
+        var speedMult = 1f + GetModifierStacks(ModifierKind.WeaponProjectileSpeed) * Tuning.WeaponProjectileSpeedPerStack;
         var dmgMult = (1f + Tuning.FlowDamageBonus * flow + maxFlowStacks * Tuning.FlowMaxDamageBonusPerStack)
             * (1f + GetModifierStacks(ModifierKind.WeaponDamage) * Tuning.WeaponDamagePerStack);
-        slot.Damage = Tuning.PulseDamage * dmgMult;
+
+        if (ActiveWeapon == WeaponKind.Shotgun)
+        {
+            var pelletSpeed = Tuning.ShotgunPelletSpeed * speedMult;
+            var pelletDamage = Tuning.ShotgunPelletDamage * dmgMult;
+            var count = Tuning.ShotgunPelletCount;
+            for (var i = 0; i < count; i++)
+            {
+                var t = count > 1 ? (float)i / (count - 1) - 0.5f : 0f;
+                var angleOffset = t * Tuning.ShotgunSpreadRad;
+                var cos = MathF.Cos(angleOffset);
+                var sin = MathF.Sin(angleOffset);
+                var dirX = Aim.X * cos - Aim.Y * sin;
+                var dirY = Aim.X * sin + Aim.Y * cos;
+                if (!SpawnPlayerProjectile(muzzleX, muzzleY, dirX, dirY, pelletSpeed, pelletDamage, WeaponKind.Shotgun))
+                    break;
+            }
+            return;
+        }
+
+        SpawnPlayerProjectile(muzzleX, muzzleY, Aim.X, Aim.Y, Tuning.PulseSpeed * speedMult, Tuning.PulseDamage * dmgMult, WeaponKind.PulseRifle);
+    }
+
+    bool SpawnPlayerProjectile(float x, float y, float dirX, float dirY, float speed, float damage, WeaponKind weapon)
+    {
+        var slot = Array.Find(_projectiles, proj => !proj.Active);
+        if (slot == null) return false;
+        slot.Active = true;
+        slot.X = slot.PrevX = x;
+        slot.Y = slot.PrevY = y;
+        slot.VX = dirX * speed;
+        slot.VY = dirY * speed;
+        slot.Damage = damage;
+        slot.Weapon = weapon;
+        return true;
     }
 
     void UpdateProjectiles()
