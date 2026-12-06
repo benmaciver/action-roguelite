@@ -13,7 +13,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     const int DefaultWindowHeight = 720;
     const double MaxFrameDeltaSeconds = 0.25;
     const float ParticleDrag = 0.9f;
-    const int SettingsRowCount = 6;
+    const int SettingsRowCount = 8;
     const float VolumeStep = 0.05f;
     static readonly Color ClearColor = new(10, 12, 22);
 
@@ -39,6 +39,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     bool _isNewBest;
     bool _showSettings;
     int _settingsIndex;
+    NewRunConfirmState _newRunConfirm = NewRunConfirmState.Closed;
     int _draftIndex;
     KeyboardState _prevKeys;
     MouseState _prevMouse;
@@ -47,7 +48,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     public HunterGame()
     {
         _settings = UserDataStore.LoadSettings();
-        _bestRun = UserDataStore.LoadBestRun();
+        _bestRun = UserDataStore.LoadBestRun(_settings.Difficulty);
 
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -78,7 +79,8 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     {
         var runSeed = Random.Shared.Next(1, int.MaxValue);
         var room = RoomGenerator.Generate(runSeed);
-        _world = new SimulationWorld(room.Map, room.Spawn, runSeed, portal: room.Portal);
+        _world = new SimulationWorld(room.Map, room.Spawn, runSeed, portal: room.Portal, difficulty: _settings.Difficulty);
+        _bestRun = UserDataStore.LoadBestRun(_world.Difficulty);
         _camera = new Camera2D(room.Map.Width * Tuning.TileSize, room.Map.Height * Tuning.TileSize);
         _camera.Snap(room.Spawn.X, room.Spawn.Y);
         _particles.Clear();
@@ -88,6 +90,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _endSummary = null;
         _isNewBest = false;
         _showSettings = false;
+        _newRunConfirm = NewRunConfirmState.Closed;
         _draftIndex = 0;
         _accumulator = 0;
 
@@ -268,7 +271,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _batch.Begin(samplerState: SamplerState.PointClamp);
         GameOverlays.DrawHudAndOverlays(
             _batch, _pixel, _world, _hitFxTicks, _showSettings, _settingsIndex,
-            _settings, _draftIndex, _endSummary, _bestRun, _isNewBest);
+            _newRunConfirm, _settings, _draftIndex, _endSummary, _bestRun, _isNewBest);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);

@@ -9,7 +9,10 @@ public sealed partial class HunterGame
     void HandleMenus(KeyboardState keys, MouseState mouse, GamePadState pad)
     {
         if (JustPressed(keys, _prevKeys, Keys.Tab) || JustPressed(keys, _prevKeys, Keys.F1))
+        {
             _showSettings = !_showSettings;
+            _newRunConfirm = NewRunConfirmState.Closed;
+        }
 
         if (_showSettings)
         {
@@ -35,6 +38,20 @@ public sealed partial class HunterGame
 
     void HandleSettingsInput(KeyboardState keys)
     {
+        if (_newRunConfirm.IsOpen)
+        {
+            var moveSelection = JustPressed(keys, _prevKeys, Keys.Left) || JustPressed(keys, _prevKeys, Keys.A) ||
+                                JustPressed(keys, _prevKeys, Keys.Right) || JustPressed(keys, _prevKeys, Keys.D);
+            var activate = JustPressed(keys, _prevKeys, Keys.Enter) || JustPressed(keys, _prevKeys, Keys.Space);
+            var cancel = JustPressed(keys, _prevKeys, Keys.Escape);
+
+            var (next, action) = _newRunConfirm.HandleInput(moveSelection, activate, cancel);
+            _newRunConfirm = next;
+            if (action == NewRunConfirmAction.Confirmed)
+                StartNewRun();
+            return;
+        }
+
         if (JustPressed(keys, _prevKeys, Keys.Up) || JustPressed(keys, _prevKeys, Keys.W))
             _settingsIndex = (_settingsIndex + SettingsRowCount - 1) % SettingsRowCount;
         if (JustPressed(keys, _prevKeys, Keys.Down) || JustPressed(keys, _prevKeys, Keys.S))
@@ -77,6 +94,13 @@ public sealed partial class HunterGame
                 changed = true;
                 displayChanged = true;
                 break;
+            case 6 when toggle:
+                _settings.Difficulty = NewRunConfirmState.CycleDifficulty(_settings.Difficulty, delta != 0 ? delta : 1);
+                changed = true;
+                break;
+            case 7 when JustPressed(keys, _prevKeys, Keys.Enter) || JustPressed(keys, _prevKeys, Keys.Space):
+                (_newRunConfirm, _) = _newRunConfirm.HandleInput(moveSelection: false, activate: true, cancel: false);
+                return;
         }
 
         if (!changed) return;

@@ -38,6 +38,7 @@ internal static class GameOverlays
         int hitFxTicks,
         bool showSettings,
         int settingsIndex,
+        NewRunConfirmState newRunConfirm,
         GameSettings settings,
         int draftIndex,
         RunSummary? endSummary,
@@ -53,7 +54,7 @@ internal static class GameOverlays
             DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest);
 
         if (showSettings)
-            DrawSettingsOverlay(batch, pixel, settings, settingsIndex);
+            DrawSettingsOverlay(batch, pixel, settings, settingsIndex, newRunConfirm);
     }
 
     static void DrawHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
@@ -162,7 +163,12 @@ internal static class GameOverlays
         PixelFont.DrawCentered(batch, pixel, "[R / ENTER] RESTART    [TAB] SETTINGS", centerX, 740, 4, new Color(180, 240, 255));
     }
 
-    static void DrawSettingsOverlay(SpriteBatch batch, Texture2D pixel, GameSettings settings, int settingsIndex)
+    static void DrawSettingsOverlay(
+        SpriteBatch batch,
+        Texture2D pixel,
+        GameSettings settings,
+        int settingsIndex,
+        NewRunConfirmState newRunConfirm)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.8f);
@@ -176,17 +182,34 @@ internal static class GameOverlays
             $"MUSIC:         {(settings.MusicEnabled ? "ON" : "OFF")}",
             $"DISPLAY:       {(settings.WindowMode == WindowMode.BorderlessFullscreen ? "BORDERLESS" : "WINDOWED")}",
             $"VSYNC:         {(settings.VSync ? "ON" : "OFF")}",
+            $"DIFFICULTY:    {settings.Difficulty.ToString().ToUpperInvariant()}",
+            "START NEW RUN",
         };
 
         for (var i = 0; i < rows.Length; i++)
         {
-            var selected = i == settingsIndex;
+            var selected = i == settingsIndex && !newRunConfirm.IsOpen;
             var color = selected ? new Color(255, 225, 100) : Color.White * 0.85f;
-            var prefix = selected ? "> " : "  ";
-            PixelFont.DrawString(batch, pixel, prefix + rows[i], centerX - 340, 310 + i * 70, 4, color);
+            var prefix = i == settingsIndex ? "> " : "  ";
+            PixelFont.DrawString(batch, pixel, prefix + rows[i], centerX - 340, 280 + i * 58, 4, color);
         }
 
-        PixelFont.DrawCentered(batch, pixel, "[UP/DOWN] SELECT   [LEFT/RIGHT] ADJUST   [TAB] CLOSE", centerX, 800, 3, Color.White * 0.7f);
+        if (newRunConfirm.IsOpen)
+        {
+            var cancelSelected = !newRunConfirm.IsConfirmSelected;
+            var cancelText = cancelSelected ? "> CANCEL" : "  CANCEL";
+            var confirmText = newRunConfirm.IsConfirmSelected ? "> CONFIRM" : "  CONFIRM";
+            PixelFont.DrawString(batch, pixel, "CONFIRM NEW RUN:", centerX - 340, 756, 4, new Color(255, 160, 120));
+            PixelFont.DrawString(batch, pixel, cancelText, centerX + 68, 756, 4,
+                cancelSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
+            PixelFont.DrawString(batch, pixel, confirmText, centerX + 284, 756, 4,
+                newRunConfirm.IsConfirmSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
+        }
+
+        var hint = newRunConfirm.IsOpen
+            ? "[LEFT/RIGHT] CHOOSE   [ENTER/SPACE] CONFIRM   [ESC] BACK"
+            : "[UP/DOWN] SELECT   [LEFT/RIGHT] ADJUST   [ENTER] ACTIVATE   [TAB] CLOSE";
+        PixelFont.DrawCentered(batch, pixel, hint, centerX, 836, 3, Color.White * 0.7f);
     }
 
     public static string FormatTime(float seconds)
