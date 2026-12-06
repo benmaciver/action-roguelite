@@ -317,23 +317,22 @@ public class PulseRifleTests
     [Fact]
     public void Airborne_firing_applies_ground_recoil_to_vx_and_vy()
     {
-        var baseline = Build(Corridor);
-        baseline.Run(2, Idle);
-        baseline.Tick(Jump);
-        baseline.Tick(Idle);
+        static SimulationWorld JumpAndTick(InputSnapshot nextInput)
+        {
+            var w = Build(Corridor);
+            w.Run(2, Idle);
+            w.Tick(Jump);
+            w.Tick(nextInput);
+            return w;
+        }
 
-        var horiz = Build(Corridor);
-        horiz.Run(2, Idle);
-        horiz.Tick(Jump);
-        horiz.Tick(Shoot(1, 0));
-        Assert.Equal(baseline.Hunter.VX - 25f, horiz.Hunter.VX, 0.01f);
+        var baseline = JumpAndTick(Idle);
+        var horiz = JumpAndTick(Shoot(1, 0));
+        Assert.Equal(baseline.Hunter.VX - Tuning.GroundRecoil, horiz.Hunter.VX, 0.01f);
         Assert.Equal(baseline.Hunter.VY, horiz.Hunter.VY, 0.01f);
 
-        var vert = Build(Corridor);
-        vert.Run(2, Idle);
-        vert.Tick(Jump);
-        vert.Tick(Shoot(0, 1));
+        var vert = JumpAndTick(Shoot(0, 1));
         Assert.Equal(baseline.Hunter.VX, vert.Hunter.VX, 0.01f);
-        Assert.Equal(baseline.Hunter.VY - 25f, vert.Hunter.VY, 0.01f);
+        Assert.Equal(baseline.Hunter.VY - Tuning.GroundRecoil, vert.Hunter.VY, 0.01f);
     }
 }

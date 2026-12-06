@@ -57,31 +57,32 @@ internal static class GameOverlays
             DrawSettingsOverlay(batch, pixel, settings, settingsIndex, newRunConfirm);
     }
 
+    static int ScaledBarWidth(float currentMax, float baseMax, int maxWidthPx) =>
+        baseMax > 0f && currentMax > 0f
+            ? Math.Clamp((int)MathF.Round(HudBarWidth * (currentMax / baseMax)), 0, maxWidthPx)
+            : 0;
+
     static void DrawHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
     {
         const int maxBarWidth = CanvasViewport.CanvasWidth - HudMarginX * 2;
         var hunter = world.Hunter;
-        var healthWidth = HudBarMath.ScaledWidth(HudBarWidth, world.MaxHealth, Tuning.MaxHealth, maxBarWidth);
-        var shieldWidth = HudBarMath.ScaledWidth(HudBarWidth, world.MaxShield, Tuning.MaxShield, maxBarWidth);
-        var flowWidth = HudBarMath.ScaledWidth(HudBarWidth, world.MaxFlow, Tuning.MaxFlow, maxBarWidth);
 
-        var healthRatio = world.MaxHealth > 0f ? Math.Clamp(hunter.Health / world.MaxHealth, 0f, 1f) : 0f;
-        var shieldRatio = world.MaxShield > 0f ? Math.Clamp(hunter.Shield / world.MaxShield, 0f, 1f) : 0f;
-        var flowRatio = world.MaxFlow > 0f ? Math.Clamp(hunter.Flow / world.MaxFlow, 0f, 1f) : 0f;
-
-        void DrawBar(int y, int height, int width, float ratio, Color bg, Color fill)
+        void DrawBar(int y, int height, float value, float currentMax, float baseMax, Color bg, Color fill)
         {
+            var width = ScaledBarWidth(currentMax, baseMax, maxBarWidth);
+            var ratio = currentMax > 0f ? Math.Clamp(value / currentMax, 0f, 1f) : 0f;
             batch.Draw(pixel, new Rectangle(HudMarginX, y, width, height), bg);
             batch.Draw(pixel, new Rectangle(HudMarginX, y, (int)(width * ratio), height), fill);
         }
 
-        DrawBar(HealthBarY, HealthBarHeight, healthWidth, healthRatio, new Color(50, 20, 24), new Color(220, 60, 60));
-        DrawBar(ShieldBarY, ShieldBarHeight, shieldWidth, shieldRatio, new Color(20, 34, 54), new Color(80, 170, 255));
+        DrawBar(HealthBarY, HealthBarHeight, hunter.Health, world.MaxHealth, Tuning.MaxHealth, new Color(50, 20, 24), new Color(220, 60, 60));
+        DrawBar(ShieldBarY, ShieldBarHeight, hunter.Shield, world.MaxShield, Tuning.MaxShield, new Color(20, 34, 54), new Color(80, 170, 255));
 
+        var flowWidth = ScaledBarWidth(world.MaxFlow, Tuning.MaxFlow, maxBarWidth);
         var flowBarColor = hunter.IsMaxFlow
             ? Color.Lerp(new Color(255, 210, 70), Color.White, 0.5f + 0.5f * MathF.Sin(world.TickCount * 0.35f))
             : new Color(80, 230, 255);
-        DrawBar(FlowBarY, FlowBarHeight, flowWidth, flowRatio, new Color(30, 36, 56), flowBarColor);
+        DrawBar(FlowBarY, FlowBarHeight, hunter.Flow, world.MaxFlow, Tuning.MaxFlow, new Color(30, 36, 56), flowBarColor);
         if (hunter.IsMaxFlow)
             batch.Draw(pixel, new Rectangle(HudMarginX - 2, FlowBarY - 2, flowWidth + 4, FlowBarHeight + 4), new Color(255, 235, 130) * 0.35f);
 
