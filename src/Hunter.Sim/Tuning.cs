@@ -53,6 +53,7 @@ public static class Tuning
     public const float WalkerAccel = 1800;
     public const float WalkerContactDamage = 15;
     public const float WalkerHitKnockback = 360;
+    public const float GroundEnemyJumpSpeed = 840;
     public const int EnemyHitFlashTicks = 4;
 
     public const float MaxFlow = 1f;
