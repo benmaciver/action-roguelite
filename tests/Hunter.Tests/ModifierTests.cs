@@ -513,4 +513,48 @@ public class ModifierTests
         Assert.Equal(basePulse.Speed, otherBoostedPulse.Speed, 0.01f);
         Assert.Equal(basePulse.Shots, otherBoostedPulse.Shots);
     }
+
+    [Fact]
+    public void ModifierCatalog_GetWeaponStatModifiers_returns_weapon_stat_tuple()
+    {
+        Assert.Equal(
+            (ModifierKind.PulseRifleDamage, ModifierKind.PulseRifleFireRate, ModifierKind.PulseRifleProjectileSpeed),
+            ModifierCatalog.GetWeaponStatModifiers(WeaponKind.PulseRifle));
+        Assert.Equal(
+            (ModifierKind.ShotgunDamage, ModifierKind.ShotgunFireRate, ModifierKind.ShotgunProjectileSpeed),
+            ModifierCatalog.GetWeaponStatModifiers(WeaponKind.Shotgun));
+        Assert.Equal(
+            (ModifierKind.RailgunDamage, ModifierKind.RailgunFireRate, ModifierKind.RailgunProjectileSpeed),
+            ModifierCatalog.GetWeaponStatModifiers(WeaponKind.Railgun));
+        Assert.Equal(
+            (ModifierKind.GrenadeLauncherDamage, ModifierKind.GrenadeLauncherFireRate, ModifierKind.GrenadeLauncherProjectileSpeed),
+            ModifierCatalog.GetWeaponStatModifiers(WeaponKind.GrenadeLauncher));
+    }
+
+    [Fact]
+    public void FlowMaxBonus_does_not_apply_below_max_flow()
+    {
+        var baseW = Build(Flat);
+        baseW.FlowFrozen = true;
+        Assert.False(baseW.Hunter.IsMaxFlow);
+        baseW.Tick(new InputSnapshot { Fire = true, AimX = 1 });
+        var baseDamage = baseW.Projectiles.First(p => p.Active).Damage;
+        var baseStart = baseW.ShotsFired;
+        baseW.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
+        var baseShots = baseW.ShotsFired - baseStart;
+
+        var bonusW = Build(Flat);
+        bonusW.ApplyModifier(ModifierKind.FlowMaxBonus);
+        bonusW.ApplyModifier(ModifierKind.FlowMaxBonus);
+        bonusW.FlowFrozen = true;
+        Assert.False(bonusW.Hunter.IsMaxFlow);
+        bonusW.Tick(new InputSnapshot { Fire = true, AimX = 1 });
+        var bonusDamage = bonusW.Projectiles.First(p => p.Active).Damage;
+        var bonusStart = bonusW.ShotsFired;
+        bonusW.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
+        var bonusShots = bonusW.ShotsFired - bonusStart;
+
+        Assert.Equal(baseDamage, bonusDamage, 0.001f);
+        Assert.Equal(baseShots, bonusShots);
+    }
 }

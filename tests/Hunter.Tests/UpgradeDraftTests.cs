@@ -346,4 +346,97 @@ public class UpgradeDraftTests
         Assert.True(sawRailgunStat, "Expected Railgun stat modifiers to be offered once Railgun is unlocked.");
         Assert.True(sawGrenadeStat, "Expected GrenadeLauncher stat modifiers to be offered once GrenadeLauncher is unlocked.");
     }
+
+    [Fact]
+    public void OpenDraft_can_offer_non_weapon_modifiers()
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "........................................",
+            "........................................",
+            "........................................",
+            "#...................@..................#",
+            "########################################",
+        }, out var spawn);
+
+        var offeredGroups = new HashSet<ModifierGroup>();
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed: seed);
+            w.StartWave();
+            ClearActiveWave(w);
+            Assert.True(w.IsDraftOpen);
+
+            foreach (var choice in w.DraftChoices)
+                offeredGroups.Add(ModifierCatalog.GetGroup(choice));
+        }
+
+        Assert.Contains(ModifierGroup.Flow, offeredGroups);
+        Assert.Contains(ModifierGroup.Survival, offeredGroups);
+        Assert.Contains(ModifierGroup.Mobility, offeredGroups);
+    }
+
+    [Fact]
+    public void Entering_portal_clears_active_blast_effects()
+    {
+        var map = TileMap.Parse(new[]
+        {
+            "#..................#",
+            "#..................#",
+            "#.@................#",
+            "####################",
+        }, out var spawn);
+
+        var hunterWallX = Tuning.TileSize + Tuning.HunterWidth / 2f;
+        var floorY = 3 * Tuning.TileSize;
+        var portal = (hunterWallX + Tuning.PortalRadius + Tuning.HunterWidth / 2f + Tuning.TileSize, floorY);
+        var w = new SimulationWorld(map, spawn, seed: 7, portal: portal);
+        w.StartWave();
+
+        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        {
+            var input = Left;
+            if (w.Enemies.Count > 0)
+            {
+                var target = w.Enemies[0];
+                var dx = target.X - w.Hunter.X;
+                var dy = (target.Y - target.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
+                var len = MathF.Sqrt(dx * dx + dy * dy);
+                if (len > 0.001f)
+                {
+                    input = new InputSnapshot
+                    {
+                        MoveX = -1,
+                        AimX = dx / len,
+                        AimY = dy / len,
+                        Fire = true,
+                    };
+                }
+            }
+            w.Tick(input);
+        }
+
+        Assert.True(w.IsDraftOpen);
+        w.SelectDraftChoice(0);
+        Assert.True(w.IsPortalOpen);
+
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+        w.Run(Tuning.PulseFireInterval, Idle);
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1f, AimY = 0.5f });
+        for (var tick = 0; tick < 30 && w.BlastEffects.Count == 0; tick++)
+            w.Tick(Idle);
+
+        Assert.NotEmpty(w.BlastEffects);
+        Assert.True(w.BlastEffects[0].TicksRemaining > 5);
+
+        for (var tick = 0; tick < 120 && w.IsPortalOpen; tick++)
+        {
+            Assert.NotEmpty(w.BlastEffects);
+            w.Tick(Right);
+        }
+
+        Assert.False(w.IsPortalOpen);
+        Assert.Equal(2, w.WaveNumber);
+        Assert.Empty(w.BlastEffects);
+    }
 }

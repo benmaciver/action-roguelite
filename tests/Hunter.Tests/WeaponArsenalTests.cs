@@ -136,4 +136,48 @@ public class WeaponArsenalTests
         w.Tick(new InputSnapshot { WeaponScrollDelta = -1 });
         Assert.Equal(WeaponKind.PulseRifle, w.ActiveWeapon);
     }
+
+    [Fact]
+    public void WeaponCatalog_GetSpec_throws_for_unknown_weapon_kind()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => WeaponCatalog.GetSpec((WeaponKind)4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WeaponCatalog.GetSpec((WeaponKind)99));
+    }
+
+    [Fact]
+    public void Unknown_weapon_kind_is_not_unlocked_and_cannot_be_unlocked()
+    {
+        var w = Build(Room);
+
+        Assert.False(w.IsWeaponUnlocked((WeaponKind)4));
+        Assert.False(w.UnlockWeapon((WeaponKind)4));
+    }
+
+    [Fact]
+    public void Out_of_range_weapon_slot_input_leaves_active_weapon_unchanged()
+    {
+        var w = Build(Room);
+
+        w.Tick(new InputSnapshot { WeaponSlot = 5 });
+
+        Assert.Equal(WeaponKind.PulseRifle, w.ActiveWeapon);
+    }
+
+    [Fact]
+    public void Scrolling_with_three_unlocked_weapons_cycles_in_opposite_directions()
+    {
+        var w = Build(Room);
+        w.UnlockWeapon(WeaponKind.Shotgun);
+        w.UnlockWeapon(WeaponKind.Railgun);
+
+        w.Tick(new InputSnapshot { WeaponSlot = 1 });
+        Assert.Equal(WeaponKind.PulseRifle, w.ActiveWeapon);
+
+        w.Tick(new InputSnapshot { WeaponScrollDelta = 1 });
+        Assert.Equal(WeaponKind.Shotgun, w.ActiveWeapon);
+
+        w.Tick(new InputSnapshot { WeaponSlot = 1 });
+        w.Tick(new InputSnapshot { WeaponScrollDelta = -1 });
+        Assert.Equal(WeaponKind.Railgun, w.ActiveWeapon);
+    }
 }
