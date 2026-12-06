@@ -48,7 +48,7 @@ public class FlowTests
 
         // Jump straight up with no horizontal input: airtime alone should raise Flow
         w.Tick(Jump);
-        w.Run(30, Idle);
+        w.Run(20, new InputSnapshot { JumpHeld = true });
         Assert.True(w.Hunter.Flow > afterDecay, "airtime should build Flow even without horizontal speed");
     }
 
@@ -162,5 +162,30 @@ public class FlowTests
         Assert.True(shots[1].Volume > shots[0].Volume, "shot volume should increase with Flow");
         Assert.InRange(shots[1].Pitch, -1f, 1f);
         Assert.InRange(shots[1].Volume, 0f, 1f);
+    }
+
+    [Fact]
+    public void Flow_decays_by_0_40_per_second_when_stationary()
+    {
+        var w = Build(Flat);
+        w.Run(180, Right);
+        w.Run(30, Idle); // let VX settle to 0
+        var before = w.Hunter.Flow;
+        Assert.True(before > 0.5f);
+
+        w.Run(60, Idle); // 1 second at 60 Hz
+        Assert.Equal(0.40f, before - w.Hunter.Flow, 0.01f);
+    }
+
+    [Fact]
+    public void Taking_a_hit_reduces_flow_by_0_30()
+    {
+        var w = Build(Flat);
+        w.Run(180, Right);
+        var before = w.Hunter.Flow;
+        Assert.True(before > 0.5f);
+
+        w.DamageHunter(10);
+        Assert.Equal(0.30f, before - w.Hunter.Flow, 0.001f);
     }
 }

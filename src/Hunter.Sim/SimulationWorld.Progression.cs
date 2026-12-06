@@ -2,7 +2,9 @@ namespace Hunter.Sim;
 
 public sealed partial class SimulationWorld
 {
+    public float MaxHealth => Tuning.MaxHealth;
     public float MaxShield => Tuning.MaxShield + GetModifierStacks(ModifierKind.ShieldCapacity) * Tuning.ShieldCapacityPerStack;
+    public float MaxFlow => Tuning.MaxFlow;
 
     /// <summary>Damages the hunter: Shield absorbs first, overflow hits Health. Ignored while invulnerable.</summary>
     public void DamageHunter(float amount) => ApplyDamage(amount, ignoreInvulnerability: false);

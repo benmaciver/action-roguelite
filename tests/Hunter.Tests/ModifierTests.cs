@@ -225,26 +225,8 @@ public class ModifierTests
     }
 
     [Fact]
-    public void Air_recoil_modifiers_work_and_stack()
+    public void Mobility_modifiers_work_and_stack()
     {
-        // AirRecoilStrength
-        static float MeasureAirRecoilVx(int stacks)
-        {
-            var w = Build(Flat);
-            for (var i = 0; i < stacks; i++) w.ApplyModifier(ModifierKind.AirRecoilStrength);
-            w.Run(2, Idle);
-            w.Tick(Jump);
-            w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
-            return -w.Hunter.VX;
-        }
-
-        var air0 = MeasureAirRecoilVx(0);
-        var air1 = MeasureAirRecoilVx(1);
-        var air2 = MeasureAirRecoilVx(2);
-        Assert.Equal(Tuning.AirRecoil * (1f + Tuning.AirRecoilPerStack), air1, 0.01f);
-        Assert.True(air1 > air0);
-        Assert.True(air2 > air1);
-
         // DoubleJumpHeight
         static float MeasureDoubleJumpVy(int stacks)
         {
@@ -295,9 +277,9 @@ public class ModifierTests
     }
 
     [Fact]
-    public void ModifierCatalog_GetGroup_maps_all_twelve_modifiers()
+    public void ModifierCatalog_GetGroup_maps_all_eleven_modifiers()
     {
-        Assert.Equal(12, ModifierCatalog.All.Count);
+        Assert.Equal(11, ModifierCatalog.All.Count);
 
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponDamage));
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponFireRate));
@@ -311,9 +293,8 @@ public class ModifierTests
         Assert.Equal(ModifierGroup.Survival, ModifierCatalog.GetGroup(ModifierKind.ShieldCapacity));
         Assert.Equal(ModifierGroup.Survival, ModifierCatalog.GetGroup(ModifierKind.HealthRestoreOnWaveClear));
 
-        Assert.Equal(ModifierGroup.AirRecoil, ModifierCatalog.GetGroup(ModifierKind.AirRecoilStrength));
-        Assert.Equal(ModifierGroup.AirRecoil, ModifierCatalog.GetGroup(ModifierKind.WallKickResetWindow));
-        Assert.Equal(ModifierGroup.AirRecoil, ModifierCatalog.GetGroup(ModifierKind.DoubleJumpHeight));
+        Assert.Equal(ModifierGroup.Mobility, ModifierCatalog.GetGroup(ModifierKind.WallKickResetWindow));
+        Assert.Equal(ModifierGroup.Mobility, ModifierCatalog.GetGroup(ModifierKind.DoubleJumpHeight));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => ModifierCatalog.GetGroup((ModifierKind)999));
     }

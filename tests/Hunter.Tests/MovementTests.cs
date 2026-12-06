@@ -151,7 +151,7 @@ public class MovementTests
         // Shoot left to boost rightward speed above RunSpeed
         w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true, Fire = true, AimX = -1, AimY = 0 });
         var vxAfterShot = w.Hunter.VX;
-        Assert.True(vxAfterShot > Tuning.RunSpeed + 50f, $"Expected overspeed, got {vxAfterShot}");
+        Assert.True(vxAfterShot > Tuning.RunSpeed + 10f, $"Expected overspeed, got {vxAfterShot}");
 
         // Continue holding right in mid-air: should decay gently via AirDrag, not snap down via AirAccel
         w.Run(10, new InputSnapshot { MoveX = 1, JumpHeld = true });

@@ -313,4 +313,27 @@ public class PulseRifleTests
 
         Assert.Equal(turret.MaxHealth, turret.Health);
     }
+
+    [Fact]
+    public void Airborne_firing_applies_ground_recoil_to_vx_and_vy()
+    {
+        var baseline = Build(Corridor);
+        baseline.Run(2, Idle);
+        baseline.Tick(Jump);
+        baseline.Tick(Idle);
+
+        var horiz = Build(Corridor);
+        horiz.Run(2, Idle);
+        horiz.Tick(Jump);
+        horiz.Tick(Shoot(1, 0));
+        Assert.Equal(baseline.Hunter.VX - 25f, horiz.Hunter.VX, 0.01f);
+        Assert.Equal(baseline.Hunter.VY, horiz.Hunter.VY, 0.01f);
+
+        var vert = Build(Corridor);
+        vert.Run(2, Idle);
+        vert.Tick(Jump);
+        vert.Tick(Shoot(0, 1));
+        Assert.Equal(baseline.Hunter.VX, vert.Hunter.VX, 0.01f);
+        Assert.Equal(baseline.Hunter.VY - 25f, vert.Hunter.VY, 0.01f);
+    }
 }

@@ -59,23 +59,31 @@ internal static class GameOverlays
 
     static void DrawHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
     {
+        const int maxBarWidth = CanvasViewport.CanvasWidth - HudMarginX * 2;
         var hunter = world.Hunter;
-        var healthRatio = Math.Clamp(hunter.Health / Tuning.MaxHealth, 0f, 1f);
+        var healthWidth = HudBarMath.ScaledWidth(HudBarWidth, world.MaxHealth, Tuning.MaxHealth, maxBarWidth);
+        var shieldWidth = HudBarMath.ScaledWidth(HudBarWidth, world.MaxShield, Tuning.MaxShield, maxBarWidth);
+        var flowWidth = HudBarMath.ScaledWidth(HudBarWidth, world.MaxFlow, Tuning.MaxFlow, maxBarWidth);
+
+        var healthRatio = world.MaxHealth > 0f ? Math.Clamp(hunter.Health / world.MaxHealth, 0f, 1f) : 0f;
         var shieldRatio = world.MaxShield > 0f ? Math.Clamp(hunter.Shield / world.MaxShield, 0f, 1f) : 0f;
+        var flowRatio = world.MaxFlow > 0f ? Math.Clamp(hunter.Flow / world.MaxFlow, 0f, 1f) : 0f;
 
-        batch.Draw(pixel, new Rectangle(HudMarginX, HealthBarY, HudBarWidth, HealthBarHeight), new Color(50, 20, 24));
-        batch.Draw(pixel, new Rectangle(HudMarginX, HealthBarY, (int)(HudBarWidth * healthRatio), HealthBarHeight), new Color(220, 60, 60));
+        void DrawBar(int y, int height, int width, float ratio, Color bg, Color fill)
+        {
+            batch.Draw(pixel, new Rectangle(HudMarginX, y, width, height), bg);
+            batch.Draw(pixel, new Rectangle(HudMarginX, y, (int)(width * ratio), height), fill);
+        }
 
-        batch.Draw(pixel, new Rectangle(HudMarginX, ShieldBarY, HudBarWidth, ShieldBarHeight), new Color(20, 34, 54));
-        batch.Draw(pixel, new Rectangle(HudMarginX, ShieldBarY, (int)(HudBarWidth * shieldRatio), ShieldBarHeight), new Color(80, 170, 255));
+        DrawBar(HealthBarY, HealthBarHeight, healthWidth, healthRatio, new Color(50, 20, 24), new Color(220, 60, 60));
+        DrawBar(ShieldBarY, ShieldBarHeight, shieldWidth, shieldRatio, new Color(20, 34, 54), new Color(80, 170, 255));
 
-        batch.Draw(pixel, new Rectangle(HudMarginX, FlowBarY, HudBarWidth, FlowBarHeight), new Color(30, 36, 56));
         var flowBarColor = hunter.IsMaxFlow
             ? Color.Lerp(new Color(255, 210, 70), Color.White, 0.5f + 0.5f * MathF.Sin(world.TickCount * 0.35f))
             : new Color(80, 230, 255);
-        batch.Draw(pixel, new Rectangle(HudMarginX, FlowBarY, (int)(HudBarWidth * hunter.Flow), FlowBarHeight), flowBarColor);
+        DrawBar(FlowBarY, FlowBarHeight, flowWidth, flowRatio, new Color(30, 36, 56), flowBarColor);
         if (hunter.IsMaxFlow)
-            batch.Draw(pixel, new Rectangle(HudMarginX - 2, FlowBarY - 2, HudBarWidth + 4, FlowBarHeight + 4), new Color(255, 235, 130) * 0.35f);
+            batch.Draw(pixel, new Rectangle(HudMarginX - 2, FlowBarY - 2, flowWidth + 4, FlowBarHeight + 4), new Color(255, 235, 130) * 0.35f);
 
         PixelFont.DrawString(batch, pixel, $"WAVE {world.WaveNumber}   TIME {FormatTime(world.SurvivalTimeSeconds)}",
             HudMarginX, 98, 3, Color.White * 0.85f);
@@ -226,7 +234,7 @@ internal static class GameOverlays
         ModifierGroup.Weapon => new Color(255, 130, 90),
         ModifierGroup.Flow => new Color(90, 230, 255),
         ModifierGroup.Survival => new Color(100, 235, 140),
-        ModifierGroup.AirRecoil => new Color(220, 140, 255),
+        ModifierGroup.Mobility => new Color(220, 140, 255),
         _ => Color.White,
     };
 
@@ -235,7 +243,7 @@ internal static class GameOverlays
         ModifierGroup.Weapon => "WEAPON",
         ModifierGroup.Flow => "FLOW",
         ModifierGroup.Survival => "SURVIVAL",
-        ModifierGroup.AirRecoil => "AIR RECOIL",
+        ModifierGroup.Mobility => "MOBILITY",
         _ => "MODIFIER",
     };
 
@@ -250,7 +258,6 @@ internal static class GameOverlays
         ModifierKind.ShieldRecharge => ("CAPACITOR", "35% SHIELD REGEN"),
         ModifierKind.ShieldCapacity => ("AEGIS CELL", "25 MAX SHIELD"),
         ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "15 HP PER WAVE"),
-        ModifierKind.AirRecoilStrength => ("THRUST KICK", "30% AIR RECOIL"),
         ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
         ModifierKind.DoubleJumpHeight => ("JET BOOTS", "15% DOUBLE JUMP"),
         _ => ("MODIFIER", "STACKABLE BONUS"),

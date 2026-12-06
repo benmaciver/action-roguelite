@@ -6,10 +6,10 @@ public enum ModifierGroup
     Weapon,
     Flow,
     Survival,
-    AirRecoil,
+    Mobility,
 }
 
-/// <summary>The 12 stackable Upgrade Draft modifiers.</summary>
+/// <summary>The 11 stackable Upgrade Draft modifiers.</summary>
 public enum ModifierKind
 {
     WeaponDamage,
@@ -21,12 +21,11 @@ public enum ModifierKind
     ShieldRecharge,
     ShieldCapacity,
     HealthRestoreOnWaveClear,
-    AirRecoilStrength,
     WallKickResetWindow,
     DoubleJumpHeight,
 }
 
-/// <summary>Metadata and group mapping for all 12 Upgrade Draft modifiers.</summary>
+/// <summary>Metadata and group mapping for all 11 Upgrade Draft modifiers.</summary>
 public static class ModifierCatalog
 {
     public static readonly IReadOnlyList<ModifierKind> All = Enum.GetValues<ModifierKind>();
@@ -36,7 +35,7 @@ public static class ModifierCatalog
         ModifierKind.WeaponDamage or ModifierKind.WeaponFireRate or ModifierKind.WeaponProjectileSpeed => ModifierGroup.Weapon,
         ModifierKind.FlowGainRate or ModifierKind.FlowDecayReduction or ModifierKind.FlowMaxBonus => ModifierGroup.Flow,
         ModifierKind.ShieldRecharge or ModifierKind.ShieldCapacity or ModifierKind.HealthRestoreOnWaveClear => ModifierGroup.Survival,
-        ModifierKind.AirRecoilStrength or ModifierKind.WallKickResetWindow or ModifierKind.DoubleJumpHeight => ModifierGroup.AirRecoil,
+        ModifierKind.WallKickResetWindow or ModifierKind.DoubleJumpHeight => ModifierGroup.Mobility,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 }
