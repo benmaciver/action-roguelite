@@ -13,6 +13,7 @@ internal static partial class GameRenderer
     const int ReticleDotCount = 24;
 
     static readonly Color HunterBodyColor = new(255, 190, 80);
+    static readonly Color HunterBackLimbColor = new(185, 130, 50);
     static readonly Color HunterVisorColor = new(120, 240, 255);
     static readonly Color RifleColor = new(180, 220, 245);
     static readonly Color MaxFlowColor = new(255, 230, 110);
@@ -40,6 +41,7 @@ internal static partial class GameRenderer
         int hitFxTicks,
         float lastAimX,
         float lastAimY,
+        float stridePhase,
         float x,
         float y)
     {
@@ -55,23 +57,51 @@ internal static partial class GameRenderer
         var blinkOff = hunter.Invulnerable && hitFxTicks >= HunterHitFlashTicks && (hitFxTicks / HunterBlinkPeriodTicks) % 2 == 1;
         if (blinkOff) return;
 
-        var stretch = hunter.Grounded ? 0f : Math.Clamp(-hunter.VY / Tuning.JumpSpeed * 0.16f, -0.14f, 0.16f);
-        var drawW = Tuning.HunterWidth * (1f - stretch * 0.6f);
-        var drawH = Tuning.HunterHeight * (1f + stretch);
-        var bodyColor = hitFxTicks < HunterHitFlashTicks ? Color.White : HunterBodyColor;
+        var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, lastAimX, lastAimY, stridePhase);
+        var isHitFlash = hitFxTicks < HunterHitFlashTicks;
+        var primaryColor = isHitFlash ? Color.White : HunterBodyColor;
+        var backLimbColor = isHitFlash ? new Color(220, 220, 220) : HunterBackLimbColor;
+        var visorColor = isHitFlash ? Color.White : HunterVisorColor;
+        var rifleColor = isHitFlash ? Color.White : RifleColor;
 
-        batch.Draw(pixel, new Rectangle((int)(x - drawW / 2f - 4), (int)(y - drawH - 4),
-            (int)drawW + 8, (int)drawH + 8), bodyColor * 0.22f);
-        batch.Draw(pixel, new Rectangle((int)(x - drawW / 2f), (int)(y - drawH),
-            (int)drawW, (int)drawH), bodyColor);
+        var bobY = pose.BodyBobY;
+        var hipPos = new Vector2(x, y - 35f + bobY);
+        var backShoulderPos = new Vector2(x - pose.Facing * 3f, y - 57f + bobY);
+        var frontShoulderPos = new Vector2(x + pose.Facing * 2f, y - 55f + bobY);
 
-        var aimAngle = MathF.Atan2(lastAimY, lastAimX);
-        var facing = lastAimX >= 0f ? 1f : -1f;
-        batch.Draw(pixel, new Rectangle((int)(x + facing * 4 - 8), (int)(y - drawH + 12), 16, 8), HunterVisorColor);
+        var frontLegAngle = pose.LegSwingRad - pose.Facing * pose.JumpFallFactor * 0.34f;
+        var backLegAngle = -pose.LegSwingRad + pose.Facing * pose.JumpFallFactor * 0.24f;
+        var backArmAngle = -pose.LegSwingRad * 0.7f + pose.Facing * pose.JumpFallFactor * 0.45f;
+        var torsoTilt = pose.Facing * 0.06f * pose.StrideStrength;
 
-        var center = new Vector2(x, y - drawH * 0.52f);
-        batch.Draw(pixel, center, null, RifleColor, aimAngle,
-            new Vector2(0.15f, 0.5f), new Vector2(44, 10), SpriteEffects.None, 0);
+        // Soft silhouette glow within the 40x80 bounds.
+        batch.Draw(pixel, new Rectangle((int)(x - Tuning.HunterWidth / 2f), (int)(y - Tuning.HunterHeight),
+            (int)Tuning.HunterWidth, (int)Tuning.HunterHeight), primaryColor * 0.14f);
+
+        // Back arm and back leg.
+        batch.Draw(pixel, backShoulderPos, null, backLimbColor, backArmAngle,
+            new Vector2(0.5f, 0f), new Vector2(5f, 22f), SpriteEffects.None, 0f);
+        batch.Draw(pixel, hipPos, null, backLimbColor, backLegAngle,
+            new Vector2(0.5f, 0f), new Vector2(7f, 34f), SpriteEffects.None, 0f);
+
+        // Torso, head, and visor.
+        batch.Draw(pixel, new Vector2(x, y - 49f + bobY), null, primaryColor, torsoTilt,
+            new Vector2(0.5f, 0.5f), new Vector2(16f, 28f), SpriteEffects.None, 0f);
+        batch.Draw(pixel, new Vector2(x, y - 70f + bobY), null, primaryColor, 0f,
+            new Vector2(0.5f, 0.5f), new Vector2(14f, 14f), SpriteEffects.None, 0f);
+        batch.Draw(pixel, new Vector2(x + pose.Facing * 3f, y - 71f + bobY), null, visorColor, 0f,
+            new Vector2(0.5f, 0.5f), new Vector2(9f, 5f), SpriteEffects.None, 0f);
+
+        // Front leg.
+        batch.Draw(pixel, hipPos, null, primaryColor, frontLegAngle,
+            new Vector2(0.5f, 0f), new Vector2(7f, 34f), SpriteEffects.None, 0f);
+
+        // Aiming arm and pulse rifle (360-degree rotation).
+        batch.Draw(pixel, frontShoulderPos, null, primaryColor, pose.AimAngle,
+            new Vector2(0f, 0.5f), new Vector2(18f, 6f), SpriteEffects.None, 0f);
+        var handPos = frontShoulderPos + new Vector2(MathF.Cos(pose.AimAngle) * 10f, MathF.Sin(pose.AimAngle) * 10f);
+        batch.Draw(pixel, handPos, null, rifleColor, pose.AimAngle,
+            new Vector2(0.12f, 0.5f), new Vector2(36f, 8f), SpriteEffects.None, 0f);
     }
 
     static void DrawGamepadReticle(SpriteBatch batch, Texture2D pixel, float radius, float lastAimX, float lastAimY, float x, float y)
