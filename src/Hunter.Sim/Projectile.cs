@@ -11,4 +11,5 @@ public sealed class Projectile
     public float VX { get; internal set; }
     public float VY { get; internal set; }
     public float Damage { get; internal set; }
+    public WeaponKind Weapon { get; internal set; }
 }

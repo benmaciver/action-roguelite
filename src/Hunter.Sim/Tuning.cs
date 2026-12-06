@@ -41,6 +41,11 @@ public static class Tuning
     public const float PulseSpeed = 2400;
     public const float PulseDamage = 10;
     public const int PulseFireInterval = 6;
+    public const float ShotgunPelletSpeed = 1900;
+    public const float ShotgunPelletDamage = 7;
+    public const int ShotgunFireInterval = 32;
+    public const int ShotgunPelletCount = 6;
+    public const float ShotgunSpreadRad = 0.24f;
     public const float ShotRecoil = 25;
     public const float MuzzleDistance = 50;
     public const int MuzzleFlashTicks = 3;

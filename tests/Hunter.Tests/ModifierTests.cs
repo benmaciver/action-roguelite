@@ -277,13 +277,14 @@ public class ModifierTests
     }
 
     [Fact]
-    public void ModifierCatalog_GetGroup_maps_all_eleven_modifiers()
+    public void ModifierCatalog_GetGroup_maps_all_modifiers()
     {
-        Assert.Equal(11, ModifierCatalog.All.Count);
+        Assert.Equal(12, ModifierCatalog.All.Count);
 
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponDamage));
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponFireRate));
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponProjectileSpeed));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.UnlockShotgun));
 
         Assert.Equal(ModifierGroup.Flow, ModifierCatalog.GetGroup(ModifierKind.FlowGainRate));
         Assert.Equal(ModifierGroup.Flow, ModifierCatalog.GetGroup(ModifierKind.FlowDecayReduction));
