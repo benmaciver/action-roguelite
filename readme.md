@@ -11,5 +11,6 @@ The first milestone is a playable vertical slice targeting Windows and Linux/Ste
 
 ## Current Contents
 
+- [RUNBOOK.md](RUNBOOK.md): Quick-start guide for building, testing, publishing, and playing the game (controls & prerequisites).
 - `GLOSSARY.md`: Shared domain terminology (**Run**, **Flow**, **Wave**, **Upgrade Draft**, **Shield**, **Health**, **Chunk**).
 - `.cursor/`: Project direction decisions and vertical slice specification.
