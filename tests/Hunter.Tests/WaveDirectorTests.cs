@@ -349,7 +349,7 @@ public class WaveDirectorTests
         wSingle.StartWave();
         Assert.NotEmpty(wSingle.PendingSpawns);
         foreach (var p in wSingle.PendingSpawns)
-            Assert.Equal(1.5f * Tuning.TileSize, p.X);
+            Assert.InRange(p.X, Tuning.TileSize, 2f * Tuning.TileSize);
     }
 
     [Fact]
@@ -570,7 +570,7 @@ public class WaveDirectorTests
         w1.StartWave();
         Assert.Equal(2, w1.PendingSpawns.Count);
         var w1Snapshot = w1.PendingSpawns.Select(p => (p.Kind, p.X, p.Y)).ToList();
-        Assert.Equal((EnemyKind.Turret, 1042f, 172f), w1Snapshot[1]);
+        Assert.Equal((EnemyKind.Walker, 1290f, 180f), w1Snapshot[1]);
 
         var w1Repeat = new SimulationWorld(pass1FailMap, pass1Spawn, seed: 2);
         w1Repeat.StartWave();
@@ -639,11 +639,10 @@ public class WaveDirectorTests
     }
 
     [Fact]
-    public void Pass1_placement_accepts_exact_min_distance_column_before_falling_back_to_far_column()
+    public void Room_wide_placement_accepts_exact_min_distance_column_and_samples_far_columns()
     {
         // Hunter at col 1 (x = 90); col 4 center is 270 -> exact distance 180 == MinSpawnDistanceFromHunter.
-        // Cols 18..27 are valid but beyond MaxSpawnDistanceFromHunter (only reachable by Pass 2).
-        // Pass 1 must accept col 4 on the first pass instead of falling through to Pass 2 (10 far cols vs 1).
+        // Cols 18..27 are valid far columns; room-wide sampling should hit both col 4 and far columns.
         var map = TileMap.Parse(new[]
         {
             "..............................",
@@ -653,20 +652,22 @@ public class WaveDirectorTests
         }, out var spawn);
 
         var col4Hits = 0;
-        var totalSpawns = 0;
-        for (var seed = 1; seed <= 15; seed++)
+        var farColHits = 0;
+        for (var seed = 1; seed <= 30; seed++)
         {
             var w = new SimulationWorld(map, spawn, seed);
             w.StartWave();
             foreach (var p in w.PendingSpawns)
             {
-                totalSpawns++;
-                if ((int)MathF.Floor(p.X / Tuning.TileSize) == 4)
+                var col = (int)MathF.Floor(p.X / Tuning.TileSize);
+                if (col == 4)
                     col4Hits++;
+                else if (col >= 18)
+                    farColHits++;
             }
         }
-        Assert.True(col4Hits > totalSpawns / 2,
-            $"Expected Pass 1 to place majority at exact MinSpawnDistanceFromHunter (col 4), got {col4Hits}/{totalSpawns}");
+        Assert.True(col4Hits > 0, $"Expected exact MinSpawnDistanceFromHunter column (col 4) to be accepted, got {col4Hits}");
+        Assert.True(farColHits > col4Hits, $"Expected room-wide sampling to place more spawns in 10 far columns than 1 near column, got far={farColHits}, col4={col4Hits}");
     }
 
     [Fact]
@@ -801,5 +802,34 @@ public class WaveDirectorTests
             }
         }
         Assert.True(checkedAnchor15Room, "Expected at least one generated room with anchorRow < Height - 2");
+    }
+
+    [Fact]
+    public void StartWave_distributes_spawns_across_all_three_chunks_while_respecting_min_distance()
+    {
+        var chunkCounts = new int[RoomGenerator.ChunksPerRoom];
+        var chunkWidthPx = ChunkGenerator.ChunkWidth * Tuning.TileSize;
+
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var room = RoomGenerator.Generate(seed);
+            var w = new SimulationWorld(room.Map, room.Spawn, seed);
+            w.StartWave();
+
+            foreach (var p in w.PendingSpawns)
+            {
+                Assert.True(
+                    MathF.Abs(p.X - w.Hunter.X) >= Tuning.MinSpawnDistanceFromHunter - 1f,
+                    $"spawn at {p.X} is too close to hunter at {w.Hunter.X} (seed {seed})");
+
+                var chunkIndex = Math.Clamp((int)(p.X / chunkWidthPx), 0, RoomGenerator.ChunksPerRoom - 1);
+                chunkCounts[chunkIndex]++;
+            }
+        }
+
+        for (var i = 0; i < RoomGenerator.ChunksPerRoom; i++)
+        {
+            Assert.True(chunkCounts[i] > 0, $"Expected spawns in chunk {i}, got counts [{string.Join(", ", chunkCounts)}]");
+        }
     }
 }

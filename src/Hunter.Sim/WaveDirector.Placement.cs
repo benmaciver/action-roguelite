@@ -14,26 +14,19 @@ internal sealed partial class WaveDirector
             return false;
         }
 
-        var hunterCol = (int)MathF.Floor(hunterX / tileSize);
-        var minOffset = (int)MathF.Ceiling(Tuning.MinSpawnDistanceFromHunter / tileSize);
-        var maxOffset = (int)MathF.Floor(Tuning.MaxSpawnDistanceFromHunter / tileSize);
-
-        // First pass: sample around the hunter within [minOffset, maxOffset]
+        // Uniformly sample across the full room, enforcing minimum distance from the hunter
         for (var attempt = 0; attempt < 32; attempt++)
         {
-            var dir = _rng.Next(2) == 0 ? -1 : 1;
-            var dist = _rng.Next(minOffset, maxOffset + 1);
-            var col = Math.Clamp(hunterCol + dir * dist, minCol, maxCol);
+            var col = _rng.Next(minCol, maxCol + 1);
             if (MathF.Abs((col + 0.5f) * tileSize - hunterX) < Tuning.MinSpawnDistanceFromHunter)
                 continue;
             if (TryPlaceAtColumn(kind, col, out x, out y))
                 return true;
         }
 
-        // Fallback pass: scan columns at least MinSpawnDistanceFromHunter away
-        for (var attempt = 0; attempt < 32; attempt++)
+        // Fallback pass: linear scan of columns at least MinSpawnDistanceFromHunter away
+        for (var col = minCol; col <= maxCol; col++)
         {
-            var col = _rng.Next(minCol, maxCol + 1);
             if (MathF.Abs((col + 0.5f) * tileSize - hunterX) < Tuning.MinSpawnDistanceFromHunter)
                 continue;
             if (TryPlaceAtColumn(kind, col, out x, out y))
