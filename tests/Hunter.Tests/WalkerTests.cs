@@ -618,4 +618,32 @@ public class WalkerTests
         var jumpHeight = floorY - minY;
         Assert.InRange(jumpHeight, 440f, 470f);
     }
+
+    [Fact]
+    public void Walker_jumps_onto_floating_solid_platform_blocking_head()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "......@.........",
+            ".....####.......",
+            "................",
+            "################");
+        w.Run(20, Idle);
+        var floorY = 5f * Tuning.TileSize;
+        var walker = w.SpawnWalker(11 * Tuning.TileSize, floorY);
+
+        var landedOnPlatform = false;
+        for (var i = 0; i < 180; i++)
+        {
+            w.Tick(Idle);
+            if (walker.Grounded && walker.Y <= 3f * Tuning.TileSize + 0.01f)
+            {
+                landedOnPlatform = true;
+                break;
+            }
+        }
+
+        Assert.True(landedOnPlatform, $"walker should jump onto floating solid platform; ended at ({walker.X}, {walker.Y}), grounded={walker.Grounded}");
+    }
 }

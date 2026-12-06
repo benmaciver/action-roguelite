@@ -143,14 +143,18 @@ public sealed partial class SimulationWorld
         var footRow = (int)Math.Floor((enemy.Y - Eps) / tileSize);
         var enemyRows = (int)Math.Ceiling((enemy.Height - Eps) / tileSize);
 
-        var obstacleRows = 0;
-        while (obstacleRows <= 2 && _map[aheadCol, footRow - obstacleRows] == Tile.Solid)
-            obstacleRows++;
-
-        if (obstacleRows is 0 or > 2)
+        var obstacleTop = 0;
+        while (obstacleTop < enemyRows && _map[aheadCol, footRow - obstacleTop] != Tile.Solid)
+            obstacleTop++;
+        if (obstacleTop >= enemyRows)
             return false;
 
-        var topClearStart = footRow - obstacleRows;
+        while (obstacleTop <= 2 && _map[aheadCol, footRow - obstacleTop] == Tile.Solid)
+            obstacleTop++;
+        if (obstacleTop > 2)
+            return false;
+
+        var topClearStart = footRow - obstacleTop;
         var topClearEnd = topClearStart - enemyRows + 1;
         var curColStart = (int)Math.Floor((enemy.X - halfW + Eps) / tileSize);
         var curColEnd = (int)Math.Floor((enemy.X + halfW - Eps) / tileSize);
