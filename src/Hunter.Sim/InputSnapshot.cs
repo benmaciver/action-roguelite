@@ -10,4 +10,10 @@ public struct InputSnapshot
     /// <summary>Aim vector (canvas space, from hunter). Zero means unaimed.</summary>
     public float AimX, AimY;
     public bool Fire;
+    /// <summary>Direct weapon slot selection (1..4 when held, 0 when none).</summary>
+    public int WeaponSlot;
+    /// <summary>Mouse scroll wheel delta for weapon cycling (+1 next, -1 previous, 0 none).</summary>
+    public int WeaponScrollDelta;
+    /// <summary>True when gamepad weapon-cycle button (Y) is held.</summary>
+    public bool CycleWeaponHeld;
 }

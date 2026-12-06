@@ -4,8 +4,83 @@ public sealed partial class SimulationWorld
 {
     readonly record struct ProjectileStep(Segment Segment, bool HitSolid, float HitX, float HitY, float MaxT);
 
+    /// <summary>Returns true when the given Weapon has been unlocked in this Run.</summary>
+    public bool IsWeaponUnlocked(WeaponKind kind) =>
+        (uint)kind < (uint)_unlockedWeapons.Length && _unlockedWeapons[(int)kind];
+
+    /// <summary>Unlocks the given Weapon and equips it immediately if it was newly unlocked.</summary>
+    public bool UnlockWeapon(WeaponKind kind)
+    {
+        if ((uint)kind >= (uint)_unlockedWeapons.Length || _unlockedWeapons[(int)kind])
+            return false;
+
+        _unlockedWeapons[(int)kind] = true;
+        ActiveWeapon = kind;
+        RefreshWeaponSlots();
+        return true;
+    }
+
+    void RefreshWeaponSlots()
+    {
+        for (var i = 0; i < WeaponCatalog.All.Length; i++)
+        {
+            var kind = WeaponCatalog.All[i];
+            _weaponSlots[i] = new WeaponSlotState(
+                i + 1,
+                kind,
+                WeaponCatalog.GetName(kind),
+                _unlockedWeapons[i],
+                ActiveWeapon == kind);
+        }
+    }
+
+    void UpdateWeaponSelection(InputSnapshot input)
+    {
+        if (input.WeaponSlot != 0 && input.WeaponSlot != _prevWeaponSlot)
+        {
+            var index = input.WeaponSlot - 1;
+            if ((uint)index < (uint)WeaponCatalog.All.Length)
+                EquipIfUnlocked(WeaponCatalog.All[index]);
+        }
+        else if (input.WeaponScrollDelta != 0)
+        {
+            CycleUnlockedWeapon(Math.Sign(input.WeaponScrollDelta));
+        }
+        else if (input.CycleWeaponHeld && !_prevCycleWeaponHeld)
+        {
+            CycleUnlockedWeapon(1);
+        }
+
+        _prevWeaponSlot = input.WeaponSlot;
+        _prevCycleWeaponHeld = input.CycleWeaponHeld;
+    }
+
+    void EquipIfUnlocked(WeaponKind target)
+    {
+        if (!IsWeaponUnlocked(target) || ActiveWeapon == target) return;
+        ActiveWeapon = target;
+        RefreshWeaponSlots();
+    }
+
+    void CycleUnlockedWeapon(int step)
+    {
+        var count = WeaponCatalog.All.Length;
+        var current = (int)ActiveWeapon;
+        for (var i = 1; i <= count; i++)
+        {
+            var next = ((current + i * step) % count + count) % count;
+            var candidate = WeaponCatalog.All[next];
+            if (IsWeaponUnlocked(candidate))
+            {
+                EquipIfUnlocked(candidate);
+                return;
+            }
+        }
+    }
+
     void UpdateCombat(InputSnapshot input)
     {
+        UpdateWeaponSelection(input);
         UpdateProjectiles();
         UpdateEnemyProjectiles();
         UpdateWeapon(input);

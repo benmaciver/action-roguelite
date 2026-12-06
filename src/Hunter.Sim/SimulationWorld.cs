@@ -18,11 +18,13 @@ public sealed partial class SimulationWorld
     readonly Random _rng;
     readonly Dictionary<ModifierKind, int> _modifiers = new();
     readonly List<ModifierKind> _draftChoices = new(3);
-    int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown;
+    int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown, _prevWeaponSlot;
     readonly Projectile[] _projectiles = CreatePool();
     readonly Projectile[] _enemyProjectiles = CreatePool();
+    readonly bool[] _unlockedWeapons = new bool[WeaponCatalog.All.Length];
+    readonly WeaponSlotState[] _weaponSlots = new WeaponSlotState[WeaponCatalog.All.Length];
     readonly List<Enemy> _enemies = new();
-    bool _prevJumpHeld;
+    bool _prevJumpHeld, _prevCycleWeaponHeld;
     int _sinceHit = int.MaxValue / 2, _invuln;
     (float X, float Y) _safe;
 
@@ -53,6 +55,12 @@ public sealed partial class SimulationWorld
     /// <summary>The fixed enemy projectile pool (active and free slots).</summary>
     public IReadOnlyList<Projectile> EnemyProjectiles => _enemyProjectiles;
     public int ShotsFired { get; private set; }
+    /// <summary>Currently equipped Weapon.</summary>
+    public WeaponKind ActiveWeapon { get; private set; } = WeaponKind.PulseRifle;
+    /// <summary>Display name of the currently equipped Weapon.</summary>
+    public string ActiveWeaponName => WeaponCatalog.GetName(ActiveWeapon);
+    /// <summary>Ordered 1..4 Weapon slot states for HUD rendering.</summary>
+    public IReadOnlyList<WeaponSlotState> WeaponSlots => _weaponSlots;
     /// <summary>Ticks of muzzle flash remaining; MuzzleX/MuzzleY is where it is drawn.</summary>
     public int MuzzleFlashTicks { get; private set; }
     public float MuzzleX { get; private set; }
@@ -97,6 +105,8 @@ public sealed partial class SimulationWorld
         PortalPosition = portal ?? ((map.Width - 1.5f) * Tuning.TileSize, spawn.Y);
         Hunter.X = Hunter.PrevX = spawn.X;
         Hunter.Y = Hunter.PrevY = spawn.Y;
+        _unlockedWeapons[(int)WeaponKind.PulseRifle] = true;
+        RefreshWeaponSlots();
     }
 
     public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed, Difficulty);

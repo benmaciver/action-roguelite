@@ -87,9 +87,45 @@ internal static class GameOverlays
 
         PixelFont.DrawString(batch, pixel, $"WAVE {world.WaveNumber}   TIME {FormatTime(world.SurvivalTimeSeconds)}",
             HudMarginX, 98, 3, Color.White * 0.85f);
+        DrawWeaponHud(batch, pixel, world);
         if (world.IsPortalOpen)
             PixelFont.DrawCentered(batch, pixel, "EXIT PORTAL OPEN - HEAD RIGHT", CanvasViewport.CanvasWidth / 2, 46, 3, new Color(120, 240, 255));
         PixelFont.DrawString(batch, pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
+    }
+
+    static void DrawWeaponHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
+    {
+        PixelFont.DrawString(batch, pixel, $"WEAPON: {world.ActiveWeaponName}", HudMarginX, 128, 3, new Color(110, 230, 255));
+
+        const int slotY = 158;
+        const int slotWidth = 66;
+        const int slotHeight = 32;
+        const int slotGap = 10;
+        var slots = world.WeaponSlots;
+        for (var i = 0; i < slots.Count; i++)
+        {
+            var slot = slots[i];
+            var x = HudMarginX + i * (slotWidth + slotGap);
+            var bgColor = slot.Equipped
+                ? new Color(36, 72, 98)
+                : slot.Unlocked
+                    ? new Color(26, 32, 48)
+                    : new Color(14, 16, 26);
+            var borderColor = slot.Equipped
+                ? new Color(110, 230, 255)
+                : slot.Unlocked
+                    ? new Color(110, 130, 165)
+                    : new Color(45, 50, 70);
+            var textColor = slot.Equipped
+                ? Color.White
+                : slot.Unlocked
+                    ? Color.White * 0.8f
+                    : Color.White * 0.28f;
+
+            batch.Draw(pixel, new Rectangle(x - 2, slotY - 2, slotWidth + 4, slotHeight + 4), borderColor);
+            batch.Draw(pixel, new Rectangle(x, slotY, slotWidth, slotHeight), bgColor);
+            PixelFont.DrawCentered(batch, pixel, $"[{slot.SlotNumber}]", x + slotWidth / 2, slotY + 6, 3, textColor);
+        }
     }
 
     static void DrawHitVignette(SpriteBatch batch, Texture2D pixel, int hitFxTicks)
