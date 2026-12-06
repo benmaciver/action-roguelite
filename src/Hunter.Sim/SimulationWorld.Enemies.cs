@@ -90,9 +90,14 @@ public sealed partial class SimulationWorld
 
         if (enemy.Grounded && dir != 0f && IsLethalDropAhead(enemy, dir, maxSpeed * Tuning.Dt))
         {
-            targetVx = 0f;
-            if (enemy.VX * dir > 0f)
-                enemy.VX = 0f;
+            if (CanJumpGapAhead(enemy, dir, maxSpeed))
+                enemy.VY = -Tuning.GroundEnemyJumpSpeed;
+            else
+            {
+                targetVx = 0f;
+                if (enemy.VX * dir > 0f)
+                    enemy.VX = 0f;
+            }
         }
 
         enemy.VX = Approach(enemy.VX, targetVx, accel * Tuning.Dt);
@@ -133,6 +138,29 @@ public sealed partial class SimulationWorld
                 return false;
         }
         return true;
+    }
+
+    bool CanJumpGapAhead(Enemy enemy, float dir, float maxSpeed)
+    {
+        var tileSize = Tuning.TileSize;
+        var airTime = 2f * Tuning.GroundEnemyJumpSpeed / Tuning.Gravity;
+        var maxJumpCols = (int)MathF.Floor(maxSpeed * airTime * 0.75f / tileSize);
+        var startCol = (int)Math.Floor((enemy.X + dir * (enemy.Width / 2f + maxSpeed * Tuning.Dt)) / tileSize);
+        var floorRow = (int)Math.Floor((enemy.Y + Eps) / tileSize);
+        var step = (int)dir;
+
+        for (var offset = 1; offset <= maxJumpCols; offset++)
+        {
+            var col = startCol + offset * step;
+            if (col < 0 || col >= _map.Width) return false;
+            for (var row = floorRow; row < _map.Height; row++)
+            {
+                var tile = _map[col, row];
+                if (tile == Tile.Solid || tile == Tile.OneWay)
+                    return true;
+            }
+        }
+        return false;
     }
 
     bool CanJumpObstacleAhead(Enemy enemy, float dir)

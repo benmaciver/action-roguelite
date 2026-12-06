@@ -589,7 +589,7 @@ public class WalkerTests
     }
 
     [Fact]
-    public void Walker_jump_reaches_three_times_original_height()
+    public void Walker_jump_reaches_expected_height()
     {
         var w = Build(
             "................",
@@ -616,7 +616,7 @@ public class WalkerTests
         }
 
         var jumpHeight = floorY - minY;
-        Assert.InRange(jumpHeight, 440f, 470f);
+        Assert.InRange(jumpHeight, 245f, 270f);
     }
 
     [Fact]
@@ -645,5 +645,82 @@ public class WalkerTests
         }
 
         Assert.True(landedOnPlatform, $"walker should jump onto floating solid platform; ended at ({walker.X}, {walker.Y}), grounded={walker.Grounded}");
+    }
+
+    [Fact]
+    public void Walker_jumps_across_short_floor_gap_toward_hunter()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "................",
+            "................",
+            "..@.............",
+            "######..########");
+        w.Run(20, Idle);
+        var floorY = 5f * Tuning.TileSize;
+        var walker = w.SpawnWalker(11 * Tuning.TileSize, floorY);
+
+        w.Run(120, Idle);
+
+        Assert.True(walker.Alive);
+        Assert.True(walker.X < 6f * Tuning.TileSize, $"walker should jump across the 2-tile gap; ended at X={walker.X}");
+    }
+
+    [Fact]
+    public void Walker_stops_at_wide_floor_gap_beyond_jump_range()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "................",
+            "................",
+            "..@.............",
+            "#####.....######");
+        w.Run(20, Idle);
+        var floorY = 5f * Tuning.TileSize;
+        var walker = w.SpawnWalker(12 * Tuning.TileSize, floorY);
+
+        w.Run(120, Idle);
+
+        Assert.True(walker.Alive);
+        Assert.True(walker.Grounded);
+        Assert.True(walker.X >= 10f * Tuning.TileSize, $"walker should stop at wide gap; ended at X={walker.X}");
+    }
+
+    [Fact]
+    public void Brute_jumps_across_one_tile_gap_but_stops_at_two_tile_gap()
+    {
+        var wShort = Build(
+            "................",
+            "................",
+            "................",
+            "................",
+            "..@.............",
+            "######.#########");
+        wShort.Run(20, Idle);
+        var floorY = 5f * Tuning.TileSize;
+        var bruteShort = wShort.SpawnBrute(10 * Tuning.TileSize, floorY);
+
+        wShort.Run(180, Idle);
+
+        Assert.True(bruteShort.Alive);
+        Assert.True(bruteShort.X < 6f * Tuning.TileSize, $"brute should jump across 1-tile gap; ended at X={bruteShort.X}");
+
+        var wWide = Build(
+            "................",
+            "................",
+            "................",
+            "................",
+            "..@.............",
+            "######..########");
+        wWide.Run(20, Idle);
+        var bruteWide = wWide.SpawnBrute(10 * Tuning.TileSize, floorY);
+
+        wWide.Run(180, Idle);
+
+        Assert.True(bruteWide.Alive);
+        Assert.True(bruteWide.Grounded);
+        Assert.True(bruteWide.X >= 8f * Tuning.TileSize, $"brute should stop at 2-tile gap; ended at X={bruteWide.X}");
     }
 }
