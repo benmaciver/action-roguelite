@@ -109,8 +109,8 @@ public class UpgradeDraftTests
         {
             w.Tick(new InputSnapshot
             {
-                MoveX = 1,
-                JumpHeld = tick % 30 < 15,
+                MoveX = w.Hunter.X < w.PortalPosition.X ? 1 : -1,
+                JumpHeld = tick % 16 < 8,
             });
         }
 

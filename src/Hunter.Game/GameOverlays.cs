@@ -285,17 +285,18 @@ internal static class GameOverlays
 
     static (string Title, string Description) GetModifierText(ModifierKind kind) => kind switch
     {
-        ModifierKind.WeaponDamage => ("OVERCHARGE", "20% SHOT DAMAGE"),
-        ModifierKind.WeaponFireRate => ("RAPID CYCLER", "25% FIRE RATE"),
-        ModifierKind.WeaponProjectileSpeed => ("ACCELERATOR", "25% SHOT SPEED"),
-        ModifierKind.FlowGainRate => ("MOMENTUM", "30% FLOW GAIN"),
-        ModifierKind.FlowDecayReduction => ("INERTIA", "30% LESS DECAY"),
+        ModifierKind.WeaponDamage => ("OVERCHARGE", "10% SHOT DAMAGE"),
+        ModifierKind.WeaponFireRate => ("RAPID CYCLER", "12.5% FIRE RATE"),
+        ModifierKind.WeaponProjectileSpeed => ("ACCELERATOR", "12.5% SHOT SPEED"),
+        ModifierKind.FlowGainRate => ("MOMENTUM", "15% FLOW GAIN"),
+        ModifierKind.FlowDecayReduction => ("INERTIA", "15% LESS DECAY"),
         ModifierKind.FlowMaxBonus => ("PEAK SURGE", "MAX FLOW BONUS"),
-        ModifierKind.ShieldRecharge => ("CAPACITOR", "35% SHIELD REGEN"),
-        ModifierKind.ShieldCapacity => ("AEGIS CELL", "25 MAX SHIELD"),
-        ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "15 HP PER WAVE"),
+        ModifierKind.ShieldRecharge => ("CAPACITOR", "17.5% SHIELD REGEN"),
+        ModifierKind.ShieldCapacity => ("AEGIS CELL", "12.5 MAX SHIELD"),
+        ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "7.5 HP PER WAVE"),
+        ModifierKind.HealthCapacity => ("VITALITY CORE", "12.5 MAX HEALTH"),
         ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
-        ModifierKind.DoubleJumpHeight => ("JET BOOTS", "15% DOUBLE JUMP"),
+        ModifierKind.DoubleJumpHeight => ("JET BOOTS", "7.5% DOUBLE JUMP"),
         ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
         _ => ("MODIFIER", "STACKABLE BONUS"),
     };

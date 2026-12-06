@@ -47,12 +47,21 @@ public class ModifierTests
         twoW.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
         var twoShots = twoW.ShotsFired - twoStart;
 
+        twoW.ApplyModifier(ModifierKind.WeaponFireRate);
+        var threeStart = twoW.ShotsFired;
+        twoW.Run(Tuning.PulseFireInterval * 10, new InputSnapshot { Fire = true, AimX = 1 });
+        var threeShots = twoW.ShotsFired - threeStart;
+
+        Assert.Equal(11f, oneProj.Damage, 0.01f);
+        Assert.Equal(12f, twoProj.Damage, 0.01f);
         Assert.True(oneProj.Damage > baseProj.Damage);
         Assert.True(twoProj.Damage > oneProj.Damage);
 
         Assert.True(oneShots > baseShots);
-        Assert.True(twoShots > oneShots);
+        Assert.True(twoShots >= oneShots);
+        Assert.True(threeShots > oneShots);
 
+        Assert.Equal(2700f, oneProj.VX, 0.01f);
         Assert.Equal(Tuning.PulseSpeed * (1f + Tuning.WeaponProjectileSpeedPerStack), oneProj.VX, 0.01f);
         Assert.True(oneProj.VX > baseSpeed);
         Assert.True(twoProj.VX > oneProj.VX);
@@ -76,7 +85,7 @@ public class ModifierTests
         Assert.True(gain1.Hunter.Flow > gain0.Hunter.Flow);
         Assert.True(gain2.Hunter.Flow > gain1.Hunter.Flow);
         Assert.Equal(
-            gain0.Hunter.Flow * (1f + Tuning.FlowGainRatePerStack),
+            gain0.Hunter.Flow * 1.15f,
             gain1.Hunter.Flow,
             0.0001f);
 
@@ -88,7 +97,7 @@ public class ModifierTests
         var beforeAir = airGain.Hunter.Flow;
         airGain.Tick(Idle);
         Assert.Equal(
-            Tuning.FlowAirGainPerSecond * (1f + Tuning.FlowGainRatePerStack) * Tuning.Dt,
+            0.20f * 1.15f * Tuning.Dt,
             airGain.Hunter.Flow - beforeAir,
             0.0001f);
 
@@ -103,6 +112,9 @@ public class ModifierTests
         dec0.Run(120, Right);
         dec1.Run(120, Right);
         dec2.Run(120, Right);
+        dec0.Run(10, Idle); // decelerate to zero before measuring pure decay
+        dec1.Run(10, Idle);
+        dec2.Run(10, Idle);
         var f0Before = dec0.Hunter.Flow;
         var f1Before = dec1.Hunter.Flow;
         var f2Before = dec2.Hunter.Flow;
@@ -114,6 +126,7 @@ public class ModifierTests
         var loss0 = f0Before - dec0.Hunter.Flow;
         var loss1 = f1Before - dec1.Hunter.Flow;
         var loss2 = f2Before - dec2.Hunter.Flow;
+        Assert.Equal(loss0 * 0.85f, loss1, 0.0001f);
         Assert.True(loss1 < loss0);
         Assert.True(loss2 < loss1);
 
@@ -136,12 +149,12 @@ public class ModifierTests
         var max0 = MeasureAtMaxFlow(0);
         var max1 = MeasureAtMaxFlow(1);
         var max2 = MeasureAtMaxFlow(2);
-        var expectedDmg1 = Tuning.PulseDamage * (1f + Tuning.FlowDamageBonus + Tuning.FlowMaxDamageBonusPerStack);
-        Assert.Equal(expectedDmg1, max1.dmg, 0.01f);
+        Assert.Equal(16.25f, max1.dmg, 0.01f);
+        Assert.Equal(17.50f, max2.dmg, 0.01f);
         Assert.True(max1.dmg > max0.dmg);
         Assert.True(max2.dmg > max1.dmg);
-        Assert.True(max1.shots > max0.shots);
-        Assert.Equal(max1.shots, max2.shots);
+        Assert.True(max1.shots >= max0.shots);
+        Assert.True(max2.shots > max1.shots);
     }
 
     [Fact]
@@ -155,7 +168,8 @@ public class ModifierTests
         cap2.ApplyModifier(ModifierKind.ShieldCapacity);
         cap2.ApplyModifier(ModifierKind.ShieldCapacity);
 
-        Assert.Equal(Tuning.MaxShield + Tuning.ShieldCapacityPerStack, cap1.MaxShield, 0.01f);
+        Assert.Equal(62.5f, cap1.MaxShield, 0.01f);
+        Assert.Equal(75.0f, cap2.MaxShield, 0.01f);
         Assert.True(cap1.Hunter.Shield > cap0.Hunter.Shield);
         Assert.True(cap2.Hunter.Shield > cap1.Hunter.Shield);
         Assert.Equal(cap1.MaxShield, cap1.Hunter.Shield);
@@ -175,7 +189,7 @@ public class ModifierTests
         var rec0 = MeasureShieldRecharge(0);
         var rec1 = MeasureShieldRecharge(1);
         var rec2 = MeasureShieldRecharge(2);
-        Assert.Equal(rec0 * (1f + Tuning.ShieldRechargePerStack), rec1, 0.01f);
+        Assert.Equal(rec0 * 1.175f, rec1, 0.01f);
         Assert.True(rec1 > rec0);
         Assert.True(rec2 > rec1);
 
@@ -220,7 +234,8 @@ public class ModifierTests
         var heal1 = MeasureWaveClearHeal(1);
         var heal2 = MeasureWaveClearHeal(2);
         Assert.Equal(0f, heal0);
-        Assert.Equal(Tuning.HealthRestorePerStack, heal1, 0.01f);
+        Assert.Equal(7.5f, heal1, 0.01f);
+        Assert.Equal(15.0f, heal2, 0.01f);
         Assert.True(heal2 > heal1);
     }
 
@@ -242,6 +257,7 @@ public class ModifierTests
         var dj0 = MeasureDoubleJumpVy(0);
         var dj1 = MeasureDoubleJumpVy(1);
         var dj2 = MeasureDoubleJumpVy(2);
+        Assert.Equal(950f * 1.075f - Tuning.Gravity * Tuning.Dt, dj1, 0.1f);
         Assert.True(dj1 > dj0);
         Assert.True(dj2 > dj1);
 
@@ -279,7 +295,7 @@ public class ModifierTests
     [Fact]
     public void ModifierCatalog_GetGroup_maps_all_modifiers()
     {
-        Assert.Equal(12, ModifierCatalog.All.Count);
+        Assert.Equal(13, ModifierCatalog.All.Count);
 
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponDamage));
         Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.WeaponFireRate));
@@ -293,10 +309,85 @@ public class ModifierTests
         Assert.Equal(ModifierGroup.Survival, ModifierCatalog.GetGroup(ModifierKind.ShieldRecharge));
         Assert.Equal(ModifierGroup.Survival, ModifierCatalog.GetGroup(ModifierKind.ShieldCapacity));
         Assert.Equal(ModifierGroup.Survival, ModifierCatalog.GetGroup(ModifierKind.HealthRestoreOnWaveClear));
+        Assert.Equal(ModifierGroup.Survival, ModifierCatalog.GetGroup(ModifierKind.HealthCapacity));
 
         Assert.Equal(ModifierGroup.Mobility, ModifierCatalog.GetGroup(ModifierKind.WallKickResetWindow));
         Assert.Equal(ModifierGroup.Mobility, ModifierCatalog.GetGroup(ModifierKind.DoubleJumpHeight));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => ModifierCatalog.GetGroup((ModifierKind)999));
+    }
+
+    [Fact]
+    public void MaxFlow_remains_fixed_at_one_regardless_of_modifier_stacks()
+    {
+        var w = Build(Flat);
+        for (var i = 0; i < 3; i++)
+        {
+            w.ApplyModifier(ModifierKind.FlowGainRate);
+            w.ApplyModifier(ModifierKind.FlowDecayReduction);
+            w.ApplyModifier(ModifierKind.FlowMaxBonus);
+        }
+
+        Assert.Equal(1.0f, w.MaxFlow);
+        for (var i = 0; i < 600 && !w.Hunter.IsMaxFlow; i++)
+            w.Tick((i / 40) % 2 == 0 ? Right : Left);
+        Assert.True(w.Hunter.IsMaxFlow);
+        Assert.Equal(1.0f, w.Hunter.Flow, 0.0001f);
+    }
+
+    [Fact]
+    public void HealthCapacity_increases_max_health_heals_immediately_and_wave_clear_clamps_to_new_max()
+    {
+        var full = Build(Flat);
+        full.ApplyModifier(ModifierKind.HealthCapacity);
+        Assert.Equal(112.5f, full.MaxHealth, 0.01f);
+        Assert.Equal(112.5f, full.Hunter.Health, 0.01f);
+
+        full.ApplyModifier(ModifierKind.HealthCapacity);
+        Assert.Equal(125.0f, full.MaxHealth, 0.01f);
+        Assert.Equal(125.0f, full.Hunter.Health, 0.01f);
+
+        // Damaged hunter gets +12.5 immediate heal without exceeding new MaxHealth
+        var damaged = Build(Flat);
+        damaged.DamageHunter(Tuning.MaxShield + 50f);
+        Assert.Equal(50f, damaged.Hunter.Health, 0.01f);
+        damaged.ApplyModifier(ModifierKind.HealthCapacity);
+        Assert.Equal(112.5f, damaged.MaxHealth, 0.01f);
+        Assert.Equal(62.5f, damaged.Hunter.Health, 0.01f);
+
+        // Wave-clear heal clamps to MaxHealth (112.5), not base Tuning.MaxHealth (100)
+        var waveHeal = Build(Flat);
+        waveHeal.ApplyModifier(ModifierKind.HealthCapacity);
+        waveHeal.ApplyModifier(ModifierKind.HealthRestoreOnWaveClear);
+        waveHeal.DamageHunter(Tuning.MaxShield + 10.5f); // 112.5 - 10.5 = 102.0
+        Assert.Equal(102.0f, waveHeal.Hunter.Health, 0.01f);
+
+        waveHeal.StartWave();
+        for (var tick = 0; tick < 3600 && !waveHeal.IsWaveCleared; tick++)
+        {
+            var input = Idle;
+            if (waveHeal.Enemies.Count > 0)
+            {
+                var target = waveHeal.Enemies[0];
+                var dx = target.X - waveHeal.Hunter.X;
+                var dy = (target.Y - target.Height / 2f) - (waveHeal.Hunter.Y - Tuning.HunterHeight / 2f);
+                var len = MathF.Sqrt(dx * dx + dy * dy);
+                if (len > 0.001f)
+                {
+                    input = new InputSnapshot
+                    {
+                        MoveX = MathF.Abs(dx) > 40f ? MathF.Sign(dx) : 0f,
+                        JumpHeld = target.Y < waveHeal.Hunter.Y - 60f && tick % 20 == 0,
+                        AimX = dx / len,
+                        AimY = dy / len,
+                        Fire = true,
+                    };
+                }
+            }
+            waveHeal.Tick(input);
+        }
+
+        Assert.True(waveHeal.IsWaveCleared);
+        Assert.Equal(109.5f, waveHeal.Hunter.Health, 0.01f);
     }
 }

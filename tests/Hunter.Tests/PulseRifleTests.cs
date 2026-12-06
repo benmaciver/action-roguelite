@@ -304,7 +304,7 @@ public class PulseRifleTests
         w.Run(20, Idle);
         w.Run(2, Right);
         w.Run(10, Idle); // Hunter.X ~ 96.7, muzzleX ~ 146.7
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 8; i++)
             w.ApplyModifier(ModifierKind.WeaponProjectileSpeed); // 80 px/tick: tick 2 -> ~226.7, tick 3 -> ~306.7 (crosses wall at 240..300)
 
         var turret = w.SpawnTurret(322f, 3 * Tuning.TileSize); // left edge at 300, right behind wall [240..300]
