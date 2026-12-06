@@ -10,6 +10,7 @@ public sealed class ActionInput
     readonly InputRouter _router = new();
     int _prevMouseX;
     int _prevMouseY;
+    int _prevScrollWheel;
     bool _hasMouseSample;
 
     public InputDeviceKind ActiveDevice => _router.ActiveDevice;
@@ -22,8 +23,11 @@ public sealed class ActionInput
         var gamepad = GamePad.GetState(PlayerIndex.One);
 
         var mouseMoved = _hasMouseSample && (mouse.X != _prevMouseX || mouse.Y != _prevMouseY);
+        var scrollDelta = _hasMouseSample ? mouse.ScrollWheelValue - _prevScrollWheel : 0;
+        var weaponScroll = scrollDelta < 0 ? 1 : scrollDelta > 0 ? -1 : 0;
         _prevMouseX = mouse.X;
         _prevMouseY = mouse.Y;
+        _prevScrollWheel = mouse.ScrollWheelValue;
         _hasMouseSample = true;
 
         var kbMove = 0f;
@@ -32,12 +36,15 @@ public sealed class ActionInput
         var kbDown = keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down);
         var kbJump = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up);
         var kbFire = mouse.LeftButton == ButtonState.Pressed;
-        var kbMouseActive = kbMove != 0f || kbDown || kbJump || kbFire || mouseMoved || mouse.RightButton == ButtonState.Pressed;
+        var weaponSlot = SampleWeaponSlot(keyboard);
+        var kbMouseActive = kbMove != 0f || kbDown || kbJump || kbFire || mouseMoved ||
+            mouse.RightButton == ButtonState.Pressed || weaponSlot != 0 || weaponScroll != 0;
 
         var padMove = 0f;
         var padDown = false;
         var padJump = false;
         var padFire = false;
+        var padCycleWeapon = false;
         var stickAimX = 0f;
         var stickAimY = 0f;
         var gamepadActive = false;
@@ -53,12 +60,13 @@ public sealed class ActionInput
             padDown = leftStick.Y < -0.5f || gamepad.DPad.Down == ButtonState.Pressed;
             padJump = gamepad.Buttons.A == ButtonState.Pressed || gamepad.Buttons.LeftShoulder == ButtonState.Pressed;
             padFire = gamepad.Triggers.Right > 0.25f || gamepad.Buttons.RightShoulder == ButtonState.Pressed || gamepad.Buttons.X == ButtonState.Pressed;
+            padCycleWeapon = gamepad.Buttons.Y == ButtonState.Pressed;
 
             stickAimX = rightStick.X;
             stickAimY = -rightStick.Y; // MonoGame ThumbSticks.Y is +up; world/screen Y is +down.
 
             var rightStickActive = rightStick.X * rightStick.X + rightStick.Y * rightStick.Y >= InputRouter.StickDeadzone * InputRouter.StickDeadzone;
-            gamepadActive = padMove != 0f || padDown || padJump || padFire || rightStickActive;
+            gamepadActive = padMove != 0f || padDown || padJump || padFire || padCycleWeapon || rightStickActive;
         }
 
         var (canvasX, canvasY) = view.WindowToCanvas(mouse.X, mouse.Y);
@@ -79,6 +87,18 @@ public sealed class ActionInput
             Fire = kbFire || padFire,
             AimX = aimX,
             AimY = aimY,
+            WeaponSlot = weaponSlot,
+            WeaponScrollDelta = weaponScroll,
+            CycleWeaponHeld = padCycleWeapon,
         };
+    }
+
+    static int SampleWeaponSlot(KeyboardState keyboard)
+    {
+        if (keyboard.IsKeyDown(Keys.D1) || keyboard.IsKeyDown(Keys.NumPad1)) return 1;
+        if (keyboard.IsKeyDown(Keys.D2) || keyboard.IsKeyDown(Keys.NumPad2)) return 2;
+        if (keyboard.IsKeyDown(Keys.D3) || keyboard.IsKeyDown(Keys.NumPad3)) return 3;
+        if (keyboard.IsKeyDown(Keys.D4) || keyboard.IsKeyDown(Keys.NumPad4)) return 4;
+        return 0;
     }
 }
