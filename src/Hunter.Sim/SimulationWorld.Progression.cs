@@ -19,6 +19,8 @@ public sealed partial class SimulationWorld
         _modifiers[kind] = GetModifierStacks(kind) + 1;
         if (kind == ModifierKind.ShieldCapacity)
             Hunter.Shield = Math.Min(MaxShield, Hunter.Shield + Tuning.ShieldCapacityPerStack);
+        else if (kind == ModifierKind.UnlockGrenadeLauncher)
+            UnlockWeapon(WeaponKind.GrenadeLauncher);
     }
 
     /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
@@ -132,10 +134,16 @@ public sealed partial class SimulationWorld
             EnterPortal();
     }
 
+    bool IsModifierOfferable(ModifierKind kind) => kind switch
+    {
+        ModifierKind.UnlockGrenadeLauncher => !IsWeaponUnlocked(WeaponKind.GrenadeLauncher),
+        _ => true,
+    };
+
     void OpenDraft()
     {
         _draftChoices.Clear();
-        var pool = ModifierCatalog.All.ToArray();
+        var pool = ModifierCatalog.All.Where(IsModifierOfferable).ToArray();
         for (var i = 0; i < 3; i++)
         {
             var swap = _rng.Next(i, pool.Length);
@@ -168,6 +176,7 @@ public sealed partial class SimulationWorld
         _safe = nextRoom.Spawn;
 
         _enemies.Clear();
+        _blastEffects.Clear();
         foreach (var proj in _projectiles) proj.Active = false;
         foreach (var proj in _enemyProjectiles) proj.Active = false;
 

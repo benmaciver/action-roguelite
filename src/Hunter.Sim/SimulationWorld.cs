@@ -21,6 +21,7 @@ public sealed partial class SimulationWorld
     int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown, _prevWeaponSlot;
     readonly Projectile[] _projectiles = CreatePool();
     readonly Projectile[] _enemyProjectiles = CreatePool();
+    readonly List<BlastEffect> _blastEffects = new();
     readonly bool[] _unlockedWeapons = new bool[WeaponCatalog.All.Length];
     readonly WeaponSlotState[] _weaponSlots = new WeaponSlotState[WeaponCatalog.All.Length];
     readonly List<Enemy> _enemies = new();
@@ -54,6 +55,8 @@ public sealed partial class SimulationWorld
     public IReadOnlyList<Projectile> Projectiles => _projectiles;
     /// <summary>The fixed enemy projectile pool (active and free slots).</summary>
     public IReadOnlyList<Projectile> EnemyProjectiles => _enemyProjectiles;
+    /// <summary>Active transient explosive blast effects for rendering.</summary>
+    public IReadOnlyList<BlastEffect> BlastEffects => _blastEffects;
     public int ShotsFired { get; private set; }
     /// <summary>Currently equipped Weapon.</summary>
     public WeaponKind ActiveWeapon { get; private set; } = WeaponKind.PulseRifle;

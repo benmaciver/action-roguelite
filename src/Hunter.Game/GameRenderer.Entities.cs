@@ -166,14 +166,35 @@ internal static partial class GameRenderer
 
     static void DrawProjectiles(SpriteBatch batch, Texture2D pixel, SimulationWorld world, float alpha)
     {
+        foreach (var blast in world.BlastEffects)
+        {
+            var fade = Math.Clamp((float)blast.TicksRemaining / blast.MaxTicks, 0f, 1f);
+            var expand = 0.45f + 0.55f * (1f - fade);
+            var outerSize = blast.Radius * 2f * expand;
+            var innerSize = outerSize * 0.55f;
+            var pos = new Vector2(blast.X, blast.Y);
+            batch.Draw(pixel, pos, null, new Color(255, 110, 35) * (0.45f * fade), 0f,
+                new Vector2(0.5f, 0.5f), new Vector2(outerSize, outerSize), SpriteEffects.None, 0);
+            batch.Draw(pixel, pos, null, new Color(255, 235, 140) * (0.75f * fade), 0f,
+                new Vector2(0.5f, 0.5f), new Vector2(innerSize, innerSize), SpriteEffects.None, 0);
+        }
         foreach (var proj in world.Projectiles)
         {
             if (!proj.Active) continue;
             var px = MathHelper.Lerp(proj.PrevX, proj.X, alpha);
             var py = MathHelper.Lerp(proj.PrevY, proj.Y, alpha);
             var angle = MathF.Atan2(proj.VY, proj.VX);
-            batch.Draw(pixel, new Vector2(px, py), null, NormalFlowColor * 0.35f, angle, new Vector2(0.5f, 0.5f), new Vector2(44, 16), SpriteEffects.None, 0);
-            batch.Draw(pixel, new Vector2(px, py), null, new Color(170, 245, 255), angle, new Vector2(0.5f, 0.5f), new Vector2(36, 8), SpriteEffects.None, 0);
+            if (proj.Weapon == WeaponKind.GrenadeLauncher)
+            {
+                var pos = new Vector2(px, py);
+                batch.Draw(pixel, pos, null, new Color(255, 140, 40) * 0.45f, angle, new Vector2(0.5f, 0.5f), new Vector2(26, 26), SpriteEffects.None, 0);
+                batch.Draw(pixel, pos, null, new Color(255, 220, 110), angle, new Vector2(0.5f, 0.5f), new Vector2(16, 14), SpriteEffects.None, 0);
+            }
+            else
+            {
+                batch.Draw(pixel, new Vector2(px, py), null, NormalFlowColor * 0.35f, angle, new Vector2(0.5f, 0.5f), new Vector2(44, 16), SpriteEffects.None, 0);
+                batch.Draw(pixel, new Vector2(px, py), null, new Color(170, 245, 255), angle, new Vector2(0.5f, 0.5f), new Vector2(36, 8), SpriteEffects.None, 0);
+            }
         }
         foreach (var proj in world.EnemyProjectiles)
         {

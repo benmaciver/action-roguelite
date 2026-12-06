@@ -11,4 +11,8 @@ public sealed class Projectile
     public float VX { get; internal set; }
     public float VY { get; internal set; }
     public float Damage { get; internal set; }
+    public WeaponKind Weapon { get; internal set; }
 }
+
+/// <summary>Transient explosive blast visual state exposed to the renderer.</summary>
+public readonly record struct BlastEffect(float X, float Y, float Radius, int TicksRemaining, int MaxTicks);

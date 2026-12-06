@@ -9,12 +9,13 @@ public enum ModifierGroup
     Mobility,
 }
 
-/// <summary>The 11 stackable Upgrade Draft modifiers.</summary>
+/// <summary>Upgrade Draft modifiers.</summary>
 public enum ModifierKind
 {
     WeaponDamage,
     WeaponFireRate,
     WeaponProjectileSpeed,
+    UnlockGrenadeLauncher,
     FlowGainRate,
     FlowDecayReduction,
     FlowMaxBonus,
@@ -25,14 +26,17 @@ public enum ModifierKind
     DoubleJumpHeight,
 }
 
-/// <summary>Metadata and group mapping for all 11 Upgrade Draft modifiers.</summary>
+/// <summary>Metadata and group mapping for all Upgrade Draft modifiers.</summary>
 public static class ModifierCatalog
 {
     public static readonly IReadOnlyList<ModifierKind> All = Enum.GetValues<ModifierKind>();
 
     public static ModifierGroup GetGroup(ModifierKind kind) => kind switch
     {
-        ModifierKind.WeaponDamage or ModifierKind.WeaponFireRate or ModifierKind.WeaponProjectileSpeed => ModifierGroup.Weapon,
+        ModifierKind.WeaponDamage
+            or ModifierKind.WeaponFireRate
+            or ModifierKind.WeaponProjectileSpeed
+            or ModifierKind.UnlockGrenadeLauncher => ModifierGroup.Weapon,
         ModifierKind.FlowGainRate or ModifierKind.FlowDecayReduction or ModifierKind.FlowMaxBonus => ModifierGroup.Flow,
         ModifierKind.ShieldRecharge or ModifierKind.ShieldCapacity or ModifierKind.HealthRestoreOnWaveClear => ModifierGroup.Survival,
         ModifierKind.WallKickResetWindow or ModifierKind.DoubleJumpHeight => ModifierGroup.Mobility,

@@ -81,10 +81,23 @@ public sealed partial class SimulationWorld
     void UpdateCombat(InputSnapshot input)
     {
         UpdateWeaponSelection(input);
+        UpdateBlastEffects();
         UpdateProjectiles();
         UpdateEnemyProjectiles();
         UpdateWeapon(input);
         UpdateEnemies();
+    }
+
+    void UpdateBlastEffects()
+    {
+        for (var i = _blastEffects.Count - 1; i >= 0; i--)
+        {
+            var blast = _blastEffects[i];
+            if (blast.TicksRemaining <= 1)
+                _blastEffects.RemoveAt(i);
+            else
+                _blastEffects[i] = blast with { TicksRemaining = blast.TicksRemaining - 1 };
+        }
     }
 
     void SpawnEnemyProjectile(float x, float y, float dirX, float dirY, float damage)
@@ -104,6 +117,8 @@ public sealed partial class SimulationWorld
     {
         proj.PrevX = proj.X;
         proj.PrevY = proj.Y;
+        if (proj.Weapon == WeaponKind.GrenadeLauncher)
+            proj.VY += Tuning.GrenadeGravity * Tuning.Dt;
         var segment = new Segment(proj.X, proj.Y, proj.X + proj.VX * Tuning.Dt, proj.Y + proj.VY * Tuning.Dt);
         var hitSolid = Geometry2D.SegmentHitsSolid(_map, segment, out var hitX, out var hitY);
         var segLen = segment.Length;
@@ -154,11 +169,16 @@ public sealed partial class SimulationWorld
         if (_fireCooldown > 0) _fireCooldown--;
         if (!input.Fire || _fireCooldown > 0) return;
 
+        var (baseInterval, baseSpeed, baseDamage) = ActiveWeapon switch
+        {
+            WeaponKind.GrenadeLauncher => (Tuning.GrenadeFireInterval, Tuning.GrenadeSpeed, Tuning.GrenadeDamage),
+            _ => (Tuning.PulseFireInterval, Tuning.PulseSpeed, Tuning.PulseDamage),
+        };
         var flow = Hunter.Flow;
         var maxFlowStacks = Hunter.IsMaxFlow ? GetModifierStacks(ModifierKind.FlowMaxBonus) : 0;
         var reloadMult = (1f + Tuning.FlowReloadBonus * flow + maxFlowStacks * Tuning.FlowMaxReloadBonusPerStack)
             * (1f + GetModifierStacks(ModifierKind.WeaponFireRate) * Tuning.WeaponFireRatePerStack);
-        _fireCooldown = Math.Max(1, (int)MathF.Round(Tuning.PulseFireInterval / reloadMult));
+        _fireCooldown = Math.Max(1, (int)MathF.Round(baseInterval / reloadMult));
         ShotsFired++;
         ShotFired?.Invoke(-0.15f + 0.65f * flow, 0.45f + 0.55f * flow);
 
@@ -179,14 +199,15 @@ public sealed partial class SimulationWorld
         if (Geometry2D.SegmentHitsSolid(_map, new Segment(centerX, centerY, muzzleX, muzzleY), out _, out _)) return;
 
         slot.Active = true;
+        slot.Weapon = ActiveWeapon;
         slot.X = slot.PrevX = muzzleX;
         slot.Y = slot.PrevY = muzzleY;
-        var projSpeed = Tuning.PulseSpeed * (1f + GetModifierStacks(ModifierKind.WeaponProjectileSpeed) * Tuning.WeaponProjectileSpeedPerStack);
+        var projSpeed = baseSpeed * (1f + GetModifierStacks(ModifierKind.WeaponProjectileSpeed) * Tuning.WeaponProjectileSpeedPerStack);
         slot.VX = Aim.X * projSpeed;
         slot.VY = Aim.Y * projSpeed;
         var dmgMult = (1f + Tuning.FlowDamageBonus * flow + maxFlowStacks * Tuning.FlowMaxDamageBonusPerStack)
             * (1f + GetModifierStacks(ModifierKind.WeaponDamage) * Tuning.WeaponDamagePerStack);
-        slot.Damage = Tuning.PulseDamage * dmgMult;
+        slot.Damage = baseDamage * dmgMult;
     }
 
     void UpdateProjectiles()
@@ -212,15 +233,30 @@ public sealed partial class SimulationWorld
 
             if (hitEnemy != null)
             {
-                ApplyProjectileHit(proj, hitEnemy, step.Segment, bestT);
+                if (proj.Weapon == WeaponKind.GrenadeLauncher)
+                {
+                    var (detX, detY) = step.Segment.PointAt(bestT);
+                    DetonateGrenade(proj, detX, detY);
+                }
+                else
+                {
+                    ApplyProjectileHit(proj, hitEnemy, step.Segment, bestT);
+                }
                 continue;
             }
 
             if (step.HitSolid)
             {
-                proj.X = step.HitX;
-                proj.Y = step.HitY;
-                proj.Active = false;
+                if (proj.Weapon == WeaponKind.GrenadeLauncher)
+                {
+                    DetonateGrenade(proj, step.HitX, step.HitY);
+                }
+                else
+                {
+                    proj.X = step.HitX;
+                    proj.Y = step.HitY;
+                    proj.Active = false;
+                }
                 continue;
             }
 
@@ -237,22 +273,61 @@ public sealed partial class SimulationWorld
         var speed = MathF.Sqrt(proj.VX * proj.VX + proj.VY * proj.VY);
         var dirX = speed > 0.0001f ? proj.VX / speed : 1f;
         var dirY = speed > 0.0001f ? proj.VY / speed : 0f;
-        var kbScale = hitEnemy.Kind switch
+        DamageEnemy(hitEnemy, proj.Damage, dirX, dirY, proj.X, proj.Y);
+    }
+
+    void DetonateGrenade(Projectile proj, float detX, float detY)
+    {
+        proj.X = detX;
+        proj.Y = detY;
+        proj.Active = false;
+        _blastEffects.Add(new BlastEffect(
+            detX,
+            detY,
+            Tuning.GrenadeBlastRadius,
+            Tuning.GrenadeBlastVisualTicks,
+            Tuning.GrenadeBlastVisualTicks));
+
+        var radiusSq = Tuning.GrenadeBlastRadius * Tuning.GrenadeBlastRadius;
+        foreach (var enemy in _enemies)
+        {
+            if (!enemy.Alive) continue;
+            var box = Aabb.FromBottomCenter(enemy.X, enemy.Y, enemy.Width / 2f, enemy.Height);
+            var closestX = Math.Clamp(detX, box.MinX, box.MaxX);
+            var closestY = Math.Clamp(detY, box.MinY, box.MaxY);
+            var dx = closestX - detX;
+            var dy = closestY - detY;
+            if (dx * dx + dy * dy > radiusSq) continue;
+
+            var centerX = enemy.X;
+            var centerY = enemy.Y - enemy.Height / 2f;
+            var kdx = centerX - detX;
+            var kdy = centerY - detY;
+            var kLen = MathF.Sqrt(kdx * kdx + kdy * kdy);
+            var dirX = kLen > 0.0001f ? kdx / kLen : 0f;
+            var dirY = kLen > 0.0001f ? kdy / kLen : -1f;
+            DamageEnemy(enemy, proj.Damage, dirX, dirY, centerX, centerY);
+        }
+    }
+
+    void DamageEnemy(Enemy enemy, float damage, float dirX, float dirY, float hitX, float hitY)
+    {
+        var kbScale = enemy.Kind switch
         {
             EnemyKind.Turret => 0f,
             EnemyKind.Brute => Tuning.BruteKnockbackMultiplier,
             _ => 1f,
         };
-        hitEnemy.VX += dirX * Tuning.WalkerHitKnockback * kbScale;
-        if (hitEnemy.Kind == EnemyKind.Drone)
-            hitEnemy.VY += dirY * Tuning.WalkerHitKnockback * kbScale;
-        hitEnemy.HitFlashTicks = Tuning.EnemyHitFlashTicks;
-        hitEnemy.Health = Math.Max(0, hitEnemy.Health - proj.Damage);
-        EnemyHit?.Invoke(proj.X, proj.Y, dirX, dirY);
-        if (hitEnemy.Health <= 0)
+        enemy.VX += dirX * Tuning.WalkerHitKnockback * kbScale;
+        if (enemy.Kind == EnemyKind.Drone)
+            enemy.VY += dirY * Tuning.WalkerHitKnockback * kbScale;
+        enemy.HitFlashTicks = Tuning.EnemyHitFlashTicks;
+        enemy.Health = Math.Max(0, enemy.Health - damage);
+        EnemyHit?.Invoke(hitX, hitY, dirX, dirY);
+        if (enemy.Health <= 0)
         {
-            hitEnemy.Alive = false;
-            EnemyKilled?.Invoke(hitEnemy.X, hitEnemy.Y - hitEnemy.Height / 2f, dirX, dirY);
+            enemy.Alive = false;
+            EnemyKilled?.Invoke(enemy.X, enemy.Y - enemy.Height / 2f, dirX, dirY);
         }
     }
 

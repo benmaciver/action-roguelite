@@ -288,6 +288,7 @@ internal static class GameOverlays
         ModifierKind.WeaponDamage => ("OVERCHARGE", "20% SHOT DAMAGE"),
         ModifierKind.WeaponFireRate => ("RAPID CYCLER", "25% FIRE RATE"),
         ModifierKind.WeaponProjectileSpeed => ("ACCELERATOR", "25% SHOT SPEED"),
+        ModifierKind.UnlockGrenadeLauncher => ("GRENADE LAUNCHER", "UNLOCK WEAPON"),
         ModifierKind.FlowGainRate => ("MOMENTUM", "30% FLOW GAIN"),
         ModifierKind.FlowDecayReduction => ("INERTIA", "30% LESS DECAY"),
         ModifierKind.FlowMaxBonus => ("PEAK SURGE", "MAX FLOW BONUS"),
