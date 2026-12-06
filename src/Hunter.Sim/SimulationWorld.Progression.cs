@@ -2,7 +2,7 @@ namespace Hunter.Sim;
 
 public sealed partial class SimulationWorld
 {
-    public float MaxHealth => Tuning.MaxHealth;
+    public float MaxHealth => Tuning.MaxHealth + GetModifierStacks(ModifierKind.HealthCapacity) * Tuning.HealthCapacityPerStack;
     public float MaxShield => Tuning.MaxShield + GetModifierStacks(ModifierKind.ShieldCapacity) * Tuning.ShieldCapacityPerStack;
     public float MaxFlow => Tuning.MaxFlow;
 
@@ -19,6 +19,8 @@ public sealed partial class SimulationWorld
         _modifiers[kind] = GetModifierStacks(kind) + 1;
         if (kind == ModifierKind.ShieldCapacity)
             Hunter.Shield = Math.Min(MaxShield, Hunter.Shield + Tuning.ShieldCapacityPerStack);
+        else if (kind == ModifierKind.HealthCapacity)
+            Hunter.Health = Math.Min(MaxHealth, Hunter.Health + Tuning.HealthCapacityPerStack);
     }
 
     /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
@@ -124,7 +126,7 @@ public sealed partial class SimulationWorld
             WavesCleared++;
             var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
             if (healStacks > 0)
-                Hunter.Health = Math.Min(Tuning.MaxHealth, Hunter.Health + healStacks * Tuning.HealthRestorePerStack);
+                Hunter.Health = Math.Min(MaxHealth, Hunter.Health + healStacks * Tuning.HealthRestorePerStack);
             WaveCleared?.Invoke(_waveDirector.WaveNumber);
             OpenDraft();
         }

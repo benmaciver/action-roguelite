@@ -104,18 +104,19 @@ public static class Tuning
     public const float PortalRadius = 48;
     public const float PortalHeight = 100;
 
-    public const float WeaponDamagePerStack = 0.20f;
-    public const float WeaponFireRatePerStack = 0.25f;
-    public const float WeaponProjectileSpeedPerStack = 0.25f;
-    public const float FlowGainRatePerStack = 0.30f;
-    public const float FlowDecayFactorPerStack = 0.70f;
-    public const float FlowMaxDamageBonusPerStack = 0.25f;
-    public const float FlowMaxReloadBonusPerStack = 0.50f;
-    public const float ShieldRechargePerStack = 0.35f;
-    public const float ShieldCapacityPerStack = 25f;
-    public const float HealthRestorePerStack = 15f;
-    public const int WallKickGraceTicksPerStack = 4;
-    public const float DoubleJumpSpeedPerStack = 0.15f;
+    public const float WeaponDamagePerStack = 0.10f;
+    public const float WeaponFireRatePerStack = 0.125f;
+    public const float WeaponProjectileSpeedPerStack = 0.125f;
+    public const float FlowGainRatePerStack = 0.15f;
+    public const float FlowDecayFactorPerStack = 0.85f;
+    public const float FlowMaxDamageBonusPerStack = 0.125f;
+    public const float FlowMaxReloadBonusPerStack = 0.25f;
+    public const float ShieldRechargePerStack = 0.175f;
+    public const float ShieldCapacityPerStack = 12.5f;
+    public const float HealthRestorePerStack = 7.5f;
+    public const float HealthCapacityPerStack = 12.5f;
+    public const int WallKickGraceTicksPerStack = 2;
+    public const float DoubleJumpSpeedPerStack = 0.075f;
 
     public static Difficulty NormalizeDifficulty(Difficulty difficulty) =>
         Enum.IsDefined(difficulty) ? difficulty : Difficulty.Normal;
