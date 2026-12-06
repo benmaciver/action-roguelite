@@ -156,4 +156,251 @@ public class GrenadeLauncherTests
         var active = Assert.Single(w.Projectiles, p => p.Active);
         Assert.True(active.VY > 0f, "grenade should arc downward under gravity");
     }
+
+    [Fact]
+    public void Blast_effect_decrements_each_tick_and_is_removed_at_zero()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "#..@....#..........#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        for (var i = 0; i < 60 && w.BlastEffects.Count == 0; i++)
+            w.Tick(Idle);
+
+        var initial = Assert.Single(w.BlastEffects);
+        Assert.Equal(Tuning.GrenadeBlastVisualTicks, initial.TicksRemaining);
+
+        for (var tick = 1; tick < Tuning.GrenadeBlastVisualTicks; tick++)
+        {
+            w.Tick(Idle);
+            var current = Assert.Single(w.BlastEffects);
+            Assert.Equal(Tuning.GrenadeBlastVisualTicks - tick, current.TicksRemaining);
+        }
+
+        w.Tick(Idle);
+        Assert.Empty(w.BlastEffects);
+    }
+
+    [Fact]
+    public void Grenade_hitting_enemy_in_front_of_wall_detonates_once_at_enemy_hit_point()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "#..@....#..........#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+
+        var wallX = 8 * Tuning.TileSize; // 480
+        // Enemy stands right in front of the wall so its front edge (455) is hit in the same step as the wall (480)
+        var enemy = w.SpawnBrute(wallX - 2f, 3 * Tuning.TileSize); // [445..501] -> front edge 445 < 480
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        var proj = Assert.Single(w.Projectiles, p => p.Active);
+        var expectedHitX = 0f;
+        for (var i = 0; i < 60 && proj.Active; i++)
+        {
+            expectedHitX = enemy.X - enemy.Width / 2f;
+            w.Tick(Idle);
+        }
+
+        Assert.False(proj.Active);
+        var blast = Assert.Single(w.BlastEffects);
+        Assert.Equal(expectedHitX, proj.X, 0.01f);
+        Assert.Equal(expectedHitX, blast.X, 0.01f);
+        Assert.Equal(Tuning.BruteHealth - Tuning.GrenadeDamage, enemy.Health, 0.01f);
+    }
+
+    [Fact]
+    public void Grenade_direct_hit_damages_enemy_once_not_twice()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "#..@...............#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+
+        var brute = w.SpawnBrute(6 * Tuning.TileSize, 3 * Tuning.TileSize);
+        var hitCount = 0;
+        w.EnemyHit += (_, _, _, _) => hitCount++;
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        w.Run(30, Idle);
+
+        Assert.Equal(1, hitCount);
+        Assert.Equal(Tuning.BruteHealth - Tuning.GrenadeDamage, brute.Health, 0.01f);
+    }
+
+    [Fact]
+    public void Grenade_detonation_ignores_already_dead_enemy_in_same_tick()
+    {
+        var w = Build(
+            ".............#......",
+            ".............#......",
+            ".............#......",
+            ".............#......",
+            ".............#......",
+            ".............#......",
+            ".............#......",
+            ".............#......",
+            ".............#......",
+            "..@..........#......",
+            "..===........#......",
+            "####################");
+        w.Run(10, Idle);
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+        for (var i = 0; i < 4; i++)
+            w.ApplyModifier(ModifierKind.GrenadeLauncherFireRate);
+
+        var deadTarget = w.SpawnTurret(730f, 11 * Tuning.TileSize);
+        // Pre-damage deadTarget to 10 HP with three PulseRifle shots (TurretHealth=40, PulseDamage=10)
+        w.Tick(new InputSnapshot { WeaponSlot = 1, AimX = 1, AimY = 0 }); // switch to PulseRifle
+        for (var i = 0; i < 3; i++)
+        {
+            var dx = deadTarget.X - w.Hunter.X;
+            var dy = (deadTarget.Y - deadTarget.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
+            var len = MathF.Sqrt(dx * dx + dy * dy);
+            w.Tick(new InputSnapshot { Fire = true, AimX = dx / len, AimY = dy / len });
+            w.Run(Tuning.PulseFireInterval - 1, Idle);
+        }
+        w.Run(25, Idle); // let shots clear
+        Assert.Equal(Tuning.TurretHealth - 3 * Tuning.PulseDamage, deadTarget.Health, 0.01f);
+
+        var hits = 0;
+        w.EnemyHit += (_, _, _, _) => hits++;
+
+        // Tick 0: fire PulseRifle into wall (slot 0, clears before tick 26)
+        w.Tick(new InputSnapshot { Fire = true, AimX = 0.8f, AimY = -0.6f });
+        w.Run(Tuning.PulseFireInterval - 1, Idle);
+
+        // Tick 6: switch to GrenadeLauncher (slot 4) and fire right towards wall at col 13 (X=780) -> slot 1
+        w.Tick(new InputSnapshot { WeaponSlot = 4, Fire = true, AimX = 0.98f, AimY = -0.2f });
+        w.Run(22, Idle); // now at tick 29; slot 0 is free and grenade cooldown is 0
+
+        // Tick 29: switch to PulseRifle and shoot deadTarget so it dies on the same tick (t=42) grenade detonates
+        var tdx = deadTarget.X - w.Hunter.X;
+        var tdy = (deadTarget.Y - deadTarget.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
+        var tlen = MathF.Sqrt(tdx * tdx + tdy * tdy);
+        w.Tick(new InputSnapshot { WeaponSlot = 1, Fire = true, AimX = tdx / tlen, AimY = tdy / tlen });
+        for (var i = 0; i < 40 && w.BlastEffects.Count == 0; i++)
+            w.Tick(Idle);
+
+        Assert.False(deadTarget.Alive);
+        Assert.Single(w.BlastEffects);
+        Assert.Equal(1, hits);
+    }
+
+    [Fact]
+    public void Grenade_blast_respects_enemy_half_width_and_vertical_radius_bounds()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "....................",
+            "#..@....#..........#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+
+        var wallX = 8 * Tuning.TileSize; // 480
+        var floorY = 4 * Tuning.TileSize; // 240
+        // Horizontally just outside GrenadeBlastRadius (130) + TurretWidth/2 (22) = 152, but inside Width*2 (88)
+        var horizOutside = w.SpawnTurret(wallX + Tuning.GrenadeBlastRadius + Tuning.TurretWidth / 2f + 10f, floorY);
+        // Vertically outside GrenadeBlastRadius at same X as wall impact
+        var vertOutside = w.SpawnDrone(wallX, 0f);
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        for (var i = 0; i < 40 && w.BlastEffects.Count == 0; i++)
+            w.Tick(Idle);
+
+        Assert.Single(w.BlastEffects);
+        Assert.Equal(Tuning.TurretHealth, horizOutside.Health, 0.01f);
+        Assert.Equal(Tuning.DroneHealth, vertOutside.Health, 0.01f);
+    }
+
+    [Fact]
+    public void Grenade_detonation_at_exact_enemy_center_applies_upward_knockback_and_hit_direction()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "#..@...............#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        var proj = Assert.Single(w.Projectiles, p => p.Active);
+
+        // Place Drone centered at exact grenade position so next tick starts inside box (hitT = 0 -> kLen = 0)
+        var drone = w.SpawnDrone(proj.X, proj.Y + Tuning.DroneHeight / 2f);
+        var hits = new List<(float X, float Y, float DirX, float DirY)>();
+        w.EnemyHit += (x, y, dx, dy) => hits.Add((x, y, dx, dy));
+
+        w.Tick(Idle);
+
+        Assert.Single(hits);
+        Assert.Equal(drone.X, hits[0].X, 0.01f);
+        Assert.Equal(drone.Y - drone.Height / 2f, hits[0].Y, 0.01f);
+        Assert.Equal(0f, hits[0].DirX, 0.01f);
+        Assert.Equal(-1f, hits[0].DirY, 0.01f);
+        Assert.True(drone.VY < -300f, $"Expected strong upward knockback, got VY={drone.VY}");
+    }
+
+    [Fact]
+    public void Grenade_off_center_diagonal_detonation_applies_exact_hit_coordinates_and_knockback()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "....................",
+            "#..@....#..........#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+
+        var wallX = 8 * Tuning.TileSize; // 480
+        // Drone diagonally up-right from wall impact; Walker diagonally down-right from wall impact (clear of wall [480..540])
+        var drone = w.SpawnDrone(wallX + 60f, 3 * Tuning.TileSize + 10f);
+        var walker = w.SpawnWalker(580f, 4 * Tuning.TileSize);
+
+        var hits = new List<(float X, float Y, float DirX, float DirY)>();
+        w.EnemyHit += (x, y, dx, dy) => hits.Add((x, y, dx, dy));
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        float dCenterX = 0, dCenterY = 0, wCenterX = 0, wCenterY = 0, wPrevVx = 0;
+        for (var i = 0; i < 40 && w.BlastEffects.Count == 0; i++)
+        {
+            dCenterX = drone.X;
+            dCenterY = drone.Y - drone.Height / 2f;
+            wCenterX = walker.X;
+            wCenterY = walker.Y - walker.Height / 2f;
+            wPrevVx = walker.VX;
+            w.Tick(Idle);
+        }
+
+        var blast = Assert.Single(w.BlastEffects);
+        Assert.Equal(2, hits.Count);
+
+        var dkdx = dCenterX - blast.X;
+        var dkdy = dCenterY - blast.Y;
+        var dkLen = MathF.Sqrt(dkdx * dkdx + dkdy * dkdy);
+        Assert.Equal(dCenterX, hits[0].X, 0.01f);
+        Assert.Equal(dCenterY, hits[0].Y, 0.01f);
+        Assert.Equal(dkdx / dkLen, hits[0].DirX, 0.01f);
+        Assert.Equal(dkdy / dkLen, hits[0].DirY, 0.01f);
+        Assert.True(drone.VX > 100f);
+        Assert.True(drone.VY < -100f);
+
+        var wkdx = wCenterX - blast.X;
+        var wkdy = wCenterY - blast.Y;
+        var wkLen = MathF.Sqrt(wkdx * wkdx + wkdy * wkdy);
+        Assert.Equal(wCenterX, hits[1].X, 0.01f);
+        Assert.Equal(wCenterY, hits[1].Y, 0.01f);
+        Assert.Equal(wkdx / wkLen, hits[1].DirX, 0.01f);
+        Assert.Equal(wkdy / wkLen, hits[1].DirY, 0.01f);
+        Assert.Equal(wPrevVx + wkdx / wkLen * Tuning.WalkerHitKnockback, walker.VX, 0.01f);
+    }
 }
