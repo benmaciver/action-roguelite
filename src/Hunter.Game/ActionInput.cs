@@ -81,6 +81,4 @@ public sealed class ActionInput
             AimY = aimY,
         };
     }
-
-    public bool ExitRequested => Keyboard.GetState().IsKeyDown(Keys.Escape);
 }

@@ -753,4 +753,53 @@ public class WaveDirectorTests
         }
         Assert.True(wallTurrets > 0, "Expected at least one right-wall Turret spawn");
     }
+
+    [Fact]
+    public void Turrets_never_spawn_below_bottom_floor()
+    {
+        // Floor at row 2 with empty abyss at rows 3..4 (mirrors anchorRow=15 in an 18-row room).
+        var map = TileMap.Parse(new[]
+        {
+            "..........",
+            "@.........",
+            "##########",
+            "..........",
+            "..........",
+        }, out var spawn);
+
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var w = new SimulationWorld(map, spawn, seed);
+            w.StartWave();
+            w.Run(120 * Tuning.TickRate, Idle);
+            w.StartWave(waveNumber: 2);
+            Assert.DoesNotContain(w.PendingSpawns, p => p.Kind == EnemyKind.Turret);
+        }
+
+        // Generated rooms with anchorRow == 15 must never place any enemy below the anchor floor.
+        var checkedAnchor15Room = false;
+        for (var seed = 1; seed <= 30; seed++)
+        {
+            var room = RoomGenerator.Generate(seed);
+            var anchorRow = room.Chunks[0].AnchorRow;
+            if (anchorRow >= room.Map.Height - 2) continue;
+
+            checkedAnchor15Room = true;
+            var w = new SimulationWorld(room.Map, room.Spawn, seed);
+            w.StartWave();
+            w.Run(120 * Tuning.TickRate, Idle);
+            w.StartWave(waveNumber: 2);
+            for (var tick = 0; tick < 300; tick++)
+            {
+                foreach (var p in w.PendingSpawns)
+                {
+                    if (p.Kind != EnemyKind.Turret) continue;
+                    var row = (int)MathF.Floor((p.Y - Tuning.TurretHeight / 2f) / Tuning.TileSize);
+                    Assert.True(row <= anchorRow, $"Turret spawned below floor at row {row} > anchorRow {anchorRow} (seed {seed})");
+                }
+                w.Tick(Idle);
+            }
+        }
+        Assert.True(checkedAnchor15Room, "Expected at least one generated room with anchorRow < Height - 2");
+    }
 }

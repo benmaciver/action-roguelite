@@ -112,7 +112,7 @@ internal sealed partial class WaveDirector
         {
             if (_map[col, row] != Tile.Empty) continue;
 
-            if (_map[col, row - 1] == Tile.Solid)
+            if (_map[col, row - 1] == Tile.Solid && CanMountCeiling(row))
             {
                 candidates.Add((centerX, row * tileSize + Tuning.TurretHeight));
             }
@@ -141,5 +141,15 @@ internal sealed partial class WaveDirector
         x = chosen.X;
         y = chosen.Y;
         return true;
+    }
+
+    bool CanMountCeiling(int row)
+    {
+        if (row == 1) return true;
+        for (var r = row; r < _map.Height; r++)
+            for (var c = 0; c < _map.Width; c++)
+                if (_map[c, r] == Tile.Solid)
+                    return true;
+        return false;
     }
 }

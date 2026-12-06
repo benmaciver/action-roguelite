@@ -193,8 +193,6 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
 
     protected override void Update(GameTime gameTime)
     {
-        if (_input.ExitRequested) { Exit(); return; }
-
         var keys = Keyboard.GetState();
         var mouse = Mouse.GetState();
         var pad = GamePad.GetState(PlayerIndex.One);
