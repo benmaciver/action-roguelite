@@ -59,3 +59,7 @@ _Avoid_: Perk, power-up, buff
 **Portal**:
 The exit that opens after a **Wave** is cleared and the **Upgrade Draft** is resolved, leading to the next room.
 _Avoid_: Door, exit gate, teleporter
+
+**Difficulty**:
+A selectable **Run** preset (`Normal`, `Hard`, `Brutal`) that scales enemy bullet speed and enemy spawn count.
+_Avoid_: Mode, challenge level, tier
