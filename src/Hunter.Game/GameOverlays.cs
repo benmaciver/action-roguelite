@@ -296,6 +296,7 @@ internal static class GameOverlays
         ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "15 HP PER WAVE"),
         ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
         ModifierKind.DoubleJumpHeight => ("JET BOOTS", "15% DOUBLE JUMP"),
+        ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
         _ => ("MODIFIER", "STACKABLE BONUS"),
     };
 }

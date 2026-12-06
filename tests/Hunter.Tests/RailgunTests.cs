@@ -1,0 +1,162 @@
+using Hunter.Sim;
+using static Hunter.Tests.TestRoom;
+
+namespace Hunter.Tests;
+
+public class RailgunTests
+{
+    static readonly string[] Corridor =
+    {
+        "....................",
+        "....................",
+        "#..@...............#",
+        "####################",
+    };
+
+    [Fact]
+    public void Applying_UnlockRailgun_unlocks_and_equips_railgun()
+    {
+        var w = Build(Corridor);
+        Assert.False(w.IsWeaponUnlocked(WeaponKind.Railgun));
+        Assert.Equal(ModifierGroup.Weapon, ModifierCatalog.GetGroup(ModifierKind.UnlockRailgun));
+
+        w.ApplyModifier(ModifierKind.UnlockRailgun);
+
+        Assert.True(w.IsWeaponUnlocked(WeaponKind.Railgun));
+        Assert.Equal(WeaponKind.Railgun, w.ActiveWeapon);
+    }
+
+    static void ClearWaveToOpenDraft(SimulationWorld w)
+    {
+        for (var k = 0; k < 4; k++)
+            w.ApplyModifier(ModifierKind.ShieldCapacity);
+        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        {
+            var input = Idle;
+            if (w.Enemies.Count > 0)
+            {
+                var target = w.Enemies[0];
+                var dx = target.X - w.Hunter.X;
+                var dy = (target.Y - target.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
+                var len = MathF.Sqrt(dx * dx + dy * dy);
+                if (len > 0.001f)
+                {
+                    input = new InputSnapshot
+                    {
+                        MoveX = MathF.Abs(dx) > 40f ? MathF.Sign(dx) : 0f,
+                        JumpHeld = target.Y < w.Hunter.Y - 60f && tick % 20 == 0,
+                        AimX = dx / len,
+                        AimY = dy / len,
+                        Fire = true,
+                    };
+                }
+            }
+            w.Tick(input);
+        }
+    }
+
+    [Fact]
+    public void Upgrade_draft_offers_UnlockRailgun_when_locked_and_excludes_it_once_unlocked()
+    {
+        var room = RoomGenerator.Generate(seed: 202);
+
+        var sawUnlockOffer = false;
+        for (var seed = 1; seed <= 30; seed++)
+        {
+            var w = new SimulationWorld(room.Map, room.Spawn, seed: seed, portal: room.Portal);
+            w.StartWave();
+            ClearWaveToOpenDraft(w);
+            if (!w.IsDraftOpen) continue;
+
+            var idx = -1;
+            for (var i = 0; i < w.DraftChoices.Count; i++)
+            {
+                if (w.DraftChoices[i] == ModifierKind.UnlockRailgun)
+                    idx = i;
+            }
+            if (idx >= 0)
+            {
+                sawUnlockOffer = true;
+                w.SelectDraftChoice(idx);
+                Assert.True(w.IsWeaponUnlocked(WeaponKind.Railgun));
+                Assert.Equal(WeaponKind.Railgun, w.ActiveWeapon);
+                break;
+            }
+        }
+        Assert.True(sawUnlockOffer, "UnlockRailgun should be offered in Upgrade Draft when locked");
+
+        var unlockedDraftsChecked = 0;
+        for (var seed = 1; seed <= 30; seed++)
+        {
+            var w = new SimulationWorld(room.Map, room.Spawn, seed: seed, portal: room.Portal);
+            w.UnlockWeapon(WeaponKind.Railgun);
+            w.StartWave();
+            ClearWaveToOpenDraft(w);
+            if (!w.IsDraftOpen) continue;
+            unlockedDraftsChecked++;
+            Assert.DoesNotContain(ModifierKind.UnlockRailgun, w.DraftChoices);
+        }
+        Assert.True(unlockedDraftsChecked >= 20);
+    }
+
+    [Fact]
+    public void Firing_railgun_spawns_high_velocity_slug_with_slower_fire_interval()
+    {
+        var w = Build(Corridor);
+        w.UnlockWeapon(WeaponKind.Railgun);
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        var proj = Assert.Single(w.Projectiles, p => p.Active);
+        Assert.Equal(WeaponKind.Railgun, proj.WeaponKind);
+        Assert.True(proj.VX > Tuning.PulseSpeed, $"Railgun speed ({proj.VX}) should exceed Pulse Rifle ({Tuning.PulseSpeed})");
+        Assert.Equal(Tuning.RailgunDamage, proj.Damage);
+        Assert.Equal(1, w.ShotsFired);
+
+        // Holding fire for PulseFireInterval ticks should NOT fire a second railgun shot yet.
+        w.Run(Tuning.PulseFireInterval, new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        Assert.Equal(1, w.ShotsFired);
+
+        // After RailgunFireInterval ticks total, the second shot fires.
+        w.Run(Tuning.RailgunFireInterval - Tuning.PulseFireInterval, new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        Assert.Equal(2, w.ShotsFired);
+    }
+
+    [Fact]
+    public void Railgun_slug_pierces_multiple_enemies_damaging_each_once_and_does_not_stop_on_first_hit()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "#..@...............#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.Railgun);
+        var brute1 = w.SpawnBrute(6 * Tuning.TileSize, 3 * Tuning.TileSize);
+        var brute2 = w.SpawnBrute(12 * Tuning.TileSize, 3 * Tuning.TileSize);
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        w.Run(20, new InputSnapshot { AimX = 1, AimY = 0 });
+
+        Assert.Equal(Tuning.BruteHealth - Tuning.RailgunDamage, brute1.Health, 0.01f);
+        Assert.Equal(Tuning.BruteHealth - Tuning.RailgunDamage, brute2.Health, 0.01f);
+    }
+
+    [Fact]
+    public void Railgun_slug_stops_at_solid_wall_and_does_not_hit_enemy_behind_wall()
+    {
+        var w = Build(
+            "....................",
+            "........#...........",
+            "#..@....#..........#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.Railgun);
+        var frontBrute = w.SpawnBrute(6 * Tuning.TileSize, 3 * Tuning.TileSize);
+        var behindBrute = w.SpawnBrute(12 * Tuning.TileSize, 3 * Tuning.TileSize);
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        w.Run(20, new InputSnapshot { AimX = 1, AimY = 0 });
+
+        Assert.Equal(Tuning.BruteHealth - Tuning.RailgunDamage, frontBrute.Health, 0.01f);
+        Assert.Equal(Tuning.BruteHealth, behindBrute.Health, 0.01f);
+        Assert.Equal(0, w.Projectiles.Count(p => p.Active));
+    }
+}

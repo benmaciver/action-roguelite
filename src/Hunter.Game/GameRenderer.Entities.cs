@@ -172,8 +172,11 @@ internal static partial class GameRenderer
             var px = MathHelper.Lerp(proj.PrevX, proj.X, alpha);
             var py = MathHelper.Lerp(proj.PrevY, proj.Y, alpha);
             var angle = MathF.Atan2(proj.VY, proj.VX);
-            batch.Draw(pixel, new Vector2(px, py), null, NormalFlowColor * 0.35f, angle, new Vector2(0.5f, 0.5f), new Vector2(44, 16), SpriteEffects.None, 0);
-            batch.Draw(pixel, new Vector2(px, py), null, new Color(170, 245, 255), angle, new Vector2(0.5f, 0.5f), new Vector2(36, 8), SpriteEffects.None, 0);
+            var (glowColor, coreColor, glowScale, coreScale) = proj.WeaponKind == WeaponKind.Railgun
+                ? (new Color(255, 90, 220) * 0.45f, new Color(255, 245, 190), new Vector2(88, 18), new Vector2(76, 6))
+                : (NormalFlowColor * 0.35f, new Color(170, 245, 255), new Vector2(44, 16), new Vector2(36, 8));
+            batch.Draw(pixel, new Vector2(px, py), null, glowColor, angle, new Vector2(0.5f, 0.5f), glowScale, SpriteEffects.None, 0);
+            batch.Draw(pixel, new Vector2(px, py), null, coreColor, angle, new Vector2(0.5f, 0.5f), coreScale, SpriteEffects.None, 0);
         }
         foreach (var proj in world.EnemyProjectiles)
         {

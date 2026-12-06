@@ -41,6 +41,9 @@ public static class Tuning
     public const float PulseSpeed = 2400;
     public const float PulseDamage = 10;
     public const int PulseFireInterval = 6;
+    public const float RailgunSpeed = 4200;
+    public const float RailgunDamage = 35;
+    public const int RailgunFireInterval = 36;
     public const float ShotRecoil = 25;
     public const float MuzzleDistance = 50;
     public const int MuzzleFlashTicks = 3;

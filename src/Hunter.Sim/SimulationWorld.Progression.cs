@@ -19,6 +19,8 @@ public sealed partial class SimulationWorld
         _modifiers[kind] = GetModifierStacks(kind) + 1;
         if (kind == ModifierKind.ShieldCapacity)
             Hunter.Shield = Math.Min(MaxShield, Hunter.Shield + Tuning.ShieldCapacityPerStack);
+        else if (kind == ModifierKind.UnlockRailgun)
+            UnlockWeapon(WeaponKind.Railgun);
     }
 
     /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
@@ -135,7 +137,9 @@ public sealed partial class SimulationWorld
     void OpenDraft()
     {
         _draftChoices.Clear();
-        var pool = ModifierCatalog.All.ToArray();
+        var pool = ModifierCatalog.All
+            .Where(kind => kind != ModifierKind.UnlockRailgun || !IsWeaponUnlocked(WeaponKind.Railgun))
+            .ToArray();
         for (var i = 0; i < 3; i++)
         {
             var swap = _rng.Next(i, pool.Length);
