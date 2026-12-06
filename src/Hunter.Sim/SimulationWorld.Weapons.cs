@@ -19,8 +19,9 @@ public sealed partial class SimulationWorld
         slot.Active = true;
         slot.X = slot.PrevX = x;
         slot.Y = slot.PrevY = y;
-        slot.VX = dirX * Tuning.EnemyShotSpeed;
-        slot.VY = dirY * Tuning.EnemyShotSpeed;
+        var speed = Tuning.EnemyShotSpeed * Tuning.EnemyShotSpeedMultiplier(Difficulty);
+        slot.VX = dirX * speed;
+        slot.VY = dirY * speed;
         slot.Damage = damage;
     }
 
