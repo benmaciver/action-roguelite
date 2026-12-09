@@ -559,4 +559,42 @@ public class ModifierTests
         Assert.Equal(baseDamage, bonusDamage, 0.001f);
         Assert.Equal(baseShots, bonusShots);
     }
+
+    [Fact]
+    public void ModifierCatalog_GetDisplayText_returns_expected_text_for_all_modifiers()
+    {
+        var expected = new Dictionary<ModifierKind, (string Title, string Description)>
+        {
+            [ModifierKind.PulseRifleDamage] = ("PULSE DAMAGE", "PULSE RIFLE 6% DMG"),
+            [ModifierKind.PulseRifleFireRate] = ("PULSE RATE", "PULSE RIFLE 6% RATE"),
+            [ModifierKind.PulseRifleProjectileSpeed] = ("PULSE VELOCITY", "PULSE RIFLE 6% SPD"),
+            [ModifierKind.ShotgunDamage] = ("SHOTGUN DAMAGE", "SHOTGUN 6% DMG"),
+            [ModifierKind.ShotgunFireRate] = ("SHOTGUN RATE", "SHOTGUN 6% RATE"),
+            [ModifierKind.ShotgunProjectileSpeed] = ("SHOTGUN VELOCITY", "SHOTGUN 6% SPD"),
+            [ModifierKind.RailgunDamage] = ("RAILGUN DAMAGE", "RAILGUN 6% DMG"),
+            [ModifierKind.RailgunFireRate] = ("RAILGUN RATE", "RAILGUN 6% RATE"),
+            [ModifierKind.RailgunProjectileSpeed] = ("RAILGUN VELOCITY", "RAILGUN 6% SPD"),
+            [ModifierKind.GrenadeLauncherDamage] = ("GRENADE DAMAGE", "LAUNCHER 6% DMG"),
+            [ModifierKind.GrenadeLauncherFireRate] = ("GRENADE RATE", "LAUNCHER 6% RATE"),
+            [ModifierKind.GrenadeLauncherProjectileSpeed] = ("GRENADE VELOCITY", "LAUNCHER 6% SPD"),
+            [ModifierKind.UnlockShotgun] = ("SHOTGUN", "UNLOCK SPREAD WEAPON"),
+            [ModifierKind.UnlockGrenadeLauncher] = ("GRENADE LAUNCHER", "UNLOCK WEAPON"),
+            [ModifierKind.FlowGainRate] = ("MOMENTUM", "6% FLOW GAIN"),
+            [ModifierKind.FlowDecayReduction] = ("INERTIA", "6% LESS DECAY"),
+            [ModifierKind.FlowMaxBonus] = ("PEAK SURGE", "MAX FLOW BONUS"),
+            [ModifierKind.ShieldRecharge] = ("CAPACITOR", "6% SHIELD REGEN"),
+            [ModifierKind.ShieldCapacity] = ("AEGIS CELL", "9 MAX SHIELD"),
+            [ModifierKind.HealthRestoreOnWaveClear] = ("NANOREPAIR", "9 HP PER WAVE"),
+            [ModifierKind.HealthCapacity] = ("VITALITY CORE", "9 MAX HEALTH"),
+            [ModifierKind.WallKickResetWindow] = ("GRIP PADS", "WALL GRACE WINDOW"),
+            [ModifierKind.DoubleJumpHeight] = ("JET BOOTS", "6% DOUBLE JUMP"),
+            [ModifierKind.UnlockRailgun] = ("RAILGUN", "PIERCING SLUG"),
+        };
+
+        Assert.Equal(ModifierCatalog.All.Count, expected.Count);
+        foreach (var kind in ModifierCatalog.All)
+            Assert.Equal(expected[kind], ModifierCatalog.GetDisplayText(kind));
+
+        Assert.Equal(("MODIFIER", "STACKABLE BONUS"), ModifierCatalog.GetDisplayText((ModifierKind)999));
+    }
 }

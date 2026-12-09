@@ -719,4 +719,42 @@ public class DroneTurretBruteTests
         }
         Assert.True(brute.X > 9 * Tuning.TileSize);
     }
+
+    [Fact]
+    public void Drone_contact_damage_scales_with_wave()
+    {
+        var w1 = Build(AirArena);
+        w1.Run(20, Idle);
+        w1.StartWave(1);
+        w1.SpawnDrone(w1.Hunter.X, w1.Hunter.Y);
+        w1.Tick(Idle);
+        Assert.Equal(Tuning.MaxShield - Tuning.DroneContactDamage, w1.Hunter.Shield, 0.001f);
+
+        var w10 = Build(AirArena);
+        w10.Run(20, Idle);
+        w10.StartWave(10);
+        w10.SpawnDrone(w10.Hunter.X, w10.Hunter.Y);
+        w10.Tick(Idle);
+        var expectedScale = MathF.Pow(1.02f, 9);
+        Assert.Equal(Tuning.MaxShield - Tuning.DroneContactDamage * expectedScale, w10.Hunter.Shield, 0.01f);
+    }
+
+    [Fact]
+    public void Drone_projectile_damage_scales_with_wave()
+    {
+        var w = Build(AirArena);
+        w.Run(20, Idle);
+        w.StartWave(10);
+        w.SpawnDrone(10 * Tuning.TileSize, 3 * Tuning.TileSize);
+
+        Projectile? shot = null;
+        for (var i = 0; i < 240 && shot == null; i++)
+        {
+            w.Tick(Idle);
+            shot = w.EnemyProjectiles.FirstOrDefault(p => p.Active);
+        }
+
+        Assert.NotNull(shot);
+        Assert.Equal(Tuning.DroneShotDamage * MathF.Pow(1.02f, 9), shot!.Damage, 0.01f);
+    }
 }

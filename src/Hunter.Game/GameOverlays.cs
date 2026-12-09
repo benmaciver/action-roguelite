@@ -167,7 +167,7 @@ internal static class GameOverlays
             PixelFont.DrawCentered(batch, pixel, $"[{i + 1}]", cardCenterX, rect.Y + 28, 4, selected ? new Color(255, 225, 100) : Color.White * 0.7f);
             PixelFont.DrawCentered(batch, pixel, GetGroupLabel(ModifierCatalog.GetGroup(kind)), cardCenterX, rect.Y + 78, 3, groupColor);
 
-            var (title, desc) = GetModifierText(kind);
+            var (title, desc) = ModifierCatalog.GetDisplayText(kind);
             PixelFont.DrawCentered(batch, pixel, title, cardCenterX, rect.Y + 140, 4, Color.White);
             PixelFont.DrawCentered(batch, pixel, desc, cardCenterX, rect.Y + 195, 3, new Color(190, 215, 240));
 
@@ -282,45 +282,4 @@ internal static class GameOverlays
         ModifierGroup.Mobility => "MOBILITY",
         _ => "MODIFIER",
     };
-
-    static (string Title, string Description) GetModifierText(ModifierKind kind)
-    {
-        if (ModifierCatalog.TryGetWeaponTarget(kind, out var weapon))
-            return GetWeaponModifierText(weapon, kind);
-
-        return kind switch
-        {
-            ModifierKind.UnlockShotgun => ("SHOTGUN", "UNLOCK SPREAD WEAPON"),
-            ModifierKind.UnlockGrenadeLauncher => ("GRENADE LAUNCHER", "UNLOCK WEAPON"),
-            ModifierKind.FlowGainRate => ("MOMENTUM", "6% FLOW GAIN"),
-            ModifierKind.FlowDecayReduction => ("INERTIA", "6% LESS DECAY"),
-            ModifierKind.FlowMaxBonus => ("PEAK SURGE", "MAX FLOW BONUS"),
-            ModifierKind.ShieldRecharge => ("CAPACITOR", "6% SHIELD REGEN"),
-            ModifierKind.ShieldCapacity => ("AEGIS CELL", "9 MAX SHIELD"),
-            ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "9 HP PER WAVE"),
-            ModifierKind.HealthCapacity => ("VITALITY CORE", "9 MAX HEALTH"),
-            ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
-            ModifierKind.DoubleJumpHeight => ("JET BOOTS", "6% DOUBLE JUMP"),
-            ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
-            _ => ("MODIFIER", "STACKABLE BONUS"),
-        };
-    }
-
-    static (string Title, string Description) GetWeaponModifierText(WeaponKind weapon, ModifierKind kind)
-    {
-        var (titlePrefix, descPrefix) = weapon switch
-        {
-            WeaponKind.PulseRifle => ("PULSE", "PULSE RIFLE"),
-            WeaponKind.Shotgun => ("SHOTGUN", "SHOTGUN"),
-            WeaponKind.Railgun => ("RAILGUN", "RAILGUN"),
-            WeaponKind.GrenadeLauncher => ("GRENADE", "LAUNCHER"),
-            _ => ("WEAPON", "WEAPON"),
-        };
-        var spec = WeaponCatalog.GetSpec(weapon);
-        if (kind == spec.DamageModifier)
-            return ($"{titlePrefix} DAMAGE", $"{descPrefix} 6% DMG");
-        if (kind == spec.FireRateModifier)
-            return ($"{titlePrefix} RATE", $"{descPrefix} 6% RATE");
-        return ($"{titlePrefix} VELOCITY", $"{descPrefix} 6% SPD");
-    }
 }
