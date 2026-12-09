@@ -7,8 +7,6 @@ namespace Hunter.Game;
 /// <summary>Maps keyboard/mouse and gamepad to abstract actions with automatic last-used device switching.</summary>
 public sealed class ActionInput
 {
-    const float TriggerThreshold = 0.25f;
-
     readonly InputRouter _router = new();
     int _prevMouseX;
     int _prevMouseY;
@@ -18,24 +16,19 @@ public sealed class ActionInput
     public InputDeviceKind ActiveDevice => _router.ActiveDevice;
     public float RingRadius => _router.RingRadius;
 
-    public void ObserveMenuInput(KeyboardState keyboard, MouseState mouse, GamePadState gamepad)
-    {
-        var (mouseMoved, _) = SampleMouseDelta(mouse);
-        var kbMouseActive = keyboard.GetPressedKeyCount() > 0 ||
-            mouseMoved ||
-            mouse.LeftButton == ButtonState.Pressed ||
-            mouse.RightButton == ButtonState.Pressed;
-        var gamepadActive = IsGamepadMenuActive(gamepad);
-        _router.UpdateDevice(kbMouseActive, gamepadActive);
-    }
-
     public InputSnapshot Sample(Vector2 hunterWorldCenter, CanvasViewport view, Camera2D camera)
     {
         var keyboard = Keyboard.GetState();
         var mouse = Mouse.GetState();
         var gamepad = GamePad.GetState(PlayerIndex.One);
 
-        var (mouseMoved, weaponScroll) = SampleMouseDelta(mouse);
+        var mouseMoved = _hasMouseSample && (mouse.X != _prevMouseX || mouse.Y != _prevMouseY);
+        var scrollDelta = _hasMouseSample ? mouse.ScrollWheelValue - _prevScrollWheel : 0;
+        var weaponScroll = scrollDelta < 0 ? 1 : scrollDelta > 0 ? -1 : 0;
+        _prevMouseX = mouse.X;
+        _prevMouseY = mouse.Y;
+        _prevScrollWheel = mouse.ScrollWheelValue;
+        _hasMouseSample = true;
 
         var kbMove = 0f;
         if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) kbMove -= 1f;
@@ -66,13 +59,14 @@ public sealed class ActionInput
 
             padDown = leftStick.Y < -0.5f || gamepad.DPad.Down == ButtonState.Pressed;
             padJump = gamepad.Buttons.A == ButtonState.Pressed || gamepad.Buttons.LeftShoulder == ButtonState.Pressed;
-            padFire = gamepad.Triggers.Right > TriggerThreshold || gamepad.Buttons.RightShoulder == ButtonState.Pressed || gamepad.Buttons.X == ButtonState.Pressed;
+            padFire = gamepad.Triggers.Right > 0.25f || gamepad.Buttons.RightShoulder == ButtonState.Pressed || gamepad.Buttons.X == ButtonState.Pressed;
             padCycleWeapon = gamepad.Buttons.Y == ButtonState.Pressed;
 
             stickAimX = rightStick.X;
             stickAimY = -rightStick.Y; // MonoGame ThumbSticks.Y is +up; world/screen Y is +down.
 
-            gamepadActive = padMove != 0f || padDown || padJump || padFire || padCycleWeapon || IsStickActive(rightStick);
+            var rightStickActive = rightStick.X * rightStick.X + rightStick.Y * rightStick.Y >= InputRouter.StickDeadzone * InputRouter.StickDeadzone;
+            gamepadActive = padMove != 0f || padDown || padJump || padFire || padCycleWeapon || rightStickActive;
         }
 
         var (canvasX, canvasY) = view.WindowToCanvas(mouse.X, mouse.Y);
@@ -97,32 +91,6 @@ public sealed class ActionInput
             WeaponScrollDelta = weaponScroll,
             CycleWeaponHeld = padCycleWeapon,
         };
-    }
-
-    (bool MouseMoved, int WeaponScroll) SampleMouseDelta(MouseState mouse)
-    {
-        var mouseMoved = _hasMouseSample && (mouse.X != _prevMouseX || mouse.Y != _prevMouseY);
-        var scrollDelta = _hasMouseSample ? mouse.ScrollWheelValue - _prevScrollWheel : 0;
-        var weaponScroll = scrollDelta < 0 ? 1 : scrollDelta > 0 ? -1 : 0;
-        _prevMouseX = mouse.X;
-        _prevMouseY = mouse.Y;
-        _prevScrollWheel = mouse.ScrollWheelValue;
-        _hasMouseSample = true;
-        return (mouseMoved, weaponScroll);
-    }
-
-    static bool IsStickActive(Vector2 stick) =>
-        stick.X * stick.X + stick.Y * stick.Y >= InputRouter.StickDeadzone * InputRouter.StickDeadzone;
-
-    static bool IsGamepadMenuActive(GamePadState gamepad)
-    {
-        if (!gamepad.IsConnected) return false;
-        return gamepad.Buttons != default ||
-            gamepad.DPad != default ||
-            IsStickActive(gamepad.ThumbSticks.Left) ||
-            IsStickActive(gamepad.ThumbSticks.Right) ||
-            gamepad.Triggers.Left > TriggerThreshold ||
-            gamepad.Triggers.Right > TriggerThreshold;
     }
 
     static int SampleWeaponSlot(KeyboardState keyboard)

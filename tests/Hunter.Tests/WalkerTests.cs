@@ -795,4 +795,69 @@ public class WalkerTests
         Assert.True(hitLevel2, "walker should land on level 2 Air Platform second");
         Assert.True(hitLevel3, "walker should reach level 3 Air Platform where Hunter stands");
     }
+
+    [Fact]
+    public void Walker_ascends_onto_solid_platform_two_tiles_above_floor()
+    {
+        var w = Build(
+            "................",
+            ".......@........",
+            "......====......",
+            "................",
+            "................",
+            "................",
+            "......####......",
+            "................",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(2 * Tuning.TileSize, 8 * Tuning.TileSize);
+
+        w.Run(240, Idle);
+
+        Assert.True(walker.Alive);
+        Assert.True(walker.X >= 6 * Tuning.TileSize && walker.X <= 10 * Tuning.TileSize && walker.Y <= 6 * Tuning.TileSize + 1f,
+            $"walker should ascend onto solid platform, got ({walker.X}, {walker.Y})");
+    }
+
+    [Fact]
+    public void Walker_reaches_hunter_under_full_width_ceiling()
+    {
+        var w = Build(
+            "................",
+            "################",
+            "................",
+            ".......@........",
+            "......====......",
+            "................",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(2 * Tuning.TileSize, 6 * Tuning.TileSize);
+
+        w.Run(240, Idle);
+
+        Assert.True(walker.Alive);
+        Assert.True(walker.Y <= 4 * Tuning.TileSize + 1f,
+            $"walker should ascend to hunter's platform under full-width ceiling, got Y={walker.Y}");
+        Assert.True(MathF.Abs(walker.X - w.Hunter.X) < 2 * Tuning.TileSize,
+            $"walker should reach hunter under full-width ceiling, got X={walker.X}, HunterX={w.Hunter.X}");
+    }
+
+    [Fact]
+    public void Walker_does_not_jump_into_pit_under_low_ceiling()
+    {
+        var w = Build(
+            "................",
+            "################",
+            "................",
+            "..@.............",
+            "#####...########");
+        w.Run(20, Idle);
+        var floorY = 4f * Tuning.TileSize;
+        var walker = w.SpawnWalker(11 * Tuning.TileSize, floorY);
+
+        w.Run(180, Idle);
+
+        Assert.True(walker.Alive, $"walker should not jump into ceiling and fall into pit; ended at ({walker.X}, {walker.Y})");
+        Assert.True(walker.Grounded);
+    }
 }

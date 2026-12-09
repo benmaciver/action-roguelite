@@ -23,4 +23,6 @@ public sealed class Enemy
     public float AimX { get; internal set; }
     public float AimY { get; internal set; }
     internal int FireCooldown { get; set; }
+    internal float AscentLandX { get; set; }
+    internal float AscentPlatY { get; set; }
 }

@@ -43,19 +43,18 @@ internal static class GameOverlays
         int draftIndex,
         RunSummary? endSummary,
         BestRunRecord? bestRun,
-        bool isNewBest,
-        InputDeviceKind activeDevice)
+        bool isNewBest)
     {
-        DrawHud(batch, pixel, world, activeDevice);
+        DrawHud(batch, pixel, world);
         DrawHitVignette(batch, pixel, hitFxTicks);
 
         if (world.IsDraftOpen && !showSettings)
-            DrawUpgradeDraftOverlay(batch, pixel, world, draftIndex, activeDevice);
+            DrawUpgradeDraftOverlay(batch, pixel, world, draftIndex);
         else if (world.IsRunOver && endSummary.HasValue && !showSettings)
-            DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest, activeDevice);
+            DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest);
 
         if (showSettings)
-            DrawSettingsOverlay(batch, pixel, settings, settingsIndex, newRunConfirm, activeDevice);
+            DrawSettingsOverlay(batch, pixel, settings, settingsIndex, newRunConfirm);
     }
 
     static int ScaledBarWidth(float currentMax, float baseMax, int maxWidthPx) =>
@@ -63,7 +62,7 @@ internal static class GameOverlays
             ? Math.Clamp((int)MathF.Round(HudBarWidth * (currentMax / baseMax)), 0, maxWidthPx)
             : 0;
 
-    static void DrawHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world, InputDeviceKind activeDevice)
+    static void DrawHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
     {
         const int maxBarWidth = CanvasViewport.CanvasWidth - HudMarginX * 2;
         var hunter = world.Hunter;
@@ -91,7 +90,7 @@ internal static class GameOverlays
         DrawWeaponHud(batch, pixel, world);
         if (world.IsPortalOpen)
             PixelFont.DrawCentered(batch, pixel, "EXIT PORTAL OPEN - HEAD RIGHT", CanvasViewport.CanvasWidth / 2, 46, 3, new Color(120, 240, 255));
-        PixelFont.DrawString(batch, pixel, UiPrompts.HudSettings(activeDevice), CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
+        PixelFont.DrawString(batch, pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
     }
 
     static void DrawWeaponHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
@@ -143,7 +142,7 @@ internal static class GameOverlays
         batch.Draw(pixel, new Rectangle(canvasW - VignetteBorderPx, VignetteBorderPx, VignetteBorderPx, canvasH - 2 * VignetteBorderPx), red);
     }
 
-    static void DrawUpgradeDraftOverlay(SpriteBatch batch, Texture2D pixel, SimulationWorld world, int draftIndex, InputDeviceKind activeDevice)
+    static void DrawUpgradeDraftOverlay(SpriteBatch batch, Texture2D pixel, SimulationWorld world, int draftIndex)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.78f);
@@ -176,7 +175,7 @@ internal static class GameOverlays
             PixelFont.DrawCentered(batch, pixel, $"STACKS: {stacks}", cardCenterX, rect.Y + 258, 3, new Color(255, 220, 120));
         }
 
-        PixelFont.DrawCentered(batch, pixel, UiPrompts.UpgradeDraft(activeDevice),
+        PixelFont.DrawCentered(batch, pixel, "[1 / 2 / 3] OR [CLICK] OR [LEFT/RIGHT - ENTER/A] TO SELECT",
             centerX, 740, 3, Color.White * 0.75f);
     }
 
@@ -185,8 +184,7 @@ internal static class GameOverlays
         Texture2D pixel,
         RunSummary summary,
         BestRunRecord? bestRun,
-        bool isNewBest,
-        InputDeviceKind activeDevice)
+        bool isNewBest)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.72f);
@@ -206,7 +204,7 @@ internal static class GameOverlays
                 centerX, 620, 4, new Color(255, 220, 120));
         }
 
-        PixelFont.DrawCentered(batch, pixel, UiPrompts.EndOfRun(activeDevice), centerX, 740, 4, new Color(180, 240, 255));
+        PixelFont.DrawCentered(batch, pixel, "[R / ENTER] RESTART    [TAB] SETTINGS", centerX, 740, 4, new Color(180, 240, 255));
     }
 
     static void DrawSettingsOverlay(
@@ -214,8 +212,7 @@ internal static class GameOverlays
         Texture2D pixel,
         GameSettings settings,
         int settingsIndex,
-        NewRunConfirmState newRunConfirm,
-        InputDeviceKind activeDevice)
+        NewRunConfirmState newRunConfirm)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.8f);
@@ -253,7 +250,9 @@ internal static class GameOverlays
                 newRunConfirm.IsConfirmSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
         }
 
-        var hint = UiPrompts.Settings(activeDevice, newRunConfirm.IsOpen);
+        var hint = newRunConfirm.IsOpen
+            ? "[LEFT/RIGHT] CHOOSE   [ENTER/SPACE] CONFIRM   [ESC] BACK"
+            : "[UP/DOWN] SELECT   [LEFT/RIGHT] ADJUST   [ENTER] ACTIVATE   [TAB] CLOSE";
         PixelFont.DrawCentered(batch, pixel, hint, centerX, 836, 3, Color.White * 0.7f);
     }
 

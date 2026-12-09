@@ -23,14 +23,6 @@ public sealed class InputRouter
         RingRadius = ringRadius;
     }
 
-    public void UpdateDevice(bool kbMouseActive, bool gamepadActive)
-    {
-        if (gamepadActive && !kbMouseActive)
-            ActiveDevice = InputDeviceKind.Gamepad;
-        else if (kbMouseActive)
-            ActiveDevice = InputDeviceKind.KeyboardMouse;
-    }
-
     public (float AimX, float AimY) Update(
         bool kbMouseActive,
         bool gamepadActive,
@@ -39,7 +31,10 @@ public sealed class InputRouter
         float stickAimX,
         float stickAimY)
     {
-        UpdateDevice(kbMouseActive, gamepadActive);
+        if (gamepadActive && !kbMouseActive)
+            ActiveDevice = InputDeviceKind.Gamepad;
+        else if (kbMouseActive)
+            ActiveDevice = InputDeviceKind.KeyboardMouse;
 
         if (stickAimX * stickAimX + stickAimY * stickAimY >= StickDeadzone * StickDeadzone)
             GamepadAimAngle = MathF.Atan2(stickAimY, stickAimX);
