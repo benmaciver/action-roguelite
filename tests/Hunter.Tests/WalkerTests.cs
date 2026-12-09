@@ -860,4 +860,61 @@ public class WalkerTests
         Assert.True(walker.Alive, $"walker should not jump into ceiling and fall into pit; ended at ({walker.X}, {walker.Y})");
         Assert.True(walker.Grounded);
     }
+
+    [Fact]
+    public void Grounded_walker_with_zero_velocity_against_obstacle_with_hunter_left_does_not_wall_jump()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "......#.........",
+            "################",
+            "................",
+            "...............@",
+            "################");
+        w.Run(1, Idle); // ground hunter so GroundAccel applies
+        w.Run(50, Left); // hunter is at X=455 moving left at -600
+        var walker = w.SpawnWalker(7 * Tuning.TileSize + Tuning.WalkerWidth / 2f, 3 * Tuning.TileSize);
+
+        // Tick 1: hunter is right of walker (dx > 4), so walker accelerates right (+30) and grounds
+        w.Tick(Left);
+        Assert.True(walker.VX > 0f);
+        Assert.Equal(0f, walker.VY);
+        Assert.True(walker.Grounded);
+
+        // Tick 2: hunter is clearly left of walker (dir == -1), so Approach(+30, -240, 30) yields VX == 0
+        w.Tick(Left);
+        Assert.True(w.Hunter.X < walker.X - 4f, $"expected hunter left of walker (dir == -1), got Hunter.X={w.Hunter.X}, walker.X={walker.X}");
+        Assert.Equal(0f, walker.VX);
+        Assert.Equal(0f, walker.VY);
+        Assert.True(walker.Grounded);
+    }
+
+    [Fact]
+    public void Walker_wall_jump_sets_horizontal_jump_speed_on_trigger_tick()
+    {
+        var w = Build(
+            "................",
+            "................",
+            "................",
+            "................",
+            "..@.....#.......",
+            "################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(10 * Tuning.TileSize, 5 * Tuning.TileSize);
+
+        var jumped = false;
+        for (var i = 0; i < 60; i++)
+        {
+            w.Tick(Idle);
+            if (walker.VY < 0f)
+            {
+                Assert.Equal(-Tuning.GroundEnemyJumpHorizontalSpeed, walker.VX);
+                jumped = true;
+                break;
+            }
+        }
+
+        Assert.True(jumped, "walker should trigger wall-jump over 1-tile obstacle");
+    }
 }

@@ -100,4 +100,46 @@ public static class ModifierCatalog
                 return false;
         }
     }
+
+    /// <summary>Returns the HUD title and description for <paramref name="kind"/>.</summary>
+    public static (string Title, string Description) GetDisplayText(ModifierKind kind)
+    {
+        if (TryGetWeaponTarget(kind, out var weapon))
+            return GetWeaponModifierText(weapon, kind);
+
+        return kind switch
+        {
+            ModifierKind.UnlockShotgun => ("SHOTGUN", "UNLOCK SPREAD WEAPON"),
+            ModifierKind.UnlockGrenadeLauncher => ("GRENADE LAUNCHER", "UNLOCK WEAPON"),
+            ModifierKind.FlowGainRate => ("MOMENTUM", "6% FLOW GAIN"),
+            ModifierKind.FlowDecayReduction => ("INERTIA", "6% LESS DECAY"),
+            ModifierKind.FlowMaxBonus => ("PEAK SURGE", "MAX FLOW BONUS"),
+            ModifierKind.ShieldRecharge => ("CAPACITOR", "6% SHIELD REGEN"),
+            ModifierKind.ShieldCapacity => ("AEGIS CELL", "9 MAX SHIELD"),
+            ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "9 HP PER WAVE"),
+            ModifierKind.HealthCapacity => ("VITALITY CORE", "9 MAX HEALTH"),
+            ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
+            ModifierKind.DoubleJumpHeight => ("JET BOOTS", "6% DOUBLE JUMP"),
+            ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
+            _ => ("MODIFIER", "STACKABLE BONUS"),
+        };
+    }
+
+    static (string Title, string Description) GetWeaponModifierText(WeaponKind weapon, ModifierKind kind)
+    {
+        var (titlePrefix, descPrefix) = weapon switch
+        {
+            WeaponKind.PulseRifle => ("PULSE", "PULSE RIFLE"),
+            WeaponKind.Shotgun => ("SHOTGUN", "SHOTGUN"),
+            WeaponKind.Railgun => ("RAILGUN", "RAILGUN"),
+            WeaponKind.GrenadeLauncher => ("GRENADE", "LAUNCHER"),
+            _ => ("WEAPON", "WEAPON"),
+        };
+        var spec = WeaponCatalog.GetSpec(weapon);
+        if (kind == spec.DamageModifier)
+            return ($"{titlePrefix} DAMAGE", $"{descPrefix} 6% DMG");
+        if (kind == spec.FireRateModifier)
+            return ($"{titlePrefix} RATE", $"{descPrefix} 6% RATE");
+        return ($"{titlePrefix} VELOCITY", $"{descPrefix} 6% SPD");
+    }
 }
