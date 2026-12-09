@@ -43,18 +43,19 @@ internal static class GameOverlays
         int draftIndex,
         RunSummary? endSummary,
         BestRunRecord? bestRun,
-        bool isNewBest)
+        bool isNewBest,
+        InputDeviceKind activeDevice)
     {
-        DrawHud(batch, pixel, world);
+        DrawHud(batch, pixel, world, activeDevice);
         DrawHitVignette(batch, pixel, hitFxTicks);
 
         if (world.IsDraftOpen && !showSettings)
-            DrawUpgradeDraftOverlay(batch, pixel, world, draftIndex);
+            DrawUpgradeDraftOverlay(batch, pixel, world, draftIndex, activeDevice);
         else if (world.IsRunOver && endSummary.HasValue && !showSettings)
-            DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest);
+            DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest, activeDevice);
 
         if (showSettings)
-            DrawSettingsOverlay(batch, pixel, settings, settingsIndex, newRunConfirm);
+            DrawSettingsOverlay(batch, pixel, settings, settingsIndex, newRunConfirm, activeDevice);
     }
 
     static int ScaledBarWidth(float currentMax, float baseMax, int maxWidthPx) =>
@@ -62,7 +63,7 @@ internal static class GameOverlays
             ? Math.Clamp((int)MathF.Round(HudBarWidth * (currentMax / baseMax)), 0, maxWidthPx)
             : 0;
 
-    static void DrawHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
+    static void DrawHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world, InputDeviceKind activeDevice)
     {
         const int maxBarWidth = CanvasViewport.CanvasWidth - HudMarginX * 2;
         var hunter = world.Hunter;
@@ -90,7 +91,7 @@ internal static class GameOverlays
         DrawWeaponHud(batch, pixel, world);
         if (world.IsPortalOpen)
             PixelFont.DrawCentered(batch, pixel, "EXIT PORTAL OPEN - HEAD RIGHT", CanvasViewport.CanvasWidth / 2, 46, 3, new Color(120, 240, 255));
-        PixelFont.DrawString(batch, pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
+        PixelFont.DrawString(batch, pixel, UiPrompts.HudSettings(activeDevice), CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
     }
 
     static void DrawWeaponHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
@@ -142,7 +143,7 @@ internal static class GameOverlays
         batch.Draw(pixel, new Rectangle(canvasW - VignetteBorderPx, VignetteBorderPx, VignetteBorderPx, canvasH - 2 * VignetteBorderPx), red);
     }
 
-    static void DrawUpgradeDraftOverlay(SpriteBatch batch, Texture2D pixel, SimulationWorld world, int draftIndex)
+    static void DrawUpgradeDraftOverlay(SpriteBatch batch, Texture2D pixel, SimulationWorld world, int draftIndex, InputDeviceKind activeDevice)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.78f);
@@ -175,7 +176,7 @@ internal static class GameOverlays
             PixelFont.DrawCentered(batch, pixel, $"STACKS: {stacks}", cardCenterX, rect.Y + 258, 3, new Color(255, 220, 120));
         }
 
-        PixelFont.DrawCentered(batch, pixel, "[1 / 2 / 3] OR [CLICK] OR [LEFT/RIGHT - ENTER/A] TO SELECT",
+        PixelFont.DrawCentered(batch, pixel, UiPrompts.UpgradeDraft(activeDevice),
             centerX, 740, 3, Color.White * 0.75f);
     }
 
@@ -184,7 +185,8 @@ internal static class GameOverlays
         Texture2D pixel,
         RunSummary summary,
         BestRunRecord? bestRun,
-        bool isNewBest)
+        bool isNewBest,
+        InputDeviceKind activeDevice)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.72f);
@@ -204,7 +206,7 @@ internal static class GameOverlays
                 centerX, 620, 4, new Color(255, 220, 120));
         }
 
-        PixelFont.DrawCentered(batch, pixel, "[R / ENTER] RESTART    [TAB] SETTINGS", centerX, 740, 4, new Color(180, 240, 255));
+        PixelFont.DrawCentered(batch, pixel, UiPrompts.EndOfRun(activeDevice), centerX, 740, 4, new Color(180, 240, 255));
     }
 
     static void DrawSettingsOverlay(
@@ -212,7 +214,8 @@ internal static class GameOverlays
         Texture2D pixel,
         GameSettings settings,
         int settingsIndex,
-        NewRunConfirmState newRunConfirm)
+        NewRunConfirmState newRunConfirm,
+        InputDeviceKind activeDevice)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.8f);
@@ -250,9 +253,7 @@ internal static class GameOverlays
                 newRunConfirm.IsConfirmSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
         }
 
-        var hint = newRunConfirm.IsOpen
-            ? "[LEFT/RIGHT] CHOOSE   [ENTER/SPACE] CONFIRM   [ESC] BACK"
-            : "[UP/DOWN] SELECT   [LEFT/RIGHT] ADJUST   [ENTER] ACTIVATE   [TAB] CLOSE";
+        var hint = UiPrompts.Settings(activeDevice, newRunConfirm.IsOpen);
         PixelFont.DrawCentered(batch, pixel, hint, centerX, 836, 3, Color.White * 0.7f);
     }
 
@@ -292,15 +293,15 @@ internal static class GameOverlays
         {
             ModifierKind.UnlockShotgun => ("SHOTGUN", "UNLOCK SPREAD WEAPON"),
             ModifierKind.UnlockGrenadeLauncher => ("GRENADE LAUNCHER", "UNLOCK WEAPON"),
-            ModifierKind.FlowGainRate => ("MOMENTUM", "15% FLOW GAIN"),
-            ModifierKind.FlowDecayReduction => ("INERTIA", "15% LESS DECAY"),
+            ModifierKind.FlowGainRate => ("MOMENTUM", "6% FLOW GAIN"),
+            ModifierKind.FlowDecayReduction => ("INERTIA", "6% LESS DECAY"),
             ModifierKind.FlowMaxBonus => ("PEAK SURGE", "MAX FLOW BONUS"),
-            ModifierKind.ShieldRecharge => ("CAPACITOR", "17.5% SHIELD REGEN"),
-            ModifierKind.ShieldCapacity => ("AEGIS CELL", "12.5 MAX SHIELD"),
-            ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "7.5 HP PER WAVE"),
-            ModifierKind.HealthCapacity => ("VITALITY CORE", "12.5 MAX HEALTH"),
+            ModifierKind.ShieldRecharge => ("CAPACITOR", "6% SHIELD REGEN"),
+            ModifierKind.ShieldCapacity => ("AEGIS CELL", "9 MAX SHIELD"),
+            ModifierKind.HealthRestoreOnWaveClear => ("NANOREPAIR", "9 HP PER WAVE"),
+            ModifierKind.HealthCapacity => ("VITALITY CORE", "9 MAX HEALTH"),
             ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
-            ModifierKind.DoubleJumpHeight => ("JET BOOTS", "7.5% DOUBLE JUMP"),
+            ModifierKind.DoubleJumpHeight => ("JET BOOTS", "6% DOUBLE JUMP"),
             ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
             _ => ("MODIFIER", "STACKABLE BONUS"),
         };
@@ -318,9 +319,9 @@ internal static class GameOverlays
         };
         var spec = WeaponCatalog.GetSpec(weapon);
         if (kind == spec.DamageModifier)
-            return ($"{titlePrefix} DAMAGE", $"{descPrefix} 10% DMG");
+            return ($"{titlePrefix} DAMAGE", $"{descPrefix} 6% DMG");
         if (kind == spec.FireRateModifier)
-            return ($"{titlePrefix} RATE", $"{descPrefix} 12.5% RATE");
-        return ($"{titlePrefix} VELOCITY", $"{descPrefix} 12.5% SPD");
+            return ($"{titlePrefix} RATE", $"{descPrefix} 6% RATE");
+        return ($"{titlePrefix} VELOCITY", $"{descPrefix} 6% SPD");
     }
 }

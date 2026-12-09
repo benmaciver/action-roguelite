@@ -233,7 +233,7 @@ public class WalkerTests
             "................",
             "................",
             "..@.............",
-            "#####.....######");
+            "..........######");
         w.Run(20, Idle);
         var walker = w.SpawnWalker(12 * Tuning.TileSize, 3 * Tuning.TileSize);
 
@@ -355,7 +355,7 @@ public class WalkerTests
             "................",
             "................",
             "..@.............",
-            "#####.....######");
+            "..........######");
         w.Run(20, Idle);
         var walker = w.SpawnWalker(12 * Tuning.TileSize, 3 * Tuning.TileSize);
 
@@ -616,7 +616,7 @@ public class WalkerTests
         }
 
         var jumpHeight = floorY - minY;
-        Assert.InRange(jumpHeight, 245f, 270f);
+        Assert.InRange(jumpHeight, 70f, 100f);
     }
 
     [Fact]
@@ -668,9 +668,15 @@ public class WalkerTests
     }
 
     [Fact]
-    public void Walker_stops_at_wide_floor_gap_beyond_jump_range()
+    public void Walker_jumps_across_five_tile_floor_gap_toward_hunter()
     {
         var w = Build(
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
             "................",
             "................",
             "................",
@@ -678,18 +684,17 @@ public class WalkerTests
             "..@.............",
             "#####.....######");
         w.Run(20, Idle);
-        var floorY = 5f * Tuning.TileSize;
+        var floorY = 11f * Tuning.TileSize;
         var walker = w.SpawnWalker(12 * Tuning.TileSize, floorY);
 
-        w.Run(120, Idle);
+        w.Run(180, Idle);
 
         Assert.True(walker.Alive);
-        Assert.True(walker.Grounded);
-        Assert.True(walker.X >= 10f * Tuning.TileSize, $"walker should stop at wide gap; ended at X={walker.X}");
+        Assert.True(walker.X < 5f * Tuning.TileSize, $"walker should jump across 5-tile gap; ended at X={walker.X}");
     }
 
     [Fact]
-    public void Brute_jumps_across_one_tile_gap_but_stops_at_two_tile_gap()
+    public void Brute_jumps_across_one_tile_and_two_tile_gaps()
     {
         var wShort = Build(
             "................",
@@ -720,7 +725,74 @@ public class WalkerTests
         wWide.Run(180, Idle);
 
         Assert.True(bruteWide.Alive);
-        Assert.True(bruteWide.Grounded);
-        Assert.True(bruteWide.X >= 8f * Tuning.TileSize, $"brute should stop at 2-tile gap; ended at X={bruteWide.X}");
+        Assert.True(bruteWide.X < 6f * Tuning.TileSize, $"brute should jump across 2-tile gap; ended at X={bruteWide.X}");
+    }
+
+    [Fact]
+    public void Walker_jumps_multiple_wide_gaps_one_at_a_time_from_each_edge()
+    {
+        var w = Build(
+            "............................",
+            "............................",
+            "............................",
+            "............................",
+            "............................",
+            "............................",
+            "............................",
+            "............................",
+            "............................",
+            "............................",
+            "..@.........................",
+            "#####.....######.....#######");
+        w.Run(20, Idle);
+        var floorY = 11f * Tuning.TileSize;
+        var walker = w.SpawnWalker(24 * Tuning.TileSize, floorY);
+
+        var landedOnMiddleIsland = false;
+        for (var i = 0; i < 360; i++)
+        {
+            w.Tick(Idle);
+            if (walker.Grounded && walker.X >= 10f * Tuning.TileSize && walker.X <= 16f * Tuning.TileSize)
+                landedOnMiddleIsland = true;
+        }
+
+        Assert.True(walker.Alive, $"walker died at ({walker.X}, {walker.Y}), landedMiddle={landedOnMiddleIsland}");
+        Assert.True(landedOnMiddleIsland, "walker should land on middle island instead of skipping both gaps");
+        Assert.True(walker.X < 5f * Tuning.TileSize, $"walker should cross both gaps to reach hunter, got X={walker.X}");
+    }
+
+    [Fact]
+    public void Ground_enemies_ascend_air_platform_staircase_one_level_at_a_time()
+    {
+        var w = Build(
+            "........................",
+            ".............@..........",
+            "............====........",
+            "........................",
+            "........====............",
+            "........................",
+            "....====................",
+            "........................",
+            "########################");
+        w.Run(20, Idle);
+        var walker = w.SpawnWalker(20 * Tuning.TileSize, 8 * Tuning.TileSize);
+
+        var hitLevel1 = false;
+        var hitLevel2 = false;
+        var hitLevel3 = false;
+        for (var i = 0; i < 420; i++)
+        {
+            w.Tick(Idle);
+            if (walker.Grounded)
+            {
+                if (MathF.Abs(walker.Y - 6 * Tuning.TileSize) < 1f) hitLevel1 = true;
+                if (MathF.Abs(walker.Y - 4 * Tuning.TileSize) < 1f) hitLevel2 = true;
+                if (MathF.Abs(walker.Y - 2 * Tuning.TileSize) < 1f) hitLevel3 = true;
+            }
+        }
+
+        Assert.True(hitLevel1, "walker should land on level 1 Air Platform first");
+        Assert.True(hitLevel2, "walker should land on level 2 Air Platform second");
+        Assert.True(hitLevel3, "walker should reach level 3 Air Platform where Hunter stands");
     }
 }

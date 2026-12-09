@@ -52,6 +52,7 @@ public sealed partial class SimulationWorld
     void UpdateEnemies()
     {
         var bottom = (_map.Height + 1) * Tuning.TileSize;
+        var damageScale = Tuning.EnemyDamageMultiplier(WaveNumber);
         for (var i = _enemies.Count - 1; i >= 0; i--)
         {
             var enemy = _enemies[i];
@@ -63,35 +64,56 @@ public sealed partial class SimulationWorld
             switch (enemy.Kind)
             {
                 case EnemyKind.Drone:
-                    UpdateDrone(enemy);
+                    UpdateDrone(enemy, damageScale);
                     break;
                 case EnemyKind.Turret:
-                    UpdateEnemyRangedAttack(enemy, Tuning.TurretRange, Tuning.TurretFireInterval, Tuning.TurretShotDamage);
+                    UpdateEnemyRangedAttack(enemy, Tuning.TurretRange, Tuning.TurretFireInterval, Tuning.TurretShotDamage * damageScale);
                     break;
                 default:
-                    if (!UpdateGroundEnemy(enemy, bottom))
+                    if (!UpdateGroundEnemy(enemy, bottom, damageScale))
                         _enemies.RemoveAt(i);
                     break;
             }
         }
     }
 
-    bool UpdateGroundEnemy(Enemy enemy, float bottom)
+    bool UpdateGroundEnemy(Enemy enemy, float bottom, float damageScale)
     {
         var isBrute = enemy.Kind == EnemyKind.Brute;
         var maxSpeed = isBrute ? Tuning.BruteSpeed : Tuning.WalkerSpeed;
         var accel = isBrute ? Tuning.BruteAccel : Tuning.WalkerAccel;
-        var contactDamage = isBrute ? Tuning.BruteContactDamage : Tuning.WalkerContactDamage;
-
-        var dx = Hunter.X - enemy.X;
-        var dir = MathF.Abs(dx) > 4f ? MathF.Sign(dx) : 0f;
-        var targetVx = dir * maxSpeed;
+        var contactDamage = (isBrute ? Tuning.BruteContactDamage : Tuning.WalkerContactDamage) * damageScale;
         var halfW = enemy.Width / 2f;
 
-        if (enemy.Grounded && dir != 0f && IsLethalDropAhead(enemy, dir, maxSpeed * Tuning.Dt))
+        var targetX = Hunter.X;
+        var jumpedToAscend = false;
+        if (enemy.Grounded && Hunter.Y < enemy.Y - 4f &&
+            TryFindNextAscentTarget(enemy, out var jumpSpotX, out var landX, out var platY))
         {
-            if (CanJumpGapAhead(enemy, dir, maxSpeed))
-                enemy.VY = -Tuning.GroundEnemyJumpSpeed;
+            targetX = jumpSpotX;
+            if (MathF.Abs(enemy.X - jumpSpotX) <= maxSpeed * Tuning.Dt + 4f)
+            {
+                var jumpDir = MathF.Abs(landX - enemy.X) > 2f ? MathF.Sign(landX - enemy.X) : 0f;
+                enemy.VY = -ComputeJumpSpeed(MathF.Abs(landX - enemy.X), enemy.Y - platY);
+                enemy.VX = jumpDir * Tuning.GroundEnemyJumpHorizontalSpeed;
+                jumpedToAscend = true;
+            }
+        }
+
+        var dx = targetX - enemy.X;
+        var dir = MathF.Abs(dx) > 4f ? MathF.Sign(dx) : 0f;
+        var targetVx = enemy.Grounded
+            ? dir * maxSpeed
+            : (enemy.VX != 0f ? enemy.VX : (Hunter.Y >= enemy.Y - 4f ? dir * maxSpeed : 0f));
+
+        if (!jumpedToAscend && enemy.Grounded && dir != 0f && IsLethalDropAhead(enemy, dir, maxSpeed * Tuning.Dt))
+        {
+            if (TryComputeGapJump(enemy, dir, maxSpeed, out var jumpVx, out var jumpVy))
+            {
+                enemy.VY = jumpVy;
+                enemy.VX = jumpVx;
+                targetVx = jumpVx;
+            }
             else
             {
                 targetVx = 0f;
@@ -100,15 +122,19 @@ public sealed partial class SimulationWorld
             }
         }
 
-        enemy.VX = Approach(enemy.VX, targetVx, accel * Tuning.Dt);
+        if (!jumpedToAscend)
+            enemy.VX = Approach(enemy.VX, targetVx, accel * Tuning.Dt);
         enemy.VY = Math.Min(enemy.VY + Tuning.Gravity * Tuning.Dt, Tuning.MaxFallSpeed);
 
         var (nextX, nextVx) = MoveBodyX(enemy.X, enemy.Y, enemy.VX, halfW, enemy.Height);
-        var wasBlockedX = enemy.Grounded && dir != 0f && enemy.VX * dir > 0f && nextVx == 0f;
+        var wasBlockedX = enemy.Grounded && !jumpedToAscend && dir != 0f && enemy.VX * dir > 0f && nextVx == 0f;
         enemy.X = nextX;
         enemy.VX = nextVx;
-        if (wasBlockedX && CanJumpObstacleAhead(enemy, dir))
-            enemy.VY = -Tuning.GroundEnemyJumpSpeed;
+        if (wasBlockedX && TryComputeWallJump(enemy, dir, out var wallJumpVy))
+        {
+            enemy.VY = wallJumpVy;
+            enemy.VX = dir * Tuning.GroundEnemyJumpHorizontalSpeed;
+        }
         var (nextY, nextVy, grounded) = MoveBodyY(enemy.X, enemy.Y, enemy.VY, halfW, enemy.Height, allowOneWay: true);
         enemy.Y = nextY;
         enemy.VY = nextVy;
@@ -121,6 +147,123 @@ public sealed partial class SimulationWorld
         }
 
         CheckHunterContactDamage(enemy, contactDamage);
+        return true;
+    }
+
+    static float ComputeJumpSpeed(float distX, float deltaY)
+    {
+        var minHeight = MathF.Max(0f, deltaY) + Tuning.GroundEnemyMinJumpClearancePx;
+        var vy = MathF.Sqrt(2f * Tuning.Gravity * minHeight);
+        if (distX > 1f)
+        {
+            var t = distX / Tuning.GroundEnemyJumpHorizontalSpeed;
+            var gapVy = (deltaY + Tuning.GroundEnemyMinJumpClearancePx) / t + 0.5f * Tuning.Gravity * t;
+            vy = MathF.Max(vy, gapVy);
+        }
+        return vy + 0.5f * Tuning.Gravity * Tuning.Dt;
+    }
+
+    bool HasHeadroom(float x, float halfW, int bottomRowInclusive, int topRowInclusive)
+    {
+        var tileSize = Tuning.TileSize;
+        var colStart = (int)Math.Floor((x - halfW + Eps) / tileSize);
+        var colEnd = (int)Math.Floor((x + halfW - Eps) / tileSize);
+        for (var row = topRowInclusive; row <= bottomRowInclusive; row++)
+        {
+            for (var col = colStart; col <= colEnd; col++)
+            {
+                if (_map[col, row] == Tile.Solid)
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    bool TryFindNextAscentTarget(Enemy enemy, out float jumpSpotX, out float landX, out float platY)
+    {
+        jumpSpotX = enemy.X;
+        landX = enemy.X;
+        platY = enemy.Y;
+
+        var tileSize = Tuning.TileSize;
+        var halfW = enemy.Width / 2f;
+        var footRow = (int)Math.Floor((enemy.Y - Eps) / tileSize);
+        var enemyRows = (int)Math.Ceiling((enemy.Height - Eps) / tileSize);
+        var minPlatRow = Math.Max(1, (int)Math.Floor((Hunter.Y - Eps) / tileSize));
+
+        var bestDist = float.MaxValue;
+        var found = false;
+
+        for (var row = footRow - 1; row >= minPlatRow; row--)
+        {
+            for (var col = 0; col < _map.Width;)
+            {
+                var tile = _map[col, row];
+                if ((tile != Tile.OneWay && tile != Tile.Solid) || !IsPlatformTileStandable(col, row, enemyRows))
+                {
+                    col++;
+                    continue;
+                }
+
+                var spanStart = col;
+                var allOneWay = tile == Tile.OneWay;
+                while (col < _map.Width)
+                {
+                    var t = _map[col, row];
+                    if ((t != Tile.OneWay && t != Tile.Solid) || !IsPlatformTileStandable(col, row, enemyRows))
+                        break;
+                    if (t != Tile.OneWay) allOneWay = false;
+                    col++;
+                }
+                var spanEnd = col - 1;
+
+                var minX = spanStart * tileSize;
+                var maxX = (spanEnd + 1) * tileSize;
+                float candJumpX, candLandX;
+                if (allOneWay)
+                {
+                    candJumpX = Math.Clamp(enemy.X, minX + halfW, maxX - halfW);
+                    candLandX = candJumpX;
+                }
+                else if (enemy.X <= (minX + maxX) * 0.5f)
+                {
+                    candJumpX = minX - halfW - 2f;
+                    candLandX = minX + halfW;
+                }
+                else
+                {
+                    candJumpX = maxX + halfW + 2f;
+                    candLandX = maxX - halfW;
+                }
+
+                var topClearRow = row - enemyRows;
+                if (!HasHeadroom(candJumpX, halfW, footRow - enemyRows, topClearRow))
+                    continue;
+
+                var dist = MathF.Abs(candJumpX - enemy.X);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    jumpSpotX = candJumpX;
+                    landX = candLandX;
+                    platY = row * tileSize;
+                    found = true;
+                }
+            }
+
+            if (found) return true;
+        }
+
+        return false;
+    }
+
+    bool IsPlatformTileStandable(int col, int row, int enemyRows)
+    {
+        for (var r = row - enemyRows; r < row; r++)
+        {
+            if (_map[col, r] == Tile.Solid)
+                return false;
+        }
         return true;
     }
 
@@ -140,31 +283,43 @@ public sealed partial class SimulationWorld
         return true;
     }
 
-    bool CanJumpGapAhead(Enemy enemy, float dir, float maxSpeed)
+    bool TryComputeGapJump(Enemy enemy, float dir, float maxSpeed, out float jumpVx, out float jumpVy)
     {
+        jumpVx = 0f;
+        jumpVy = 0f;
         var tileSize = Tuning.TileSize;
-        var airTime = 2f * Tuning.GroundEnemyJumpSpeed / Tuning.Gravity;
-        var maxJumpCols = (int)MathF.Floor(maxSpeed * airTime * 0.75f / tileSize);
-        var startCol = (int)Math.Floor((enemy.X + dir * (enemy.Width / 2f + maxSpeed * Tuning.Dt)) / tileSize);
+        var halfW = enemy.Width / 2f;
+        var startCol = (int)Math.Floor((enemy.X + dir * (halfW + maxSpeed * Tuning.Dt)) / tileSize);
         var floorRow = (int)Math.Floor((enemy.Y + Eps) / tileSize);
+        var enemyRows = (int)Math.Ceiling((enemy.Height - Eps) / tileSize);
         var step = (int)dir;
 
-        for (var offset = 1; offset <= maxJumpCols; offset++)
+        for (var offset = 1; offset < _map.Width; offset++)
         {
             var col = startCol + offset * step;
             if (col < 0 || col >= _map.Width) return false;
-            for (var row = floorRow; row < _map.Height; row++)
+            var minLandRow = Math.Max(1, floorRow - 4);
+            for (var row = minLandRow; row < _map.Height; row++)
             {
                 var tile = _map[col, row];
-                if (tile == Tile.Solid || tile == Tile.OneWay)
+                if ((tile == Tile.Solid || tile == Tile.OneWay) && IsPlatformTileStandable(col, row, enemyRows))
+                {
+                    var landEdgeX = dir > 0 ? col * tileSize : (col + 1) * tileSize;
+                    var landTargetX = landEdgeX + dir * halfW;
+                    var distX = MathF.Abs(landTargetX - enemy.X);
+                    var deltaY = enemy.Y - row * tileSize;
+                    jumpVy = -ComputeJumpSpeed(distX, deltaY);
+                    jumpVx = dir * Tuning.GroundEnemyJumpHorizontalSpeed;
                     return true;
+                }
             }
         }
         return false;
     }
 
-    bool CanJumpObstacleAhead(Enemy enemy, float dir)
+    bool TryComputeWallJump(Enemy enemy, float dir, out float wallJumpVy)
     {
+        wallJumpVy = 0f;
         var tileSize = Tuning.TileSize;
         var halfW = enemy.Width / 2f;
         var aheadCol = (int)Math.Floor((enemy.X + dir * (halfW + 1f)) / tileSize);
@@ -197,10 +352,12 @@ public sealed partial class SimulationWorld
                     return false;
             }
         }
+
+        wallJumpVy = -ComputeJumpSpeed(0f, obstacleTop * tileSize);
         return true;
     }
 
-    void UpdateDrone(Enemy enemy)
+    void UpdateDrone(Enemy enemy, float damageScale)
     {
         var targetX = Hunter.X;
         var targetY = Hunter.Y - Tuning.HunterHeight * 1.3f;
@@ -226,8 +383,8 @@ public sealed partial class SimulationWorld
         enemy.VY = nextVy;
         enemy.Grounded = false;
 
-        CheckHunterContactDamage(enemy, Tuning.DroneContactDamage);
-        UpdateEnemyRangedAttack(enemy, Tuning.DroneFireRange, Tuning.DroneFireInterval, Tuning.DroneShotDamage);
+        CheckHunterContactDamage(enemy, Tuning.DroneContactDamage * damageScale);
+        UpdateEnemyRangedAttack(enemy, Tuning.DroneFireRange, Tuning.DroneFireInterval, Tuning.DroneShotDamage * damageScale);
     }
 
     void CheckHunterContactDamage(Enemy enemy, float contactDamage)

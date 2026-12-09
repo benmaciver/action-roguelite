@@ -52,7 +52,7 @@ public sealed partial class SimulationWorld
         if (proj.WeaponKind == WeaponKind.GrenadeLauncher)
             proj.VY += Tuning.GrenadeGravity * Tuning.Dt;
         var segment = new Segment(proj.X, proj.Y, proj.X + proj.VX * Tuning.Dt, proj.Y + proj.VY * Tuning.Dt);
-        var hitSolid = Geometry2D.SegmentHitsSolid(_map, segment, out var hitX, out var hitY);
+        var hitSolid = Geometry2D.SegmentHitsTile(_map, segment, includeOneWay: proj.WeaponKind == WeaponKind.GrenadeLauncher, out var hitX, out var hitY);
         var segLen = segment.Length;
         var maxT = hitSolid && segLen > 0.0001f
             ? MathF.Sqrt((hitX - proj.X) * (hitX - proj.X) + (hitY - proj.Y) * (hitY - proj.Y)) / segLen
@@ -196,7 +196,7 @@ public sealed partial class SimulationWorld
         _blastEffects.Add(new BlastEffect(
             detX,
             detY,
-            Tuning.GrenadeBlastRadius,
+            Tuning.GrenadeBlastVisualRadius,
             Tuning.GrenadeBlastVisualTicks,
             Tuning.GrenadeBlastVisualTicks));
 

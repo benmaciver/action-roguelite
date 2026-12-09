@@ -199,6 +199,8 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         var keys = Keyboard.GetState();
         var mouse = Mouse.GetState();
         var pad = GamePad.GetState(PlayerIndex.One);
+        if (_showSettings || _world.IsRunOver || _world.IsDraftOpen)
+            _input.ObserveMenuInput(keys, mouse, pad);
         HandleMenus(keys, mouse, pad);
         _prevKeys = keys;
         _prevMouse = mouse;
@@ -268,7 +270,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _batch.Begin(samplerState: SamplerState.PointClamp);
         GameOverlays.DrawHudAndOverlays(
             _batch, _pixel, _world, _hitFxTicks, _showSettings, _settingsMenu.SelectedIndex,
-            _settingsMenu.NewRunConfirm, _settings, _draftIndex, _endSummary, _bestRun, _isNewBest);
+            _settingsMenu.NewRunConfirm, _settings, _draftIndex, _endSummary, _bestRun, _isNewBest, _input.ActiveDevice);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);

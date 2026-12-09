@@ -67,3 +67,7 @@ _Avoid_: Door, exit gate, teleporter
 **Difficulty**:
 A selectable **Run** preset (`Normal`, `Hard`, `Brutal`) that scales enemy bullet speed and enemy spawn count.
 _Avoid_: Mode, challenge level, tier
+
+**Air Platform**:
+A floating cyan one-way platform that **Hunter** and ground enemies can stand on from above and jump through from below.
+_Avoid_: Blue floating platform, ledge, bridge

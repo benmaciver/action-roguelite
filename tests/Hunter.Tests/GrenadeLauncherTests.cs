@@ -311,7 +311,7 @@ public class GrenadeLauncherTests
         // Horizontally just outside GrenadeBlastRadius (130) + TurretWidth/2 (22) = 152, but inside Width*2 (88)
         var horizOutside = w.SpawnTurret(wallX + Tuning.GrenadeBlastRadius + Tuning.TurretWidth / 2f + 10f, floorY);
         // Vertically outside GrenadeBlastRadius at same X as wall impact
-        var vertOutside = w.SpawnDrone(wallX, 0f);
+        var vertOutside = w.SpawnDrone(wallX, -150f);
 
         w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
         for (var i = 0; i < 40 && w.BlastEffects.Count == 0; i++)
@@ -402,5 +402,58 @@ public class GrenadeLauncherTests
         Assert.Equal(wkdx / wkLen, hits[1].DirX, 0.01f);
         Assert.Equal(wkdy / wkLen, hits[1].DirY, 0.01f);
         Assert.Equal(wPrevVx + wkdx / wkLen * Tuning.WalkerHitKnockback, walker.VX, 0.01f);
+    }
+
+    [Fact]
+    public void Grenade_detonates_on_air_platform_impact_and_damages_nearby_enemies()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "........====........",
+            "#..@...............#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+
+        var platformY = 2 * Tuning.TileSize;
+        var enemyOnPlatform = w.SpawnWalker(11.5f * Tuning.TileSize, platformY);
+
+        // Aim upward into the left end of the Air Platform from below (away from the enemy)
+        w.Tick(new InputSnapshot { Fire = true, AimX = 0.96f, AimY = -0.28f });
+        for (var i = 0; i < 60 && w.Projectiles.Any(p => p.Active); i++)
+            w.Tick(Idle);
+
+        Assert.Empty(w.Projectiles.Where(p => p.Active));
+        var blast = Assert.Single(w.BlastEffects);
+        Assert.True(blast.X < 10f * Tuning.TileSize, $"Expected detonation on left side of platform, got X={blast.X}");
+        Assert.True(enemyOnPlatform.Health < Tuning.WalkerHealth);
+    }
+
+    [Fact]
+    public void Grenade_blast_uses_2_5x_damage_radius_and_1_5x_visual_radius()
+    {
+        var w = Build(
+            "....................",
+            "....................",
+            "....................",
+            "#..@....#..........#",
+            "####################");
+        w.UnlockWeapon(WeaponKind.GrenadeLauncher);
+
+        var wallX = 8 * Tuning.TileSize; // 480
+        var floorY = 4 * Tuning.TileSize; // 240
+        // Inside 325 (2.5x * 130) but outside 130: wallX + 300 = 780
+        var insideNewRadius = w.SpawnTurret(wallX + 300f, floorY);
+        // Outside 325 + TurretWidth/2 (22) = 347
+        var outsideNewRadius = w.SpawnTurret(wallX + 360f, floorY);
+
+        w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        for (var i = 0; i < 40 && w.BlastEffects.Count == 0; i++)
+            w.Tick(Idle);
+
+        var blast = Assert.Single(w.BlastEffects);
+        Assert.Equal(195f, blast.Radius, 0.01f);
+        Assert.True(insideNewRadius.Health < Tuning.TurretHealth);
+        Assert.Equal(Tuning.TurretHealth, outsideNewRadius.Health, 0.01f);
     }
 }

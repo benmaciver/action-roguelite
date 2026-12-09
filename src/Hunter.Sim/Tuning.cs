@@ -45,7 +45,8 @@ public static class Tuning
     public const float GrenadeGravity = 600;
     public const float GrenadeDamage = 35;
     public const int GrenadeFireInterval = 30;
-    public const float GrenadeBlastRadius = 130;
+    public const float GrenadeBlastRadius = 325;
+    public const float GrenadeBlastVisualRadius = 195;
     public const int GrenadeBlastVisualTicks = 12;
     public const float ShotgunPelletSpeed = 1900;
     public const float ShotgunPelletDamage = 7;
@@ -68,6 +69,8 @@ public static class Tuning
     public const float WalkerContactDamage = 15;
     public const float WalkerHitKnockback = 360;
     public const float GroundEnemyJumpSpeed = 1091f;
+    public const float GroundEnemyJumpHorizontalSpeed = 300f;
+    public const float GroundEnemyMinJumpClearancePx = 20f;
     public const int EnemyHitFlashTicks = 4;
 
     public const float MaxFlow = 1f;
@@ -109,6 +112,7 @@ public static class Tuning
     public const int EnemyProjectilePoolSize = 32;
     public const float EnemyShotSpeed = 420;
     public const int EnemyTelegraphTicks = 30;
+    public const float EnemyDamageWaveScale = 1.02f;
 
     public const int SpawnTelegraphTicks = 45;
     public const float MinSpawnDistanceFromHunter = 180;
@@ -119,19 +123,19 @@ public static class Tuning
     public const float PortalRadius = 48;
     public const float PortalHeight = 100;
 
-    public const float WeaponDamagePerStack = 0.10f;
-    public const float WeaponFireRatePerStack = 0.125f;
-    public const float WeaponProjectileSpeedPerStack = 0.125f;
-    public const float FlowGainRatePerStack = 0.15f;
-    public const float FlowDecayFactorPerStack = 0.85f;
-    public const float FlowMaxDamageBonusPerStack = 0.125f;
-    public const float FlowMaxReloadBonusPerStack = 0.25f;
-    public const float ShieldRechargePerStack = 0.175f;
-    public const float ShieldCapacityPerStack = 12.5f;
-    public const float HealthRestorePerStack = 7.5f;
-    public const float HealthCapacityPerStack = 12.5f;
+    public const float WeaponDamagePerStack = 0.06f;
+    public const float WeaponFireRatePerStack = 0.06f;
+    public const float WeaponProjectileSpeedPerStack = 0.06f;
+    public const float FlowGainRatePerStack = 0.06f;
+    public const float FlowDecayFactorPerStack = 0.94f;
+    public const float FlowMaxDamageBonusPerStack = 0.06f;
+    public const float FlowMaxReloadBonusPerStack = 0.06f;
+    public const float ShieldRechargePerStack = 0.06f;
+    public const float ShieldCapacityPerStack = 9f;
+    public const float HealthRestorePerStack = 9f;
+    public const float HealthCapacityPerStack = 9f;
     public const int WallKickGraceTicksPerStack = 2;
-    public const float DoubleJumpSpeedPerStack = 0.075f;
+    public const float DoubleJumpSpeedPerStack = 0.06f;
 
     public static Difficulty NormalizeDifficulty(Difficulty difficulty) =>
         Enum.IsDefined(difficulty) ? difficulty : Difficulty.Normal;
@@ -157,6 +161,9 @@ public static class Tuning
         Difficulty.Brutal => 2.0f,
         _ => 1f,
     };
+
+    public static float EnemyDamageMultiplier(int waveNumber) =>
+        MathF.Pow(EnemyDamageWaveScale, Math.Max(0, waveNumber - 1));
 }
 
 /// <summary>Selectable run difficulty preset scaling enemy projectile speed and spawn counts.</summary>

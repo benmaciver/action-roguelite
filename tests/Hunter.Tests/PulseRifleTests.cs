@@ -364,7 +364,7 @@ public class PulseRifleTests
         var spawnRow = "#..@" + new string('.', 95) + "#";
         var w = Build(openRow, openRow, spawnRow, floorRow);
         w.UnlockWeapon(WeaponKind.Shotgun);
-        for (var i = 0; i < 40; i++)
+        for (var i = 0; i < 80; i++)
             w.ApplyModifier(ModifierKind.PulseRifleFireRate);
 
         // Switch to PulseRifle and fill pool to ProjectilePoolSize - 2

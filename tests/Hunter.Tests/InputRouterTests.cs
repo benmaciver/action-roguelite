@@ -88,4 +88,18 @@ public class InputRouterTests
         Assert.Equal(0f, ax, 1);
         Assert.Equal(140f, ay, 1);
     }
+
+    [Fact]
+    public void UpdateDevice_switches_active_device_without_aim_input()
+    {
+        var router = new InputRouter();
+        router.UpdateDevice(kbMouseActive: false, gamepadActive: true);
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        router.UpdateDevice(kbMouseActive: false, gamepadActive: false);
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        router.UpdateDevice(kbMouseActive: true, gamepadActive: false);
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+    }
 }

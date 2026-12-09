@@ -832,4 +832,52 @@ public class WaveDirectorTests
             Assert.True(chunkCounts[i] > 0, $"Expected spawns in chunk {i}, got counts [{string.Join(", ", chunkCounts)}]");
         }
     }
+
+    [Fact]
+    public void Enemy_damage_scales_by_1_02_per_wave_for_contact_and_projectiles()
+    {
+        var w = Build(
+            "........................",
+            "........................",
+            "..@.....................",
+            "########################");
+        w.Run(20, Idle);
+
+        // Wave 1: 1.00x
+        w.StartWave(1);
+        w.SpawnWalker(w.Hunter.X, 3 * Tuning.TileSize);
+        w.Tick(Idle);
+        Assert.Equal(Tuning.MaxShield - Tuning.WalkerContactDamage, w.Hunter.Shield, 0.001f);
+
+        // Wave 10: 1.02^9x for Walker contact and Turret shot
+        var w10 = Build(
+            "........................",
+            "........................",
+            "..@.....................",
+            "########################");
+        w10.Run(20, Idle);
+        w10.StartWave(10);
+        w10.SpawnWalker(w10.Hunter.X, 3 * Tuning.TileSize);
+        w10.Tick(Idle);
+        var expectedScale = MathF.Pow(1.02f, 9);
+        Assert.Equal(Tuning.MaxShield - Tuning.WalkerContactDamage * expectedScale, w10.Hunter.Shield, 0.01f);
+
+        // Wave 10 Turret projectile damage
+        var wTurret = Build(
+            "########################",
+            "........................",
+            "..@.....................",
+            "########################");
+        wTurret.Run(20, Idle);
+        wTurret.StartWave(10);
+        wTurret.SpawnTurret(8 * Tuning.TileSize, 1 * Tuning.TileSize + Tuning.TurretHeight);
+        Projectile? shot = null;
+        for (var i = 0; i < 240 && shot == null; i++)
+        {
+            wTurret.Tick(Idle);
+            shot = wTurret.EnemyProjectiles.FirstOrDefault(p => p.Active);
+        }
+        Assert.NotNull(shot);
+        Assert.Equal(Tuning.TurretShotDamage * expectedScale, shot!.Damage, 0.01f);
+    }
 }

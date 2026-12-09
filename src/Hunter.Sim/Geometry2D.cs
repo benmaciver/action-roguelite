@@ -30,7 +30,11 @@ internal static class Geometry2D
     }
 
     /// <summary>Samples the segment finely (finer than a tile); only solid tiles block, one-way platforms never do.</summary>
-    public static bool SegmentHitsSolid(TileMap map, Segment segment, out float hitX, out float hitY)
+    public static bool SegmentHitsSolid(TileMap map, Segment segment, out float hitX, out float hitY) =>
+        SegmentHitsTile(map, segment, includeOneWay: false, out hitX, out hitY);
+
+    /// <summary>Samples the segment finely; stops on solid tiles and optionally Air Platforms (<see cref="Tile.OneWay"/>).</summary>
+    public static bool SegmentHitsTile(TileMap map, Segment segment, bool includeOneWay, out float hitX, out float hitY)
     {
         var dx = segment.DeltaX;
         var dy = segment.DeltaY;
@@ -42,7 +46,8 @@ internal static class Geometry2D
             var sampleY = segment.StartY + dy * fraction;
             var col = (int)Math.Floor(sampleX / Tuning.TileSize);
             var row = (int)Math.Floor(sampleY / Tuning.TileSize);
-            if (map[col, row] == Tile.Solid)
+            var tile = map[col, row];
+            if (tile == Tile.Solid || (includeOneWay && tile == Tile.OneWay))
             {
                 hitX = sampleX;
                 hitY = sampleY;
