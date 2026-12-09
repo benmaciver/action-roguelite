@@ -622,7 +622,7 @@ public class DroneTurretBruteTests
             "................",
             "................",
             "..@.............",
-            "..........######");
+            "#####.....######");
         w.Run(20, Idle);
         var brute = w.SpawnBrute(12 * Tuning.TileSize, 3 * Tuning.TileSize);
 
