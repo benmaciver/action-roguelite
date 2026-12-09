@@ -104,84 +104,107 @@ public sealed partial class SimulationWorld
         isSolid = false;
 
         var tileSize = Tuning.TileSize;
-        var halfW = enemy.Width / 2f;
         var footRow = (int)Math.Floor((enemy.Y - Eps) / tileSize);
         var enemyRows = (int)Math.Ceiling((enemy.Height - Eps) / tileSize);
         var minPlatRow = Math.Max(1, (int)Math.Floor((Hunter.Y - Eps) / tileSize));
 
-        var bestDist = float.MaxValue;
-        var found = false;
-
         for (var row = footRow - 1; row >= minPlatRow; row--)
         {
-            for (var col = 0; col < _map.Width;)
+            if (TryPickRowAscentCandidate(enemy, row, footRow, enemyRows, out jumpSpotX, out landX, out isSolid))
             {
-                var tile = _map[col, row];
-                if ((tile != Tile.OneWay && tile != Tile.Solid) || !IsPlatformTileStandable(col, row, enemyRows))
-                {
-                    col++;
-                    continue;
-                }
-
-                var spanStart = col;
-                var allOneWay = tile == Tile.OneWay;
-                while (col < _map.Width)
-                {
-                    var t = _map[col, row];
-                    if ((t != Tile.OneWay && t != Tile.Solid) || !IsPlatformTileStandable(col, row, enemyRows))
-                        break;
-                    if (t != Tile.OneWay) allOneWay = false;
-                    col++;
-                }
-                var spanEnd = col - 1;
-
-                var minX = spanStart * tileSize;
-                var maxX = (spanEnd + 1) * tileSize;
-                float candJumpX, candLandX;
-                if (allOneWay)
-                {
-                    candJumpX = Math.Clamp(enemy.X, minX + halfW, maxX - halfW);
-                    candLandX = candJumpX;
-                    if (!HasFloorSupport(candJumpX, halfW, footRow + 1))
-                        (candJumpX, candLandX) = enemy.X <= (minX + maxX) * 0.5f
-                            ? (minX - halfW - 2f, minX + halfW)
-                            : (maxX + halfW + 2f, maxX - halfW);
-                }
-                else if (enemy.X <= (minX + maxX) * 0.5f)
-                {
-                    candJumpX = minX - halfW - 2f;
-                    candLandX = minX + halfW;
-                }
-                else
-                {
-                    candJumpX = maxX + halfW + 2f;
-                    candLandX = maxX - halfW;
-                }
-
-                if (candJumpX - halfW < 0f || candJumpX + halfW > _map.Width * tileSize)
-                    continue;
-
-                var topClearRow = row - enemyRows;
-                if (!HasHeadroom(candJumpX, halfW, footRow, topClearRow) ||
-                    !HasFloorSupport(candJumpX, halfW, footRow + 1))
-                    continue;
-
-                var dist = MathF.Abs(candJumpX - enemy.X);
-                if (dist < bestDist)
-                {
-                    bestDist = dist;
-                    jumpSpotX = candJumpX;
-                    landX = candLandX;
-                    platY = row * tileSize;
-                    isSolid = !allOneWay;
-                    found = true;
-                }
+                platY = row * tileSize;
+                return true;
             }
-
-            if (found) return true;
         }
 
         return false;
+    }
+
+    bool TryPickRowAscentCandidate(
+        Enemy enemy, int row, int footRow, int enemyRows,
+        out float jumpSpotX, out float landX, out bool isSolid)
+    {
+        jumpSpotX = enemy.X;
+        landX = enemy.X;
+        isSolid = false;
+
+        var bestDist = float.MaxValue;
+        var found = false;
+
+        for (var col = 0; col < _map.Width;)
+        {
+            if (!IsStandablePlatformTile(col, row, enemyRows))
+            {
+                col++;
+                continue;
+            }
+
+            var spanStart = col;
+            var allOneWay = true;
+            while (col < _map.Width && IsStandablePlatformTile(col, row, enemyRows))
+            {
+                if (_map[col, row] != Tile.OneWay)
+                    allOneWay = false;
+                col++;
+            }
+            var spanEnd = col - 1;
+
+            if (!TryBuildSpanCandidate(enemy, row, footRow, enemyRows, spanStart, spanEnd, allOneWay, out var candJumpX, out var candLandX))
+                continue;
+
+            var dist = MathF.Abs(candJumpX - enemy.X);
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                jumpSpotX = candJumpX;
+                landX = candLandX;
+                isSolid = !allOneWay;
+                found = true;
+            }
+        }
+
+        return found;
+    }
+
+    bool TryBuildSpanCandidate(
+        Enemy enemy, int row, int footRow, int enemyRows,
+        int spanStart, int spanEnd, bool allOneWay,
+        out float candJumpX, out float candLandX)
+    {
+        var tileSize = Tuning.TileSize;
+        var halfW = enemy.Width / 2f;
+        var minX = spanStart * tileSize;
+        var maxX = (spanEnd + 1) * tileSize;
+
+        if (allOneWay)
+        {
+            candJumpX = Math.Clamp(enemy.X, minX + halfW, maxX - halfW);
+            candLandX = candJumpX;
+            if (!HasFloorSupport(candJumpX, halfW, footRow + 1))
+                (candJumpX, candLandX) = PickSideJumpSpot(enemy.X, minX, maxX, halfW);
+        }
+        else
+        {
+            (candJumpX, candLandX) = PickSideJumpSpot(enemy.X, minX, maxX, halfW);
+        }
+
+        if (candJumpX - halfW < 0f || candJumpX + halfW > _map.Width * tileSize)
+            return false;
+
+        var topClearRow = row - enemyRows;
+        return HasHeadroom(candJumpX, halfW, footRow, topClearRow) &&
+               HasFloorSupport(candJumpX, halfW, footRow + 1);
+    }
+
+    static (float JumpX, float LandX) PickSideJumpSpot(float enemyX, float minX, float maxX, float halfW) =>
+        enemyX <= (minX + maxX) * 0.5f
+            ? (minX - halfW - 2f, minX + halfW)
+            : (maxX + halfW + 2f, maxX - halfW);
+
+    bool IsStandablePlatformTile(int col, int row, int enemyRows)
+    {
+        var tile = _map[col, row];
+        return (tile == Tile.OneWay || tile == Tile.Solid) && IsPlatformTileStandable(col, row, enemyRows);
     }
 
     bool HasFloorSupport(float x, float halfW, int footRow)
