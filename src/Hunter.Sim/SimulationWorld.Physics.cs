@@ -56,11 +56,7 @@ public sealed partial class SimulationWorld
             hunter.CanDoubleJump = true;
             _buffer = 0;
             _wallGrace = 0;
-            if (!FlowFrozen)
-            {
-                var gainMult = 1f + GetModifierStacks(ModifierKind.FlowGainRate) * Tuning.FlowGainRatePerStack;
-                hunter.Flow = Math.Min(Tuning.MaxFlow, hunter.Flow + Tuning.FlowWallKickBonus * gainMult);
-            }
+            _progression.ApplyWallKickFlowBonus(hunter);
         }
         else if (!hunter.Grounded && hunter.CanDoubleJump)
         {
