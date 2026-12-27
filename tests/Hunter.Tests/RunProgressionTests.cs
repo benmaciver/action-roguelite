@@ -183,7 +183,7 @@ public class RunProgressionTests
     }
 
     [Fact]
-    public void OnWaveCleared_and_SelectDraftChoice_filter_by_weapon_slots_heal_and_validate()
+    public void RecordWaveCleared_and_OpenDraft_and_SelectDraftChoice_filter_by_weapon_slots_heal_and_validate()
     {
         var progression = new RunProgression(seed: 77, DefaultSpawn, DefaultPortal);
         var hunter = NewHunter(health: Tuning.MaxHealth - 20f);
@@ -198,10 +198,15 @@ public class RunProgressionTests
             var iterProgression = new RunProgression(seed: 100 + i, DefaultSpawn, DefaultPortal);
             var iterHunter = NewHunter(health: 50f);
             iterProgression.ApplyModifier(iterHunter, ModifierKind.HealthRestoreOnWaveClear);
-            var choices = iterProgression.OnWaveCleared(iterHunter, slots);
+            iterProgression.RecordWaveCleared(iterHunter);
 
             Assert.Equal(1, iterProgression.WavesCleared);
             Assert.Equal(50f + Tuning.HealthRestorePerStack, iterHunter.Health);
+            Assert.False(iterProgression.IsDraftOpen);
+            Assert.False(iterProgression.FlowFrozen);
+            Assert.Empty(iterProgression.DraftChoices);
+
+            var choices = iterProgression.OpenDraft(slots);
             Assert.True(iterProgression.IsDraftOpen);
             Assert.True(iterProgression.FlowFrozen);
             Assert.Equal(3, choices.Count);
@@ -211,7 +216,8 @@ public class RunProgressionTests
             Assert.DoesNotContain(choices, c => c == ModifierKind.GrenadeLauncherDamage || c == ModifierKind.GrenadeLauncherFireRate || c == ModifierKind.GrenadeLauncherProjectileSpeed);
         }
 
-        var waveChoices = progression.OnWaveCleared(hunter, slots);
+        progression.RecordWaveCleared(hunter);
+        var waveChoices = progression.OpenDraft(slots);
         Assert.Equal(Tuning.MaxHealth - 20f + Tuning.HealthRestorePerStack, hunter.Health);
         Assert.Throws<ArgumentOutOfRangeException>(() => progression.SelectDraftChoice(hunter, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => progression.SelectDraftChoice(hunter, waveChoices.Count));
@@ -235,7 +241,8 @@ public class RunProgressionTests
 
         Assert.Null(progression.TryEnterPortal(hunter));
 
-        progression.OnWaveCleared(hunter, slots);
+        progression.RecordWaveCleared(hunter);
+        progression.OpenDraft(slots);
         progression.SelectDraftChoice(hunter, 0);
         Assert.True(progression.IsPortalOpen);
         Assert.True(progression.FlowFrozen);
