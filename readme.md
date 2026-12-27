@@ -16,7 +16,8 @@ flowchart TB
     end
 
     subgraph Sim["src/Hunter.Sim (Pure .NET 8 Simulation)"]
-        SW["SimulationWorld<br/>Hunter, Physics, Weapons &amp; Run state"]
+        SW["SimulationWorld<br/>Thin tick coordinator &amp; public events"]
+        SUB["Stateful Subsystems<br/>HunterMovement, Collision, Weapons,<br/>Projectiles, Enemies &amp; RunProgression"]
         RG["RoomGenerator &amp; ChunkGenerator<br/>32x18 Chunks → 96x18 Room &amp; Portal"]
         WD["WaveDirector<br/>Walker, Drone, Turret &amp; Brute Waves"]
         MC["ModifierCatalog<br/>Upgrade Draft Modifiers"]
@@ -35,6 +36,7 @@ flowchart TB
     HG -->|"Draw state"| GR
     HG --- SS
 
+    SW -->|"Coordinates"| SUB
     SW --- RG
     SW --- WD
     SW --- MC
@@ -155,3 +157,4 @@ Build self-contained release packages for `win-x64` and `linux-x64` in `artifact
 - [AGENTS.md](AGENTS.md): repository rules and test command.
 - [GLOSSARY.md](GLOSSARY.md): domain terms (`Run`, `Flow`, `Wave`, `Upgrade Draft`, `Shield`, `Health`, `Chunk`, `Hunter`, `Walker`, `Drone`, `Turret`, `Brute`, `Modifier`, `Portal`).
 - [RUNBOOK.md](RUNBOOK.md): build, launch, and play quick-start guide.
+- [docs/adr/0001-stateful-simulation-subsystems.md](docs/adr/0001-stateful-simulation-subsystems.md): ADR for splitting `SimulationWorld` into stateful simulation subsystems.
