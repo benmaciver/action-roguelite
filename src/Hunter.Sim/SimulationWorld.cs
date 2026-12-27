@@ -17,9 +17,7 @@ public sealed partial class SimulationWorld
     readonly WaveDirector _waveDirector;
     readonly RunProgression _progression;
     int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown, _prevWeaponSlot;
-    readonly Projectile[] _projectiles = CreatePool();
-    readonly Projectile[] _enemyProjectiles = CreatePool();
-    readonly List<BlastEffect> _blastEffects = new();
+    readonly Projectiles _projectiles;
     readonly bool[] _unlockedWeapons = new bool[WeaponCatalog.All.Length];
     readonly WeaponSlotState[] _weaponSlots = new WeaponSlotState[WeaponCatalog.All.Length];
     readonly List<Enemy> _enemies = new();
@@ -55,11 +53,11 @@ public sealed partial class SimulationWorld
     public float MaxFlow => _progression.MaxFlow;
 
     /// <summary>The fixed projectile pool (active and free slots).</summary>
-    public IReadOnlyList<Projectile> Projectiles => _projectiles;
+    public IReadOnlyList<Projectile> Projectiles => _projectiles.PlayerItems;
     /// <summary>The fixed enemy projectile pool (active and free slots).</summary>
-    public IReadOnlyList<Projectile> EnemyProjectiles => _enemyProjectiles;
+    public IReadOnlyList<Projectile> EnemyProjectiles => _projectiles.EnemyItems;
     /// <summary>Active transient explosive blast effects for rendering.</summary>
-    public IReadOnlyList<BlastEffect> BlastEffects => _blastEffects;
+    public IReadOnlyList<BlastEffect> BlastEffects => _projectiles.BlastEffects;
     public int ShotsFired { get; private set; }
     /// <summary>Currently equipped Weapon.</summary>
     public WeaponKind ActiveWeapon { get; private set; } = WeaponKind.PulseRifle;
@@ -103,6 +101,7 @@ public sealed partial class SimulationWorld
         _map = map;
         Seed = seed;
         Difficulty = Tuning.NormalizeDifficulty(difficulty);
+        _projectiles = new Projectiles(Difficulty);
         _waveDirector = new WaveDirector(map, seed, Difficulty);
         _progression = new RunProgression(seed, spawn, portal ?? ((map.Width - 1.5f) * Tuning.TileSize, spawn.Y));
         Hunter.Shield = Tuning.MaxShield;
@@ -117,6 +116,7 @@ public sealed partial class SimulationWorld
     {
         _map = map;
         Difficulty = Tuning.NormalizeDifficulty(Difficulty.Normal);
+        _projectiles = new Projectiles(Difficulty);
         _waveDirector = new WaveDirector(map, 0, Difficulty);
         _progression = progression;
         _unlockedWeapons[(int)WeaponKind.PulseRifle] = true;
@@ -200,12 +200,16 @@ public sealed partial class SimulationWorld
         _map = nextRoom.Map;
         _waveDirector.SetMap(_map);
         _enemies.Clear();
-        _blastEffects.Clear();
-        foreach (var proj in _projectiles) proj.Active = false;
-        foreach (var proj in _enemyProjectiles) proj.Active = false;
+        _projectiles.Clear();
         _waveDirector.StartWave(null, Hunter.X, Hunter.Y);
         RoomTransitioned?.Invoke(_waveDirector.WaveNumber);
     }
+
+    void SpawnEnemyProjectile(float x, float y, float dirX, float dirY, float damage) =>
+        _projectiles.SpawnEnemyProjectile(x, y, dirX, dirY, damage);
+
+    bool SpawnPlayerProjectile(float x, float y, float dirX, float dirY, float speed, float damage, WeaponKind weaponKind) =>
+        _projectiles.SpawnPlayerProjectile(x, y, dirX, dirY, speed, damage, weaponKind);
 
     internal SimulationWorld CloneForReachability()
     {
