@@ -8,19 +8,16 @@ public readonly record struct RunSummary(
     Difficulty Difficulty = Difficulty.Normal);
 
 /// <summary>Headless, deterministic simulation driven by one <see cref="InputSnapshot"/> per tick.</summary>
-public sealed partial class SimulationWorld
+public sealed class SimulationWorld
 {
-    const float HalfWidth = Tuning.HunterWidth / 2f;
-
     TileMap _map;
     readonly Collision _collision;
+    readonly HunterMovement _movement;
     readonly WaveDirector _waveDirector;
     readonly RunProgression _progression;
-    int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer;
     readonly Projectiles _projectiles;
     readonly Weapons _weapons = new();
     readonly Enemies _enemies = new();
-    bool _prevJumpHeld;
 
     public HunterState Hunter { get; } = new();
     public IReadOnlyList<Enemy> Enemies => _enemies.Items;
@@ -70,7 +67,7 @@ public sealed partial class SimulationWorld
     public float MuzzleY => _weapons.MuzzleY;
 
     /// <summary>Unit aim direction from the hunter; keeps the last aim when input is unaimed.</summary>
-    public (float X, float Y) Aim { get; private set; } = (1, 0);
+    public (float X, float Y) Aim => _movement.Aim;
     public (float X, float Y) PortalPosition => _progression.PortalPosition;
 
     /// <summary>Raised when the hunter takes a hit (drives vignette, flash, blink, sound).</summary>
@@ -99,6 +96,7 @@ public sealed partial class SimulationWorld
     {
         _map = map;
         _collision = new Collision(map);
+        _movement = new HunterMovement();
         Seed = seed;
         Difficulty = Tuning.NormalizeDifficulty(difficulty);
         _projectiles = new Projectiles(Difficulty);
@@ -109,12 +107,6 @@ public sealed partial class SimulationWorld
         Hunter.X = Hunter.PrevX = spawn.X;
         Hunter.Y = Hunter.PrevY = spawn.Y;
     }
-
-    /// <summary>Returns true when the given Weapon has been unlocked in this Run.</summary>
-    public bool IsWeaponUnlocked(WeaponKind kind) => _weapons.IsWeaponUnlocked(kind);
-
-    /// <summary>Unlocks the given Weapon and equips it immediately if it was newly unlocked.</summary>
-    public bool UnlockWeapon(WeaponKind kind) => _weapons.UnlockWeapon(kind);
 
     /// <summary>Spawns a Walker enemy with horizontal center X and feet at Y.</summary>
     public Enemy SpawnWalker(float x, float y) => _enemies.SpawnWalker(x, y);
@@ -128,15 +120,22 @@ public sealed partial class SimulationWorld
     /// <summary>Spawns a heavy, slow Brute enemy with horizontal center X and feet at Y.</summary>
     public Enemy SpawnBrute(float x, float y) => _enemies.SpawnBrute(x, y);
 
-    SimulationWorld(TileMap map, RunProgression progression)
+    SimulationWorld(TileMap map, HunterMovement movement, RunProgression progression)
     {
         _map = map;
         _collision = new Collision(map);
+        _movement = movement;
         Difficulty = Tuning.NormalizeDifficulty(Difficulty.Normal);
         _projectiles = new Projectiles(Difficulty);
         _waveDirector = new WaveDirector(map, 0, Difficulty);
         _progression = progression;
     }
+
+    /// <summary>Returns true when the given Weapon has been unlocked in this Run.</summary>
+    public bool IsWeaponUnlocked(WeaponKind kind) => _weapons.IsWeaponUnlocked(kind);
+
+    /// <summary>Unlocks the given Weapon and equips it immediately if it was newly unlocked.</summary>
+    public bool UnlockWeapon(WeaponKind kind) => _weapons.UnlockWeapon(kind);
 
     public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed, Difficulty);
 
@@ -214,7 +213,14 @@ public sealed partial class SimulationWorld
         if (IsRunOver || IsDraftOpen) return;
         TickCount++;
 
-        StepHunterMovement(input);
+        var movementResult = _movement.Step(
+            hunter,
+            input,
+            _collision,
+            GetModifierStacks(ModifierKind.DoubleJumpHeight),
+            GetModifierStacks(ModifierKind.WallKickResetWindow));
+        if (movementResult.WallKicked)
+            _progression.ApplyWallKickFlowBonus(hunter);
         UpdateVitals();
         _progression.UpdateFlow(hunter);
         UpdateCombat(input);
@@ -225,7 +231,7 @@ public sealed partial class SimulationWorld
     {
         var result = _progression.UpdateVitals(Hunter, _map);
         if (result.RespawnedFromPit)
-            _coyote = Tuning.CoyoteTicks;
+            _movement.ResetCoyote();
         RaiseDamageEvents(result.Hit, result.RunEnded);
     }
 
@@ -267,14 +273,8 @@ public sealed partial class SimulationWorld
 
     internal SimulationWorld CloneForReachability()
     {
-        var copy = new SimulationWorld(_map, _progression.Clone())
+        var copy = new SimulationWorld(_map, _movement.Clone(), _progression.Clone())
         {
-            _coyote = _coyote,
-            _buffer = _buffer,
-            _wallGrace = _wallGrace,
-            _wallDir = _wallDir,
-            _dropTimer = _dropTimer,
-            _prevJumpHeld = _prevJumpHeld,
             TickCount = TickCount,
         };
         copy.Hunter.X = Hunter.X;
