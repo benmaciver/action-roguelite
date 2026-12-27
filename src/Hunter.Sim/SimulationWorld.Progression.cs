@@ -171,6 +171,7 @@ public sealed partial class SimulationWorld
     {
         var nextRoom = RoomGenerator.Generate(_rng.Next());
         _map = nextRoom.Map;
+        _collision.SetMap(_map);
         _waveDirector.SetMap(_map);
         PortalPosition = nextRoom.Portal;
         IsPortalOpen = false;

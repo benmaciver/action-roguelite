@@ -14,6 +14,7 @@ public sealed partial class SimulationWorld
     const float HalfWidth = Tuning.HunterWidth / 2f;
 
     TileMap _map;
+    readonly Collision _collision;
     readonly WaveDirector _waveDirector;
     readonly Random _rng;
     readonly Dictionary<ModifierKind, int> _modifiers = new();
@@ -95,6 +96,7 @@ public sealed partial class SimulationWorld
         Difficulty difficulty = Difficulty.Normal)
     {
         _map = map;
+        _collision = new Collision(map);
         Seed = seed;
         Difficulty = Tuning.NormalizeDifficulty(difficulty);
         _projectiles = new Projectiles(Difficulty);

@@ -104,13 +104,13 @@ public sealed partial class SimulationWorld
         enemy.VX = Approach(enemy.VX, targetVx, accel * Tuning.Dt);
         enemy.VY = Math.Min(enemy.VY + Tuning.Gravity * Tuning.Dt, Tuning.MaxFallSpeed);
 
-        var (nextX, nextVx) = MoveBodyX(enemy.X, enemy.Y, enemy.VX, halfW, enemy.Height);
+        var (nextX, nextVx) = _collision.MoveBodyX(enemy.X, enemy.Y, enemy.VX, halfW, enemy.Height);
         var wasBlockedX = enemy.Grounded && dir != 0f && enemy.VX * dir > 0f && nextVx == 0f;
         enemy.X = nextX;
         enemy.VX = nextVx;
         if (wasBlockedX && CanJumpObstacleAhead(enemy, dir))
             enemy.VY = -Tuning.GroundEnemyJumpSpeed;
-        var (nextY, nextVy, grounded) = MoveBodyY(enemy.X, enemy.Y, enemy.VY, halfW, enemy.Height, allowOneWay: true);
+        var (nextY, nextVy, grounded) = _collision.MoveBodyY(enemy.X, enemy.Y, enemy.VY, halfW, enemy.Height, allowOneWay: true);
         enemy.Y = nextY;
         enemy.VY = nextVy;
         enemy.Grounded = grounded;
@@ -219,10 +219,10 @@ public sealed partial class SimulationWorld
         enemy.VX = Approach(enemy.VX, targetVx, step);
         enemy.VY = Approach(enemy.VY, targetVy, step);
 
-        var (nextX, nextVx) = MoveBodyX(enemy.X, enemy.Y, enemy.VX, enemy.Width / 2f, enemy.Height);
+        var (nextX, nextVx) = _collision.MoveBodyX(enemy.X, enemy.Y, enemy.VX, enemy.Width / 2f, enemy.Height);
         enemy.X = nextX;
         enemy.VX = nextVx;
-        var (nextY, nextVy, _) = MoveBodyY(enemy.X, enemy.Y, enemy.VY, enemy.Width / 2f, enemy.Height, allowOneWay: false);
+        var (nextY, nextVy, _) = _collision.MoveBodyY(enemy.X, enemy.Y, enemy.VY, enemy.Width / 2f, enemy.Height, allowOneWay: false);
         enemy.Y = nextY;
         enemy.VY = nextVy;
         enemy.Grounded = false;

@@ -10,7 +10,7 @@ public sealed partial class SimulationWorld
 
         if (jumpPressed)
         {
-            if (input.Down && hunter.Grounded && StandingOnlyOnOneWay())
+            if (input.Down && hunter.Grounded && _collision.StandingOnlyOnOneWay(hunter.X, hunter.Y, HalfWidth))
             {
                 _dropTimer = Tuning.DropThroughTicks;
                 hunter.VY = Tuning.DropThroughKick;
@@ -33,8 +33,10 @@ public sealed partial class SimulationWorld
         hunter.VY = Math.Min(hunter.VY + Tuning.Gravity * Tuning.Dt, Tuning.MaxFallSpeed);
         if (_dropTimer > 0) _dropTimer--;
 
-        MoveX();
-        MoveY();
+        var (nextX, nextVx) = _collision.MoveBodyX(hunter.X, hunter.Y, hunter.VX, HalfWidth, Tuning.HunterHeight);
+        hunter.X = nextX;
+        hunter.VX = nextVx;
+        _collision.MoveHunterY(hunter, _dropTimer == 0);
         UpdateContactState(hunter);
     }
 
@@ -86,7 +88,7 @@ public sealed partial class SimulationWorld
             return;
         }
 
-        var wall = TouchingWall();
+        var wall = _collision.TouchingWall(hunter.X, hunter.Y, HalfWidth, Tuning.HunterHeight);
         if (wall != 0)
         {
             _wallDir = wall;
