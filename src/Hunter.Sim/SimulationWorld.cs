@@ -18,12 +18,11 @@ public sealed partial class SimulationWorld
     readonly Random _rng;
     readonly Dictionary<ModifierKind, int> _modifiers = new();
     readonly List<ModifierKind> _draftChoices = new(3);
-    int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown, _prevWeaponSlot;
+    int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer;
     readonly Projectiles _projectiles;
-    readonly bool[] _unlockedWeapons = new bool[WeaponCatalog.All.Length];
-    readonly WeaponSlotState[] _weaponSlots = new WeaponSlotState[WeaponCatalog.All.Length];
+    readonly Weapons _weapons = new();
     readonly List<Enemy> _enemies = new();
-    bool _prevJumpHeld, _prevCycleWeaponHeld;
+    bool _prevJumpHeld;
     int _sinceHit = int.MaxValue / 2, _invuln;
     (float X, float Y) _safe;
 
@@ -55,17 +54,17 @@ public sealed partial class SimulationWorld
     public IReadOnlyList<Projectile> EnemyProjectiles => _projectiles.EnemyItems;
     /// <summary>Active transient explosive blast effects for rendering.</summary>
     public IReadOnlyList<BlastEffect> BlastEffects => _projectiles.BlastEffects;
-    public int ShotsFired { get; private set; }
+    public int ShotsFired => _weapons.ShotsFired;
     /// <summary>Currently equipped Weapon.</summary>
-    public WeaponKind ActiveWeapon { get; private set; } = WeaponKind.PulseRifle;
+    public WeaponKind ActiveWeapon => _weapons.ActiveWeapon;
     /// <summary>Display name of the currently equipped Weapon.</summary>
-    public string ActiveWeaponName => WeaponCatalog.GetName(ActiveWeapon);
+    public string ActiveWeaponName => _weapons.ActiveWeaponName;
     /// <summary>Ordered 1..4 Weapon slot states for HUD rendering.</summary>
-    public IReadOnlyList<WeaponSlotState> WeaponSlots => _weaponSlots;
+    public IReadOnlyList<WeaponSlotState> WeaponSlots => _weapons.WeaponSlots;
     /// <summary>Ticks of muzzle flash remaining; MuzzleX/MuzzleY is where it is drawn.</summary>
-    public int MuzzleFlashTicks { get; private set; }
-    public float MuzzleX { get; private set; }
-    public float MuzzleY { get; private set; }
+    public int MuzzleFlashTicks => _weapons.MuzzleFlashTicks;
+    public float MuzzleX => _weapons.MuzzleX;
+    public float MuzzleY => _weapons.MuzzleY;
 
     /// <summary>Unit aim direction from the hunter; keeps the last aim when input is unaimed.</summary>
     public (float X, float Y) Aim { get; private set; } = (1, 0);
@@ -107,11 +106,50 @@ public sealed partial class SimulationWorld
         PortalPosition = portal ?? ((map.Width - 1.5f) * Tuning.TileSize, spawn.Y);
         Hunter.X = Hunter.PrevX = spawn.X;
         Hunter.Y = Hunter.PrevY = spawn.Y;
-        _unlockedWeapons[(int)WeaponKind.PulseRifle] = true;
-        RefreshWeaponSlots();
     }
 
+    /// <summary>Returns true when the given Weapon has been unlocked in this Run.</summary>
+    public bool IsWeaponUnlocked(WeaponKind kind) => _weapons.IsWeaponUnlocked(kind);
+
+    /// <summary>Unlocks the given Weapon and equips it immediately if it was newly unlocked.</summary>
+    public bool UnlockWeapon(WeaponKind kind) => _weapons.UnlockWeapon(kind);
+
     public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed, Difficulty);
+
+    void UpdateCombat(InputSnapshot input)
+    {
+        _weapons.UpdateSelection(input);
+        _projectiles.UpdateBlastEffects();
+        var playerProjectileResult = _projectiles.UpdatePlayerProjectiles(_map, _enemies);
+        foreach (var hit in playerProjectileResult.Hits)
+            EnemyHit?.Invoke(hit.HitX, hit.HitY, hit.DirX, hit.DirY);
+        foreach (var kill in playerProjectileResult.Kills)
+            EnemyKilled?.Invoke(kill.CenterX, kill.CenterY, kill.DirX, kill.DirY);
+        foreach (var damage in _projectiles.UpdateEnemyProjectiles(_map, Hunter))
+            DamageHunter(damage);
+        FireActiveWeapon(input);
+        UpdateEnemies();
+    }
+
+    void FireActiveWeapon(InputSnapshot input)
+    {
+        var spec = WeaponCatalog.GetSpec(_weapons.ActiveWeapon);
+        var modifiers = new WeaponModifierStacks(
+            GetModifierStacks(ModifierKind.FlowMaxBonus),
+            GetModifierStacks(spec.FireRateModifier),
+            GetModifierStacks(spec.ProjectileSpeedModifier),
+            GetModifierStacks(spec.DamageModifier));
+        var result = _weapons.UpdateWeapon(input, Hunter, Aim, _map, modifiers);
+        if (!result.ShotFired) return;
+
+        ShotFired?.Invoke(result.Pitch, result.Volume);
+        for (var i = 0; i < result.Projectiles.Count; i++)
+        {
+            var request = result.Projectiles[i];
+            if (!SpawnPlayerProjectile(request.X, request.Y, request.DirX, request.DirY, request.Speed, request.Damage, request.WeaponKind))
+                break;
+        }
+    }
 
     public void Tick(InputSnapshot input)
     {
