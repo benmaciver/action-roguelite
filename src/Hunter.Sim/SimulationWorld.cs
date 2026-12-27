@@ -19,9 +19,7 @@ public sealed partial class SimulationWorld
     readonly Dictionary<ModifierKind, int> _modifiers = new();
     readonly List<ModifierKind> _draftChoices = new(3);
     int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer;
-    readonly Projectile[] _projectiles = CreatePool();
-    readonly Projectile[] _enemyProjectiles = CreatePool();
-    readonly List<BlastEffect> _blastEffects = new();
+    readonly Projectiles _projectiles;
     readonly Weapons _weapons = new();
     readonly List<Enemy> _enemies = new();
     bool _prevJumpHeld;
@@ -51,11 +49,11 @@ public sealed partial class SimulationWorld
     public IReadOnlyList<ModifierKind> DraftChoices => _draftChoices;
 
     /// <summary>The fixed projectile pool (active and free slots).</summary>
-    public IReadOnlyList<Projectile> Projectiles => _projectiles;
+    public IReadOnlyList<Projectile> Projectiles => _projectiles.PlayerItems;
     /// <summary>The fixed enemy projectile pool (active and free slots).</summary>
-    public IReadOnlyList<Projectile> EnemyProjectiles => _enemyProjectiles;
+    public IReadOnlyList<Projectile> EnemyProjectiles => _projectiles.EnemyItems;
     /// <summary>Active transient explosive blast effects for rendering.</summary>
-    public IReadOnlyList<BlastEffect> BlastEffects => _blastEffects;
+    public IReadOnlyList<BlastEffect> BlastEffects => _projectiles.BlastEffects;
     public int ShotsFired => _weapons.ShotsFired;
     /// <summary>Currently equipped Weapon.</summary>
     public WeaponKind ActiveWeapon => _weapons.ActiveWeapon;
@@ -99,6 +97,7 @@ public sealed partial class SimulationWorld
         _map = map;
         Seed = seed;
         Difficulty = Tuning.NormalizeDifficulty(difficulty);
+        _projectiles = new Projectiles(Difficulty);
         _rng = new Random(seed);
         _waveDirector = new WaveDirector(map, seed, Difficulty);
         Hunter.Shield = Tuning.MaxShield;
@@ -120,9 +119,14 @@ public sealed partial class SimulationWorld
     void UpdateCombat(InputSnapshot input)
     {
         _weapons.UpdateSelection(input);
-        UpdateBlastEffects();
-        UpdateProjectiles();
-        UpdateEnemyProjectiles();
+        _projectiles.UpdateBlastEffects();
+        var playerProjectileResult = _projectiles.UpdatePlayerProjectiles(_map, _enemies);
+        foreach (var hit in playerProjectileResult.Hits)
+            EnemyHit?.Invoke(hit.HitX, hit.HitY, hit.DirX, hit.DirY);
+        foreach (var kill in playerProjectileResult.Kills)
+            EnemyKilled?.Invoke(kill.CenterX, kill.CenterY, kill.DirX, kill.DirY);
+        foreach (var damage in _projectiles.UpdateEnemyProjectiles(_map, Hunter))
+            DamageHunter(damage);
         FireActiveWeapon(input);
         UpdateEnemies();
     }
@@ -161,6 +165,12 @@ public sealed partial class SimulationWorld
         UpdateCombat(input);
         UpdateWaveAndPortal();
     }
+
+    void SpawnEnemyProjectile(float x, float y, float dirX, float dirY, float damage) =>
+        _projectiles.SpawnEnemyProjectile(x, y, dirX, dirY, damage);
+
+    bool SpawnPlayerProjectile(float x, float y, float dirX, float dirY, float speed, float damage, WeaponKind weaponKind) =>
+        _projectiles.SpawnPlayerProjectile(x, y, dirX, dirY, speed, damage, weaponKind);
 
     internal SimulationWorld CloneForReachability()
     {
