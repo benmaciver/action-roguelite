@@ -183,9 +183,7 @@ public sealed partial class SimulationWorld
         _safe = nextRoom.Spawn;
 
         _enemies.Clear();
-        _blastEffects.Clear();
-        foreach (var proj in _projectiles) proj.Active = false;
-        foreach (var proj in _enemyProjectiles) proj.Active = false;
+        _projectiles.Clear();
 
         _waveDirector.StartWave(null, Hunter.X, Hunter.Y);
         RoomTransitioned?.Invoke(_waveDirector.WaveNumber);
