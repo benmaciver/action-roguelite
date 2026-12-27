@@ -10,7 +10,6 @@ public readonly record struct RunSummary(
 /// <summary>Headless, deterministic simulation driven by one <see cref="InputSnapshot"/> per tick.</summary>
 public sealed class SimulationWorld
 {
-    TileMap _map;
     readonly Collision _collision;
     readonly HunterMovement _movement;
     readonly WaveDirector _waveDirector;
@@ -30,7 +29,7 @@ public sealed class SimulationWorld
     public bool IsWaveCleared => _waveDirector.IsWaveCleared;
     public float SurvivalTimeSeconds => _waveDirector.SurvivalTimeSeconds;
     public long TickCount { get; private set; }
-    public TileMap Map => _map;
+    public TileMap Map => _collision.Map;
     public bool IsRunOver => _progression.IsRunOver;
     /// <summary>When true, Flow is held constant (used during Upgrade Draft and room transitions).</summary>
     public bool FlowFrozen
@@ -94,7 +93,6 @@ public sealed class SimulationWorld
         (float X, float Y)? portal = null,
         Difficulty difficulty = Difficulty.Normal)
     {
-        _map = map;
         _collision = new Collision(map);
         _movement = new HunterMovement();
         Seed = seed;
@@ -122,7 +120,6 @@ public sealed class SimulationWorld
 
     SimulationWorld(TileMap map, HunterMovement movement, RunProgression progression)
     {
-        _map = map;
         _collision = new Collision(map);
         _movement = movement;
         Difficulty = Tuning.NormalizeDifficulty(Difficulty.Normal);
@@ -171,19 +168,20 @@ public sealed class SimulationWorld
     {
         _weapons.UpdateSelection(input);
         _projectiles.UpdateBlastEffects();
-        var playerProjectileResult = _projectiles.UpdatePlayerProjectiles(_map, _enemies.Items);
-        foreach (var hit in playerProjectileResult.Hits)
-            EnemyHit?.Invoke(hit.HitX, hit.HitY, hit.DirX, hit.DirY);
-        foreach (var kill in playerProjectileResult.Kills)
-            EnemyKilled?.Invoke(kill.CenterX, kill.CenterY, kill.DirX, kill.DirY);
-        foreach (var damage in _projectiles.UpdateEnemyProjectiles(_map, Hunter))
+        foreach (var outcome in _projectiles.UpdatePlayerProjectiles(Map, _enemies.Items))
+        {
+            EnemyHit?.Invoke(outcome.HitX, outcome.HitY, outcome.DirX, outcome.DirY);
+            if (outcome.Killed)
+                EnemyKilled?.Invoke(outcome.KillCenterX, outcome.KillCenterY, outcome.DirX, outcome.DirY);
+        }
+        foreach (var damage in _projectiles.UpdateEnemyProjectiles(Map, Hunter))
             DamageHunter(damage);
         FireActiveWeapon(input);
-        var enemiesResult = _enemies.Update(_map, _collision, Hunter, WaveNumber);
+        var enemiesResult = _enemies.Update(Map, _collision, Hunter, WaveNumber);
         foreach (var damage in enemiesResult.HunterDamages)
             DamageHunter(damage);
         foreach (var shot in enemiesResult.Shots)
-            SpawnEnemyProjectile(shot.X, shot.Y, shot.DirX, shot.DirY, shot.Damage);
+            _projectiles.SpawnEnemyProjectile(shot.X, shot.Y, shot.DirX, shot.DirY, shot.Damage);
     }
 
     void FireActiveWeapon(InputSnapshot input)
@@ -194,17 +192,18 @@ public sealed class SimulationWorld
             GetModifierStacks(spec.FireRateModifier),
             GetModifierStacks(spec.ProjectileSpeedModifier),
             GetModifierStacks(spec.DamageModifier));
-        var result = _weapons.UpdateWeapon(input, Hunter, Aim, _map, modifiers);
+        var result = _weapons.UpdateWeapon(input, Hunter, Aim, Map, modifiers);
         if (!result.ShotFired) return;
 
         ShotFired?.Invoke(result.Pitch, result.Volume);
         for (var i = 0; i < result.Projectiles.Count; i++)
         {
             var request = result.Projectiles[i];
-            if (!SpawnPlayerProjectile(request.X, request.Y, request.DirX, request.DirY, request.Speed, request.Damage, request.WeaponKind))
+            if (!_projectiles.SpawnPlayerProjectile(request.X, request.Y, request.DirX, request.DirY, request.Speed, request.Damage, request.WeaponKind))
                 break;
         }
     }
+
     public void Tick(InputSnapshot input)
     {
         var hunter = Hunter;
@@ -229,7 +228,7 @@ public sealed class SimulationWorld
 
     void UpdateVitals()
     {
-        var result = _progression.UpdateVitals(Hunter, _map);
+        var result = _progression.UpdateVitals(Hunter, Map);
         if (result.RespawnedFromPit)
             _movement.ResetCoyote();
         RaiseDamageEvents(result.Hit, result.RunEnded);
@@ -245,8 +244,9 @@ public sealed class SimulationWorld
     {
         if (!IsRunOver && _waveDirector.Update(Hunter.X, Hunter.Y, _enemies.Items.Count, _enemies.SpawnByKind))
         {
-            var choices = _progression.OnWaveCleared(Hunter, _weapons.WeaponSlots);
+            _progression.RecordWaveCleared(Hunter);
             WaveCleared?.Invoke(_waveDirector.WaveNumber);
+            var choices = _progression.OpenDraft(_weapons.WeaponSlots);
             DraftOpened?.Invoke(choices);
         }
 
@@ -256,24 +256,17 @@ public sealed class SimulationWorld
 
     void TransitionToRoom(GeneratedRoom nextRoom)
     {
-        _map = nextRoom.Map;
-        _collision.SetMap(_map);
-        _waveDirector.SetMap(_map);
+        _collision.SetMap(nextRoom.Map);
+        _waveDirector.SetMap(nextRoom.Map);
         _enemies.Clear();
         _projectiles.Clear();
         _waveDirector.StartWave(null, Hunter.X, Hunter.Y);
         RoomTransitioned?.Invoke(_waveDirector.WaveNumber);
     }
 
-    void SpawnEnemyProjectile(float x, float y, float dirX, float dirY, float damage) =>
-        _projectiles.SpawnEnemyProjectile(x, y, dirX, dirY, damage);
-
-    bool SpawnPlayerProjectile(float x, float y, float dirX, float dirY, float speed, float damage, WeaponKind weaponKind) =>
-        _projectiles.SpawnPlayerProjectile(x, y, dirX, dirY, speed, damage, weaponKind);
-
     internal SimulationWorld CloneForReachability()
     {
-        var copy = new SimulationWorld(_map, _movement.Clone(), _progression.Clone())
+        var copy = new SimulationWorld(Map, _movement.Clone(), _progression.Clone())
         {
             TickCount = TickCount,
         };

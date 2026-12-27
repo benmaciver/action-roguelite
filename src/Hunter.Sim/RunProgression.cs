@@ -150,15 +150,29 @@ public sealed class RunProgression
         hunter.Flow = Math.Min(Tuning.MaxFlow, hunter.Flow + Tuning.FlowWallKickBonus * gainMult);
     }
 
-    /// <summary>Records a cleared wave, heals if applicable, and opens a filtered 3-choice Upgrade Draft.</summary>
-    public IReadOnlyList<ModifierKind> OnWaveCleared(HunterState hunter, IReadOnlyList<WeaponSlotState> weaponSlots)
+    /// <summary>Records a cleared wave and restores Health if applicable.</summary>
+    public void RecordWaveCleared(HunterState hunter)
     {
         WavesCleared++;
         var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
         if (healStacks > 0)
             hunter.Health = Math.Min(MaxHealth, hunter.Health + healStacks * Tuning.HealthRestorePerStack);
+    }
 
-        OpenDraft(weaponSlots);
+    /// <summary>Opens a filtered 3-choice Upgrade Draft and freezes Flow.</summary>
+    public IReadOnlyList<ModifierKind> OpenDraft(IReadOnlyList<WeaponSlotState> weaponSlots)
+    {
+        _draftChoices.Clear();
+        var pool = ModifierCatalog.All.Where(kind => IsModifierAvailableInDraft(kind, weaponSlots)).ToArray();
+        var count = Math.Min(3, pool.Length);
+        for (var i = 0; i < count; i++)
+        {
+            var swap = _rng.Next(i, pool.Length);
+            (pool[i], pool[swap]) = (pool[swap], pool[i]);
+            _draftChoices.Add(pool[i]);
+        }
+        IsDraftOpen = true;
+        FlowFrozen = true;
         return _draftChoices;
     }
 
@@ -208,21 +222,6 @@ public sealed class RunProgression
         hunter.VX = hunter.VY = 0f;
         hunter.Grounded = true;
         return new VitalsUpdateResult(dmg.Hit, dmg.RunEnded, RespawnedFromPit: true);
-    }
-
-    void OpenDraft(IReadOnlyList<WeaponSlotState> weaponSlots)
-    {
-        _draftChoices.Clear();
-        var pool = ModifierCatalog.All.Where(kind => IsModifierAvailableInDraft(kind, weaponSlots)).ToArray();
-        var count = Math.Min(3, pool.Length);
-        for (var i = 0; i < count; i++)
-        {
-            var swap = _rng.Next(i, pool.Length);
-            (pool[i], pool[swap]) = (pool[swap], pool[i]);
-            _draftChoices.Add(pool[i]);
-        }
-        IsDraftOpen = true;
-        FlowFrozen = true;
     }
 
     static bool IsModifierAvailableInDraft(ModifierKind kind, IReadOnlyList<WeaponSlotState> weaponSlots)

@@ -85,8 +85,7 @@ public class ProjectilesTests
         var active = Assert.Single(projectiles.PlayerItems, p => p.Active);
         Assert.Equal(60, active.PrevX, 0.01f);
         Assert.Equal(70, active.X, 0.01f);
-        Assert.Empty(result.Hits);
-        Assert.Empty(result.Kills);
+        Assert.Empty(result);
 
         Assert.True(projectiles.SpawnPlayerProjectile(60, (map.Height + 1) * Tuning.TileSize - 5, 0, 1, 600, 10, WeaponKind.PulseRifle));
         projectiles.UpdatePlayerProjectiles(map, Array.Empty<Enemy>());
@@ -152,12 +151,12 @@ public class ProjectilesTests
 
         Assert.False(walker.Alive);
         Assert.Equal(0, walker.Health);
-        Assert.Single(result.Hits);
-        var kill = Assert.Single(result.Kills);
-        Assert.Equal(walker.X, kill.CenterX, 0.01f);
-        Assert.Equal(walker.Y - walker.Height / 2f, kill.CenterY, 0.01f);
-        Assert.Equal(1f, kill.DirX, 0.01f);
-        Assert.Equal(0f, kill.DirY, 0.01f);
+        var outcome = Assert.Single(result);
+        Assert.True(outcome.Killed);
+        Assert.Equal(walker.X, outcome.KillCenterX, 0.01f);
+        Assert.Equal(walker.Y - walker.Height / 2f, outcome.KillCenterY, 0.01f);
+        Assert.Equal(1f, outcome.DirX, 0.01f);
+        Assert.Equal(0f, outcome.DirY, 0.01f);
         // Second pellet passes through the dead enemy and stays active
         Assert.Single(projectiles.PlayerItems, p => p.Active);
     }
@@ -179,10 +178,11 @@ public class ProjectilesTests
         projectiles.SpawnPlayerProjectile(100, 150, 1, 0, 12000, Tuning.RailgunDamage, WeaponKind.Railgun);
         var first = projectiles.UpdatePlayerProjectiles(map, enemies);
 
-        Assert.Equal(2, first.Hits.Count);
-        Assert.Equal(2, first.Kills.Count);
-        Assert.Equal(near.X, first.Kills[0].CenterX, 0.01f);
-        Assert.Equal(far.X, first.Kills[1].CenterX, 0.01f);
+        Assert.Equal(2, first.Count);
+        Assert.True(first[0].Killed);
+        Assert.True(first[1].Killed);
+        Assert.Equal(near.X, first[0].KillCenterX, 0.01f);
+        Assert.Equal(far.X, first[1].KillCenterX, 0.01f);
         Assert.True(behindWall.Alive);
         Assert.Equal(20, behindWall.Health);
         Assert.DoesNotContain(projectiles.PlayerItems, p => p.Active);
@@ -193,7 +193,7 @@ public class ProjectilesTests
         projectiles.SpawnPlayerProjectile(100, 150, 1, 0, Tuning.RailgunSpeed, Tuning.RailgunDamage, WeaponKind.Railgun);
         var totalHits = 0;
         for (var i = 0; i < 6; i++)
-            totalHits += projectiles.UpdatePlayerProjectiles(openMap, new[] { brute }).Hits.Count;
+            totalHits += projectiles.UpdatePlayerProjectiles(openMap, new[] { brute }).Count;
 
         Assert.Equal(1, totalHits);
         Assert.Equal(Tuning.BruteHealth - Tuning.RailgunDamage, brute.Health, 0.01f);
@@ -218,7 +218,7 @@ public class ProjectilesTests
 
         var result = projectiles.UpdatePlayerProjectiles(map, new[] { inside, outside });
         Assert.Equal(expectedVy, beforeTick.VY, 0.01f);
-        Assert.Empty(result.Hits);
+        Assert.Empty(result);
 
         // Advance until grenade hits the one-way platform at y=120
         for (var i = 0; i < 10 && projectiles.BlastEffects.Count == 0; i++)
@@ -230,7 +230,7 @@ public class ProjectilesTests
         Assert.Equal(Tuning.GrenadeBlastVisualTicks, blast.TicksRemaining);
         Assert.Equal(Tuning.GrenadeBlastVisualTicks, blast.MaxTicks);
 
-        Assert.Single(result.Hits);
+        Assert.Single(result);
         Assert.Equal(Tuning.BruteHealth - Tuning.GrenadeDamage, inside.Health, 0.01f);
         Assert.Equal(Tuning.BruteHealth, outside.Health, 0.01f);
         Assert.True(inside.VX > 0);
@@ -257,8 +257,8 @@ public class ProjectilesTests
         projectiles.SpawnPlayerProjectile(100, 148, 1, 0, 3000, Tuning.GrenadeDamage, WeaponKind.GrenadeLauncher);
         var result = projectiles.UpdatePlayerProjectiles(map, new[] { target, dead });
 
-        Assert.Single(result.Hits);
-        Assert.Single(result.Kills);
+        var outcome = Assert.Single(result);
+        Assert.True(outcome.Killed);
         Assert.Single(projectiles.BlastEffects);
         Assert.DoesNotContain(projectiles.PlayerItems, p => p.Active);
     }
@@ -287,7 +287,7 @@ public class ProjectilesTests
 
         var result = projectiles.UpdatePlayerProjectiles(map, new[] { enemy });
 
-        Assert.Single(result.Hits);
+        Assert.Single(result);
         Assert.Equal(Tuning.EnemyHitFlashTicks, enemy.HitFlashTicks);
         Assert.Equal(dirX * Tuning.WalkerHitKnockback * expectedScale, enemy.VX, 0.01f);
         var expectedVy = appliesVertical ? dirY * Tuning.WalkerHitKnockback * expectedScale : 0f;
@@ -354,5 +354,35 @@ public class ProjectilesTests
         Assert.Empty(projectiles.BlastEffects);
         Assert.DoesNotContain(projectiles.PlayerItems, p => p.Active);
         Assert.DoesNotContain(projectiles.EnemyItems, p => p.Active);
+    }
+
+    [Fact]
+    public void Railgun_piercing_multiple_kills_in_one_tick_interleaves_EnemyHit_and_EnemyKilled_events()
+    {
+        var map = TileMap.Parse(
+        [
+            "............",
+            "............",
+            "..@.........",
+            "############",
+        ], out var spawn);
+        var world = new SimulationWorld(map, spawn);
+        world.UnlockWeapon(WeaponKind.Railgun);
+
+        var muzzleX = world.Hunter.X + Tuning.MuzzleDistance;
+        var floorY = 3 * Tuning.TileSize;
+        var far = world.SpawnWalker(muzzleX + 55f, floorY);
+        var near = world.SpawnWalker(muzzleX + 10f, floorY);
+
+        var events = new List<string>();
+        world.EnemyHit += (_, _, _, _) => events.Add("Hit");
+        world.EnemyKilled += (x, _, _, _) => events.Add($"Killed:{(MathF.Abs(x - near.X) < 1f ? "Near" : "Far")}");
+
+        world.Tick(new InputSnapshot { Fire = true, AimX = 1f, AimY = 0f });
+        world.Tick(new InputSnapshot());
+
+        Assert.Equal(new[] { "Hit", "Killed:Near", "Hit", "Killed:Far" }, events);
+        Assert.False(near.Alive);
+        Assert.False(far.Alive);
     }
 }

@@ -1,15 +1,14 @@
 namespace Hunter.Sim;
 
-/// <summary>Result payload for a projectile hit against an enemy.</summary>
-public readonly record struct EnemyHitEvent(float HitX, float HitY, float DirX, float DirY);
-
-/// <summary>Result payload for an enemy defeated by a player projectile.</summary>
-public readonly record struct EnemyKilledEvent(float CenterX, float CenterY, float DirX, float DirY);
-
-/// <summary>Ordered hit and kill events produced while updating player projectiles for one tick.</summary>
-public readonly record struct PlayerProjectilesResult(
-    IReadOnlyList<EnemyHitEvent> Hits,
-    IReadOnlyList<EnemyKilledEvent> Kills);
+/// <summary>Outcome of a projectile hit against an enemy, preserving hit/kill interleaving order.</summary>
+public readonly record struct EnemyHitOutcome(
+    float HitX,
+    float HitY,
+    float DirX,
+    float DirY,
+    bool Killed,
+    float KillCenterX,
+    float KillCenterY);
 
 /// <summary>Stateful subsystem owning player and enemy projectile pools and transient blast effects.</summary>
 public sealed class Projectiles
@@ -21,7 +20,7 @@ public sealed class Projectiles
     readonly Projectile[] _projectiles = CreatePool(Tuning.ProjectilePoolSize);
     readonly Projectile[] _enemyProjectiles = CreatePool(Tuning.EnemyProjectilePoolSize);
     readonly List<BlastEffect> _blastEffects = new();
-    readonly List<(Enemy Enemy, float HitT)> _pierceHits = new();
+    readonly List<(Enemy Enemy, float HitT)> _hitCandidates = new();
     readonly Difficulty _difficulty;
 
     public Projectiles(Difficulty difficulty)
@@ -90,21 +89,18 @@ public sealed class Projectiles
         }
     }
 
-    public PlayerProjectilesResult UpdatePlayerProjectiles(TileMap map, IReadOnlyList<Enemy> enemies)
+    public IReadOnlyList<EnemyHitOutcome> UpdatePlayerProjectiles(TileMap map, IReadOnlyList<Enemy> enemies)
     {
         var bottom = (map.Height + 1) * Tuning.TileSize;
-        List<EnemyHitEvent>? hits = null;
-        List<EnemyKilledEvent>? kills = null;
+        List<EnemyHitOutcome>? outcomes = null;
 
         foreach (var proj in _projectiles)
         {
             if (!proj.Active) continue;
-            StepPlayerProjectile(map, enemies, proj, bottom, ref hits, ref kills);
+            StepPlayerProjectile(map, enemies, proj, bottom, ref outcomes);
         }
 
-        return new PlayerProjectilesResult(
-            hits ?? (IReadOnlyList<EnemyHitEvent>)Array.Empty<EnemyHitEvent>(),
-            kills ?? (IReadOnlyList<EnemyKilledEvent>)Array.Empty<EnemyKilledEvent>());
+        return outcomes ?? (IReadOnlyList<EnemyHitOutcome>)Array.Empty<EnemyHitOutcome>();
     }
 
     public IReadOnlyList<float> UpdateEnemyProjectiles(TileMap map, HunterState hunter)
@@ -133,26 +129,25 @@ public sealed class Projectiles
         IReadOnlyList<Enemy> enemies,
         Projectile proj,
         float bottom,
-        ref List<EnemyHitEvent>? hits,
-        ref List<EnemyKilledEvent>? kills)
+        ref List<EnemyHitOutcome>? outcomes)
     {
         var step = AdvanceProjectileSegment(map, proj);
         CollectEnemyHits(proj, step, enemies);
 
         if (proj.IsPiercing)
         {
-            ApplyPiercingHits(proj, ref hits, ref kills);
+            ApplyPiercingHits(proj, ref outcomes);
         }
-        else if (_pierceHits.Count > 0)
+        else if (_hitCandidates.Count > 0)
         {
-            var (hitEnemy, hitT) = _pierceHits[0];
-            ResolveSingleEnemyHit(proj, step, enemies, hitEnemy, hitT, ref hits, ref kills);
+            var (hitEnemy, hitT) = _hitCandidates[0];
+            ResolveSingleEnemyHit(proj, step, enemies, hitEnemy, hitT, ref outcomes);
             return;
         }
 
         if (step.HitSolid)
         {
-            ResolveSolidHit(proj, step, enemies, ref hits, ref kills);
+            ResolveSolidHit(proj, step, enemies, ref outcomes);
             return;
         }
 
@@ -214,28 +209,25 @@ public sealed class Projectiles
 
     void CollectEnemyHits(Projectile proj, ProjectileStep step, IReadOnlyList<Enemy> enemies)
     {
-        _pierceHits.Clear();
+        _hitCandidates.Clear();
         foreach (var enemy in enemies)
         {
             if (!enemy.Alive || (proj.IsPiercing && proj.HasHit(enemy))) continue;
             var enemyBox = Aabb.FromBottomCenter(enemy.X, enemy.Y, enemy.Width / 2f, enemy.Height);
             if (Geometry2D.SegmentHitsBox(step.Segment, enemyBox, out var hitT) && hitT < step.MaxT)
-                _pierceHits.Add((enemy, hitT));
+                _hitCandidates.Add((enemy, hitT));
         }
 
-        if (_pierceHits.Count > 1)
-            _pierceHits.Sort((a, b) => a.HitT.CompareTo(b.HitT));
+        if (_hitCandidates.Count > 1)
+            _hitCandidates.Sort((a, b) => a.HitT.CompareTo(b.HitT));
     }
 
-    void ApplyPiercingHits(
-        Projectile proj,
-        ref List<EnemyHitEvent>? hits,
-        ref List<EnemyKilledEvent>? kills)
+    void ApplyPiercingHits(Projectile proj, ref List<EnemyHitOutcome>? outcomes)
     {
-        foreach (var (enemy, _) in _pierceHits)
+        foreach (var (enemy, _) in _hitCandidates)
         {
             proj.MarkHit(enemy);
-            ApplyEnemyHit(proj, enemy, ref hits, ref kills);
+            ApplyEnemyHit(proj, enemy, ref outcomes);
         }
     }
 
@@ -245,32 +237,30 @@ public sealed class Projectiles
         IReadOnlyList<Enemy> enemies,
         Enemy hitEnemy,
         float hitT,
-        ref List<EnemyHitEvent>? hits,
-        ref List<EnemyKilledEvent>? kills)
+        ref List<EnemyHitOutcome>? outcomes)
     {
         var (hitX, hitY) = step.Segment.PointAt(hitT);
         if (proj.WeaponKind == WeaponKind.GrenadeLauncher)
         {
-            DetonateGrenade(proj, enemies, hitX, hitY, ref hits, ref kills);
+            DetonateGrenade(proj, enemies, hitX, hitY, ref outcomes);
             return;
         }
 
         proj.X = hitX;
         proj.Y = hitY;
         proj.Active = false;
-        ApplyEnemyHit(proj, hitEnemy, ref hits, ref kills);
+        ApplyEnemyHit(proj, hitEnemy, ref outcomes);
     }
 
     void ResolveSolidHit(
         Projectile proj,
         ProjectileStep step,
         IReadOnlyList<Enemy> enemies,
-        ref List<EnemyHitEvent>? hits,
-        ref List<EnemyKilledEvent>? kills)
+        ref List<EnemyHitOutcome>? outcomes)
     {
         if (proj.WeaponKind == WeaponKind.GrenadeLauncher)
         {
-            DetonateGrenade(proj, enemies, step.HitX, step.HitY, ref hits, ref kills);
+            DetonateGrenade(proj, enemies, step.HitX, step.HitY, ref outcomes);
             return;
         }
 
@@ -279,16 +269,12 @@ public sealed class Projectiles
         proj.Active = false;
     }
 
-    static void ApplyEnemyHit(
-        Projectile proj,
-        Enemy hitEnemy,
-        ref List<EnemyHitEvent>? hits,
-        ref List<EnemyKilledEvent>? kills)
+    static void ApplyEnemyHit(Projectile proj, Enemy hitEnemy, ref List<EnemyHitOutcome>? outcomes)
     {
         var speed = MathF.Sqrt(proj.VX * proj.VX + proj.VY * proj.VY);
         var dirX = speed > 0.0001f ? proj.VX / speed : 1f;
         var dirY = speed > 0.0001f ? proj.VY / speed : 0f;
-        DamageEnemy(hitEnemy, proj.Damage, dirX, dirY, proj.X, proj.Y, ref hits, ref kills);
+        DamageEnemy(hitEnemy, proj.Damage, dirX, dirY, proj.X, proj.Y, ref outcomes);
     }
 
     void DetonateGrenade(
@@ -296,8 +282,7 @@ public sealed class Projectiles
         IReadOnlyList<Enemy> enemies,
         float detX,
         float detY,
-        ref List<EnemyHitEvent>? hits,
-        ref List<EnemyKilledEvent>? kills)
+        ref List<EnemyHitOutcome>? outcomes)
     {
         proj.X = detX;
         proj.Y = detY;
@@ -316,7 +301,7 @@ public sealed class Projectiles
             var centerX = enemy.X;
             var centerY = enemy.Y - enemy.Height / 2f;
             var (dirX, dirY) = NormalizeBlastDirection(centerX - detX, centerY - detY);
-            DamageEnemy(enemy, proj.Damage, dirX, dirY, centerX, centerY, ref hits, ref kills);
+            DamageEnemy(enemy, proj.Damage, dirX, dirY, centerX, centerY, ref outcomes);
         }
     }
 
@@ -343,8 +328,7 @@ public sealed class Projectiles
         float dirY,
         float hitX,
         float hitY,
-        ref List<EnemyHitEvent>? hits,
-        ref List<EnemyKilledEvent>? kills)
+        ref List<EnemyHitOutcome>? outcomes)
     {
         var kbScale = enemy.Kind switch
         {
@@ -357,14 +341,18 @@ public sealed class Projectiles
             enemy.VY += dirY * Tuning.WalkerHitKnockback * kbScale;
         enemy.HitFlashTicks = Tuning.EnemyHitFlashTicks;
         enemy.Health = Math.Max(0, enemy.Health - damage);
-        hits ??= new List<EnemyHitEvent>();
-        hits.Add(new EnemyHitEvent(hitX, hitY, dirX, dirY));
-        if (enemy.Health <= 0)
-        {
+        var killed = enemy.Health <= 0;
+        if (killed)
             enemy.Alive = false;
-            kills ??= new List<EnemyKilledEvent>();
-            kills.Add(new EnemyKilledEvent(enemy.X, enemy.Y - enemy.Height / 2f, dirX, dirY));
-        }
+        outcomes ??= new List<EnemyHitOutcome>();
+        outcomes.Add(new EnemyHitOutcome(
+            hitX,
+            hitY,
+            dirX,
+            dirY,
+            killed,
+            killed ? enemy.X : 0f,
+            killed ? enemy.Y - enemy.Height / 2f : 0f));
     }
 
     static Projectile[] CreatePool(int size)
