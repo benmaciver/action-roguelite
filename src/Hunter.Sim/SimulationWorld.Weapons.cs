@@ -81,9 +81,14 @@ public sealed partial class SimulationWorld
     void UpdateCombat(InputSnapshot input)
     {
         UpdateWeaponSelection(input);
-        UpdateBlastEffects();
-        UpdateProjectiles();
-        UpdateEnemyProjectiles();
+        _projectiles.UpdateBlastEffects();
+        var playerProjectileResult = _projectiles.UpdatePlayerProjectiles(_map, _enemies);
+        foreach (var hit in playerProjectileResult.Hits)
+            EnemyHit?.Invoke(hit.HitX, hit.HitY, hit.DirX, hit.DirY);
+        foreach (var kill in playerProjectileResult.Kills)
+            EnemyKilled?.Invoke(kill.CenterX, kill.CenterY, kill.DirX, kill.DirY);
+        foreach (var damage in _projectiles.UpdateEnemyProjectiles(_map, Hunter))
+            DamageHunter(damage);
         UpdateWeapon(input);
         UpdateEnemies();
     }
