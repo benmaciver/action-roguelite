@@ -123,7 +123,7 @@ public sealed partial class SimulationWorld
 
     void UpdateWaveAndPortal()
     {
-        if (!IsRunOver && _waveDirector.Update(Hunter.X, Hunter.Y, _enemies.Count, SpawnByKind))
+        if (!IsRunOver && _waveDirector.Update(Hunter.X, Hunter.Y, _enemies.Items.Count, _enemies.SpawnByKind))
         {
             WavesCleared++;
             var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);

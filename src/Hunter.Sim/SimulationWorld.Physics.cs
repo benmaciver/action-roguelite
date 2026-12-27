@@ -125,7 +125,4 @@ public sealed partial class SimulationWorld
         var step = accel * Tuning.Dt;
         hunter.VX = hunter.VX < target ? Math.Min(hunter.VX + step, target) : Math.Max(hunter.VX - step, target);
     }
-
-    static float Approach(float current, float target, float step) =>
-        current < target ? Math.Min(current + step, target) : Math.Max(current - step, target);
 }

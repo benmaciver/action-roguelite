@@ -10,7 +10,6 @@ public readonly record struct RunSummary(
 /// <summary>Headless, deterministic simulation driven by one <see cref="InputSnapshot"/> per tick.</summary>
 public sealed partial class SimulationWorld
 {
-    const float Eps = 0.01f;
     const float HalfWidth = Tuning.HunterWidth / 2f;
 
     TileMap _map;
@@ -22,13 +21,13 @@ public sealed partial class SimulationWorld
     int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer;
     readonly Projectiles _projectiles;
     readonly Weapons _weapons = new();
-    readonly List<Enemy> _enemies = new();
+    readonly Enemies _enemies = new();
     bool _prevJumpHeld;
     int _sinceHit = int.MaxValue / 2, _invuln;
     (float X, float Y) _safe;
 
     public HunterState Hunter { get; } = new();
-    public IReadOnlyList<Enemy> Enemies => _enemies;
+    public IReadOnlyList<Enemy> Enemies => _enemies.Items;
     public IReadOnlyList<PendingSpawn> PendingSpawns => _waveDirector.PendingSpawns;
     public int Seed { get; }
     public Difficulty Difficulty { get; }
@@ -116,13 +115,25 @@ public sealed partial class SimulationWorld
     /// <summary>Unlocks the given Weapon and equips it immediately if it was newly unlocked.</summary>
     public bool UnlockWeapon(WeaponKind kind) => _weapons.UnlockWeapon(kind);
 
+    /// <summary>Spawns a Walker enemy with horizontal center X and feet at Y.</summary>
+    public Enemy SpawnWalker(float x, float y) => _enemies.SpawnWalker(x, y);
+
+    /// <summary>Spawns a flying Drone enemy with horizontal center X and bottom at Y.</summary>
+    public Enemy SpawnDrone(float x, float y) => _enemies.SpawnDrone(x, y);
+
+    /// <summary>Spawns a stationary Turret enemy with horizontal center X and bottom at Y.</summary>
+    public Enemy SpawnTurret(float x, float y) => _enemies.SpawnTurret(x, y);
+
+    /// <summary>Spawns a heavy, slow Brute enemy with horizontal center X and feet at Y.</summary>
+    public Enemy SpawnBrute(float x, float y) => _enemies.SpawnBrute(x, y);
+
     public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed, Difficulty);
 
     void UpdateCombat(InputSnapshot input)
     {
         _weapons.UpdateSelection(input);
         _projectiles.UpdateBlastEffects();
-        var playerProjectileResult = _projectiles.UpdatePlayerProjectiles(_map, _enemies);
+        var playerProjectileResult = _projectiles.UpdatePlayerProjectiles(_map, _enemies.Items);
         foreach (var hit in playerProjectileResult.Hits)
             EnemyHit?.Invoke(hit.HitX, hit.HitY, hit.DirX, hit.DirY);
         foreach (var kill in playerProjectileResult.Kills)
@@ -130,7 +141,11 @@ public sealed partial class SimulationWorld
         foreach (var damage in _projectiles.UpdateEnemyProjectiles(_map, Hunter))
             DamageHunter(damage);
         FireActiveWeapon(input);
-        UpdateEnemies();
+        var enemiesResult = _enemies.Update(_map, _collision, Hunter, WaveNumber);
+        foreach (var damage in enemiesResult.HunterDamages)
+            DamageHunter(damage);
+        foreach (var shot in enemiesResult.Shots)
+            SpawnEnemyProjectile(shot.X, shot.Y, shot.DirX, shot.DirY, shot.Damage);
     }
 
     void FireActiveWeapon(InputSnapshot input)
