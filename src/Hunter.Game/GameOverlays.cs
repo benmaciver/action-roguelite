@@ -24,7 +24,7 @@ internal static class GameOverlays
     const int DraftCardGap = 50;
     const int DraftCardTopY = 340;
 
-    public static Rectangle GetDraftCardRect(int index)
+    static Rectangle GetDraftCardRect(int index)
     {
         const int totalWidth = DraftCardWidth * 3 + DraftCardGap * 2;
         const int startX = (CanvasViewport.CanvasWidth - totalWidth) / 2;
@@ -164,7 +164,6 @@ internal static class GameOverlays
             batch.Draw(pixel, new Rectangle(rect.X, rect.Y, rect.Width, 8), groupColor);
 
             var cardCenterX = rect.X + rect.Width / 2;
-            PixelFont.DrawCentered(batch, pixel, $"[{i + 1}]", cardCenterX, rect.Y + 28, 4, selected ? new Color(255, 225, 100) : Color.White * 0.7f);
             PixelFont.DrawCentered(batch, pixel, GetGroupLabel(ModifierCatalog.GetGroup(kind)), cardCenterX, rect.Y + 78, 3, groupColor);
 
             var (title, desc) = ModifierCatalog.GetDisplayText(kind);
@@ -175,7 +174,7 @@ internal static class GameOverlays
             PixelFont.DrawCentered(batch, pixel, $"STACKS: {stacks}", cardCenterX, rect.Y + 258, 3, new Color(255, 220, 120));
         }
 
-        PixelFont.DrawCentered(batch, pixel, "[1 / 2 / 3] OR [CLICK] OR [LEFT/RIGHT - ENTER/A] TO SELECT",
+        PixelFont.DrawCentered(batch, pixel, "[LEFT/RIGHT] CHOOSE   [ENTER/X] SELECT",
             centerX, 740, 3, Color.White * 0.75f);
     }
 

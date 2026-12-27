@@ -39,7 +39,6 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     SettingsMenuState _settingsMenu = SettingsMenuState.Initial;
     int _draftIndex;
     KeyboardState _prevKeys;
-    MouseState _prevMouse;
     GamePadState _prevPad;
 
     public HunterGame()
@@ -197,11 +196,9 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     protected override void Update(GameTime gameTime)
     {
         var keys = Keyboard.GetState();
-        var mouse = Mouse.GetState();
         var pad = GamePad.GetState(PlayerIndex.One);
-        HandleMenus(keys, mouse, pad);
+        HandleMenus(keys, pad);
         _prevKeys = keys;
-        _prevMouse = mouse;
         _prevPad = pad;
 
         if (_showSettings || _world.IsRunOver || _world.IsDraftOpen)
