@@ -57,7 +57,7 @@ The game automatically switches between **Keyboard + Mouse** and **Gamepad** bas
 | Toggle Settings Overlay | `Tab` or `F1` |
 | Navigate Settings | `W` / `S` or `Up` / `Down` |
 | Adjust / Toggle Setting | `A` / `D`, `Left` / `Right`, `Enter`, or `Space` |
-| Upgrade Draft: Pick Card | `1` / `2` / `3`, `Left`/`Right` (`A`/`D` or Gamepad D-Pad/Stick) + `Enter`/`Space`/`A`, or Click card |
+| Upgrade Draft: Pick Card | `Left`/`Right` (`A`/`D` or Gamepad D-Pad/Stick) + `Enter` or Gamepad `X` |
 | Restart after Run Over | `R`, `Enter`, or Gamepad `A` |
 | Quit Game | `Esc` |
 

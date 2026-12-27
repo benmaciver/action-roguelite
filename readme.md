@@ -95,9 +95,7 @@ The **Hunter** fires a 360-degree pulse rifle that applies ground recoil or air 
 - Press `W` / `S` or `Up` / `Down` to select a Settings row.
 - Press `A` / `D`, `Left` / `Right`, `Enter`, or `Space` to adjust or toggle a setting.
 - The Settings overlay controls `MasterVolume`, `SfxVolume`, `MusicVolume`, `MusicEnabled`, `WindowMode` (`Windowed` or `BorderlessFullscreen`), and `VSync`.
-- In an **Upgrade Draft**, press `1`, `2`, or `3`, or click a card to pick a **Modifier**.
-- Or highlight a card with `A` / `D`, `Left` / `Right`, D-Pad, or Left Stick.
-- Then press `Enter`, `Space`, or gamepad `A` to confirm the card.
+- In an **Upgrade Draft**, highlight a card with `A` / `D`, `Left` / `Right`, D-Pad, or Left Stick, and press `Enter` or gamepad `X` to pick a **Modifier**.
 - After a **Run** ends, press `R`, `Enter`, or gamepad `A` to start a new **Run**.
 
 ## Persistence

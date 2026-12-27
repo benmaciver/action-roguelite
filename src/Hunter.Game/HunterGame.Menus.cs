@@ -23,7 +23,7 @@ public sealed partial class HunterGame
 
         if (_world.IsDraftOpen)
         {
-            HandleDraftInput(menuCmd.Delta, keys, pad);
+            HandleDraftInput(keys, pad);
             return;
         }
 
@@ -69,15 +69,25 @@ public sealed partial class HunterGame
         if (effects.SaveSettings) UserDataStore.SaveSettings(_settings);
     }
 
-    void HandleDraftInput(int delta, KeyboardState keys, GamePadState pad)
+    void HandleDraftInput(KeyboardState keys, GamePadState pad)
     {
         var choiceCount = _world.DraftChoices.Count;
         if (choiceCount == 0) return;
 
-        if (delta != 0)
-            _draftIndex = (_draftIndex + delta + choiceCount) % choiceCount;
+        if (JustPressed(keys, _prevKeys, Keys.Left) || JustPressed(keys, _prevKeys, Keys.A) ||
+            JustPressed(pad, _prevPad, Buttons.DPadLeft) || JustPressed(pad, _prevPad, Buttons.LeftThumbstickLeft))
+        {
+            _draftIndex = (_draftIndex + choiceCount - 1) % choiceCount;
+        }
+        if (JustPressed(keys, _prevKeys, Keys.Right) || JustPressed(keys, _prevKeys, Keys.D) ||
+            JustPressed(pad, _prevPad, Buttons.DPadRight) || JustPressed(pad, _prevPad, Buttons.LeftThumbstickRight))
+        {
+            _draftIndex = (_draftIndex + 1) % choiceCount;
+        }
 
         if (JustPressed(keys, _prevKeys, Keys.Enter) || JustPressed(pad, _prevPad, Buttons.X))
+        {
             _world.SelectDraftChoice(_draftIndex);
+        }
     }
 }
