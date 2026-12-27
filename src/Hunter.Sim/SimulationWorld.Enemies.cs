@@ -269,4 +269,7 @@ public sealed partial class SimulationWorld
         enemy.AimY = dy / dist;
         enemy.TelegraphTicks = Tuning.EnemyTelegraphTicks;
     }
+
+    static float Approach(float current, float target, float step) =>
+        current < target ? Math.Min(current + step, target) : Math.Max(current - step, target);
 }

@@ -15,15 +15,14 @@ public sealed partial class SimulationWorld
 
     TileMap _map;
     readonly Collision _collision;
+    readonly HunterMovement _movement;
     readonly WaveDirector _waveDirector;
     readonly Random _rng;
     readonly Dictionary<ModifierKind, int> _modifiers = new();
     readonly List<ModifierKind> _draftChoices = new(3);
-    int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer;
     readonly Projectiles _projectiles;
     readonly Weapons _weapons = new();
     readonly List<Enemy> _enemies = new();
-    bool _prevJumpHeld;
     int _sinceHit = int.MaxValue / 2, _invuln;
     (float X, float Y) _safe;
 
@@ -68,7 +67,7 @@ public sealed partial class SimulationWorld
     public float MuzzleY => _weapons.MuzzleY;
 
     /// <summary>Unit aim direction from the hunter; keeps the last aim when input is unaimed.</summary>
-    public (float X, float Y) Aim { get; private set; } = (1, 0);
+    public (float X, float Y) Aim => _movement.Aim;
     public (float X, float Y) PortalPosition { get; private set; }
 
     /// <summary>Raised when the hunter takes a hit (drives vignette, flash, blink, sound).</summary>
@@ -94,9 +93,21 @@ public sealed partial class SimulationWorld
         int seed = 0,
         (float X, float Y)? portal = null,
         Difficulty difficulty = Difficulty.Normal)
+        : this(map, spawn, new HunterMovement(), seed, portal, difficulty)
+    {
+    }
+
+    SimulationWorld(
+        TileMap map,
+        (float X, float Y) spawn,
+        HunterMovement movement,
+        int seed = 0,
+        (float X, float Y)? portal = null,
+        Difficulty difficulty = Difficulty.Normal)
     {
         _map = map;
         _collision = new Collision(map);
+        _movement = movement;
         Seed = seed;
         Difficulty = Tuning.NormalizeDifficulty(difficulty);
         _projectiles = new Projectiles(Difficulty);
@@ -161,7 +172,17 @@ public sealed partial class SimulationWorld
         if (IsRunOver || IsDraftOpen) return;
         TickCount++;
 
-        StepHunterMovement(input);
+        var movementResult = _movement.Step(
+            hunter,
+            input,
+            _collision,
+            GetModifierStacks(ModifierKind.DoubleJumpHeight),
+            GetModifierStacks(ModifierKind.WallKickResetWindow));
+        if (movementResult.WallKicked && !FlowFrozen)
+        {
+            var gainMult = 1f + GetModifierStacks(ModifierKind.FlowGainRate) * Tuning.FlowGainRatePerStack;
+            hunter.Flow = Math.Min(Tuning.MaxFlow, hunter.Flow + Tuning.FlowWallKickBonus * gainMult);
+        }
         UpdateVitals();
         UpdateFlow();
         UpdateCombat(input);
@@ -176,14 +197,8 @@ public sealed partial class SimulationWorld
 
     internal SimulationWorld CloneForReachability()
     {
-        var copy = new SimulationWorld(_map, _safe)
+        var copy = new SimulationWorld(_map, _safe, _movement.Clone())
         {
-            _coyote = _coyote,
-            _buffer = _buffer,
-            _wallGrace = _wallGrace,
-            _wallDir = _wallDir,
-            _dropTimer = _dropTimer,
-            _prevJumpHeld = _prevJumpHeld,
             _sinceHit = _sinceHit,
             _invuln = _invuln,
             TickCount = TickCount,

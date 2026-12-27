@@ -91,7 +91,7 @@ public sealed partial class SimulationWorld
             hunter.Y = hunter.PrevY = _safe.Y;
             hunter.VX = hunter.VY = 0;
             hunter.Grounded = true;
-            _coyote = Tuning.CoyoteTicks;
+            _movement.ResetCoyote();
         }
     }
 
