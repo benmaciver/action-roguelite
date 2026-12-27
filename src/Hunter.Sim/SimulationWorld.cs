@@ -8,70 +8,66 @@ public readonly record struct RunSummary(
     Difficulty Difficulty = Difficulty.Normal);
 
 /// <summary>Headless, deterministic simulation driven by one <see cref="InputSnapshot"/> per tick.</summary>
-public sealed partial class SimulationWorld
+public sealed class SimulationWorld
 {
-    const float Eps = 0.01f;
-    const float HalfWidth = Tuning.HunterWidth / 2f;
-
-    TileMap _map;
+    readonly Collision _collision;
+    readonly HunterMovement _movement;
     readonly WaveDirector _waveDirector;
-    readonly Random _rng;
-    readonly Dictionary<ModifierKind, int> _modifiers = new();
-    readonly List<ModifierKind> _draftChoices = new(3);
-    int _coyote, _buffer, _wallGrace, _wallDir, _dropTimer, _fireCooldown, _prevWeaponSlot;
-    readonly Projectile[] _projectiles = CreatePool();
-    readonly Projectile[] _enemyProjectiles = CreatePool();
-    readonly List<BlastEffect> _blastEffects = new();
-    readonly bool[] _unlockedWeapons = new bool[WeaponCatalog.All.Length];
-    readonly WeaponSlotState[] _weaponSlots = new WeaponSlotState[WeaponCatalog.All.Length];
-    readonly List<Enemy> _enemies = new();
-    bool _prevJumpHeld, _prevCycleWeaponHeld;
-    int _sinceHit = int.MaxValue / 2, _invuln;
-    (float X, float Y) _safe;
+    readonly RunProgression _progression;
+    readonly Projectiles _projectiles;
+    readonly Weapons _weapons = new();
+    readonly Enemies _enemies = new();
 
     public HunterState Hunter { get; } = new();
-    public IReadOnlyList<Enemy> Enemies => _enemies;
+    public IReadOnlyList<Enemy> Enemies => _enemies.Items;
     public IReadOnlyList<PendingSpawn> PendingSpawns => _waveDirector.PendingSpawns;
     public int Seed { get; }
     public Difficulty Difficulty { get; }
     public int WaveNumber => _waveDirector.WaveNumber;
-    public int WavesCleared { get; private set; }
+    public int WavesCleared => _progression.WavesCleared;
     public bool IsWaveActive => _waveDirector.IsWaveActive;
     public bool IsWaveCleared => _waveDirector.IsWaveCleared;
     public float SurvivalTimeSeconds => _waveDirector.SurvivalTimeSeconds;
     public long TickCount { get; private set; }
-    public TileMap Map => _map;
-    public bool IsRunOver { get; private set; }
+    public TileMap Map => _collision.Map;
+    public bool IsRunOver => _progression.IsRunOver;
     /// <summary>When true, Flow is held constant (used during Upgrade Draft and room transitions).</summary>
-    public bool FlowFrozen { get; set; }
+    public bool FlowFrozen
+    {
+        get => _progression.FlowFrozen;
+        set => _progression.FlowFrozen = value;
+    }
     /// <summary>True while the simulation is paused for an Upgrade Draft.</summary>
-    public bool IsDraftOpen { get; private set; }
+    public bool IsDraftOpen => _progression.IsDraftOpen;
     /// <summary>True when the exit portal is open at <see cref="PortalPosition"/>.</summary>
-    public bool IsPortalOpen { get; private set; }
+    public bool IsPortalOpen => _progression.IsPortalOpen;
     /// <summary>The 3 non-duplicate modifier choices currently offered (empty when draft is closed).</summary>
-    public IReadOnlyList<ModifierKind> DraftChoices => _draftChoices;
+    public IReadOnlyList<ModifierKind> DraftChoices => _progression.DraftChoices;
+    public float MaxHealth => _progression.MaxHealth;
+    public float MaxShield => _progression.MaxShield;
+    public float MaxFlow => _progression.MaxFlow;
 
     /// <summary>The fixed projectile pool (active and free slots).</summary>
-    public IReadOnlyList<Projectile> Projectiles => _projectiles;
+    public IReadOnlyList<Projectile> Projectiles => _projectiles.PlayerItems;
     /// <summary>The fixed enemy projectile pool (active and free slots).</summary>
-    public IReadOnlyList<Projectile> EnemyProjectiles => _enemyProjectiles;
+    public IReadOnlyList<Projectile> EnemyProjectiles => _projectiles.EnemyItems;
     /// <summary>Active transient explosive blast effects for rendering.</summary>
-    public IReadOnlyList<BlastEffect> BlastEffects => _blastEffects;
-    public int ShotsFired { get; private set; }
+    public IReadOnlyList<BlastEffect> BlastEffects => _projectiles.BlastEffects;
+    public int ShotsFired => _weapons.ShotsFired;
     /// <summary>Currently equipped Weapon.</summary>
-    public WeaponKind ActiveWeapon { get; private set; } = WeaponKind.PulseRifle;
+    public WeaponKind ActiveWeapon => _weapons.ActiveWeapon;
     /// <summary>Display name of the currently equipped Weapon.</summary>
-    public string ActiveWeaponName => WeaponCatalog.GetName(ActiveWeapon);
+    public string ActiveWeaponName => _weapons.ActiveWeaponName;
     /// <summary>Ordered 1..4 Weapon slot states for HUD rendering.</summary>
-    public IReadOnlyList<WeaponSlotState> WeaponSlots => _weaponSlots;
+    public IReadOnlyList<WeaponSlotState> WeaponSlots => _weapons.WeaponSlots;
     /// <summary>Ticks of muzzle flash remaining; MuzzleX/MuzzleY is where it is drawn.</summary>
-    public int MuzzleFlashTicks { get; private set; }
-    public float MuzzleX { get; private set; }
-    public float MuzzleY { get; private set; }
+    public int MuzzleFlashTicks => _weapons.MuzzleFlashTicks;
+    public float MuzzleX => _weapons.MuzzleX;
+    public float MuzzleY => _weapons.MuzzleY;
 
     /// <summary>Unit aim direction from the hunter; keeps the last aim when input is unaimed.</summary>
-    public (float X, float Y) Aim { get; private set; } = (1, 0);
-    public (float X, float Y) PortalPosition { get; private set; }
+    public (float X, float Y) Aim => _movement.Aim;
+    public (float X, float Y) PortalPosition => _progression.PortalPosition;
 
     /// <summary>Raised when the hunter takes a hit (drives vignette, flash, blink, sound).</summary>
     public event Action? HunterHit;
@@ -97,22 +93,116 @@ public sealed partial class SimulationWorld
         (float X, float Y)? portal = null,
         Difficulty difficulty = Difficulty.Normal)
     {
-        _map = map;
+        _collision = new Collision(map);
+        _movement = new HunterMovement();
         Seed = seed;
         Difficulty = Tuning.NormalizeDifficulty(difficulty);
-        _rng = new Random(seed);
+        _projectiles = new Projectiles(Difficulty);
         _waveDirector = new WaveDirector(map, seed, Difficulty);
+        _progression = new RunProgression(seed, spawn, portal ?? ((map.Width - 1.5f) * Tuning.TileSize, spawn.Y));
         Hunter.Shield = Tuning.MaxShield;
         Hunter.Health = Tuning.MaxHealth;
-        _safe = spawn;
-        PortalPosition = portal ?? ((map.Width - 1.5f) * Tuning.TileSize, spawn.Y);
         Hunter.X = Hunter.PrevX = spawn.X;
         Hunter.Y = Hunter.PrevY = spawn.Y;
-        _unlockedWeapons[(int)WeaponKind.PulseRifle] = true;
-        RefreshWeaponSlots();
     }
 
+    /// <summary>Spawns a Walker enemy with horizontal center X and feet at Y.</summary>
+    public Enemy SpawnWalker(float x, float y) => _enemies.SpawnWalker(x, y);
+
+    /// <summary>Spawns a flying Drone enemy with horizontal center X and bottom at Y.</summary>
+    public Enemy SpawnDrone(float x, float y) => _enemies.SpawnDrone(x, y);
+
+    /// <summary>Spawns a stationary Turret enemy with horizontal center X and bottom at Y.</summary>
+    public Enemy SpawnTurret(float x, float y) => _enemies.SpawnTurret(x, y);
+
+    /// <summary>Spawns a heavy, slow Brute enemy with horizontal center X and feet at Y.</summary>
+    public Enemy SpawnBrute(float x, float y) => _enemies.SpawnBrute(x, y);
+
+    SimulationWorld(TileMap map, HunterMovement movement, RunProgression progression)
+    {
+        _collision = new Collision(map);
+        _movement = movement;
+        Difficulty = Tuning.NormalizeDifficulty(Difficulty.Normal);
+        _projectiles = new Projectiles(Difficulty);
+        _waveDirector = new WaveDirector(map, 0, Difficulty);
+        _progression = progression;
+    }
+
+    /// <summary>Returns true when the given Weapon has been unlocked in this Run.</summary>
+    public bool IsWeaponUnlocked(WeaponKind kind) => _weapons.IsWeaponUnlocked(kind);
+
+    /// <summary>Unlocks the given Weapon and equips it immediately if it was newly unlocked.</summary>
+    public bool UnlockWeapon(WeaponKind kind) => _weapons.UnlockWeapon(kind);
+
     public RunSummary GetRunSummary() => new(SurvivalTimeSeconds, WavesCleared, Seed, Difficulty);
+
+    /// <summary>Damages the hunter: Shield absorbs first, overflow hits Health. Ignored while invulnerable.</summary>
+    public void DamageHunter(float amount)
+    {
+        var result = _progression.DamageHunter(Hunter, amount);
+        RaiseDamageEvents(result.Hit, result.RunEnded);
+    }
+
+    /// <summary>Returns the number of stacks of a modifier currently held by the hunter.</summary>
+    public int GetModifierStacks(ModifierKind kind) => _progression.GetModifierStacks(kind);
+
+    /// <summary>Applies a stack of the given modifier to the hunter.</summary>
+    public void ApplyModifier(ModifierKind kind)
+    {
+        if (_progression.ApplyModifier(Hunter, kind) is { } weapon)
+            UnlockWeapon(weapon);
+    }
+
+    /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
+    public void SelectDraftChoice(int index)
+    {
+        if (_progression.SelectDraftChoice(Hunter, index) is { } weapon)
+            UnlockWeapon(weapon);
+    }
+
+    /// <summary>Starts a wave (or the next wave when <paramref name="waveNumber"/> is omitted).</summary>
+    public void StartWave(int? waveNumber = null) =>
+        _waveDirector.StartWave(waveNumber, Hunter.X, Hunter.Y);
+
+    void UpdateCombat(InputSnapshot input)
+    {
+        _weapons.UpdateSelection(input);
+        _projectiles.UpdateBlastEffects();
+        foreach (var outcome in _projectiles.UpdatePlayerProjectiles(Map, _enemies.Items))
+        {
+            EnemyHit?.Invoke(outcome.HitX, outcome.HitY, outcome.DirX, outcome.DirY);
+            if (outcome.Killed)
+                EnemyKilled?.Invoke(outcome.KillCenterX, outcome.KillCenterY, outcome.DirX, outcome.DirY);
+        }
+        foreach (var damage in _projectiles.UpdateEnemyProjectiles(Map, Hunter))
+            DamageHunter(damage);
+        FireActiveWeapon(input);
+        var enemiesResult = _enemies.Update(Map, _collision, Hunter, WaveNumber);
+        foreach (var damage in enemiesResult.HunterDamages)
+            DamageHunter(damage);
+        foreach (var shot in enemiesResult.Shots)
+            _projectiles.SpawnEnemyProjectile(shot.X, shot.Y, shot.DirX, shot.DirY, shot.Damage);
+    }
+
+    void FireActiveWeapon(InputSnapshot input)
+    {
+        var spec = WeaponCatalog.GetSpec(_weapons.ActiveWeapon);
+        var modifiers = new WeaponModifierStacks(
+            GetModifierStacks(ModifierKind.FlowMaxBonus),
+            GetModifierStacks(spec.FireRateModifier),
+            GetModifierStacks(spec.ProjectileSpeedModifier),
+            GetModifierStacks(spec.DamageModifier));
+        var result = _weapons.UpdateWeapon(input, Hunter, Aim, Map, modifiers);
+        if (!result.ShotFired) return;
+
+        ShotFired?.Invoke(result.Pitch, result.Volume);
+        for (var i = 0; i < result.Projectiles.Count; i++)
+        {
+            var request = result.Projectiles[i];
+            if (!_projectiles.SpawnPlayerProjectile(request.X, request.Y, request.DirX, request.DirY, request.Speed, request.Damage, request.WeaponKind))
+                break;
+        }
+    }
 
     public void Tick(InputSnapshot input)
     {
@@ -122,27 +212,63 @@ public sealed partial class SimulationWorld
         if (IsRunOver || IsDraftOpen) return;
         TickCount++;
 
-        StepHunterMovement(input);
+        var movementResult = _movement.Step(
+            hunter,
+            input,
+            _collision,
+            GetModifierStacks(ModifierKind.DoubleJumpHeight),
+            GetModifierStacks(ModifierKind.WallKickResetWindow));
+        if (movementResult.WallKicked)
+            _progression.ApplyWallKickFlowBonus(hunter);
         UpdateVitals();
-        UpdateFlow();
+        _progression.UpdateFlow(hunter);
         UpdateCombat(input);
         UpdateWaveAndPortal();
     }
 
+    void UpdateVitals()
+    {
+        var result = _progression.UpdateVitals(Hunter, Map);
+        if (result.RespawnedFromPit)
+            _movement.ResetCoyote();
+        RaiseDamageEvents(result.Hit, result.RunEnded);
+    }
+
+    void RaiseDamageEvents(bool hit, bool runEnded)
+    {
+        if (hit) HunterHit?.Invoke();
+        if (runEnded) RunEnded?.Invoke();
+    }
+
+    void UpdateWaveAndPortal()
+    {
+        if (!IsRunOver && _waveDirector.Update(Hunter.X, Hunter.Y, _enemies.Items.Count, _enemies.SpawnByKind))
+        {
+            _progression.RecordWaveCleared(Hunter);
+            WaveCleared?.Invoke(_waveDirector.WaveNumber);
+            var choices = _progression.OpenDraft(_weapons.WeaponSlots);
+            DraftOpened?.Invoke(choices);
+        }
+
+        if (_progression.TryEnterPortal(Hunter) is { } nextRoom)
+            TransitionToRoom(nextRoom);
+    }
+
+    void TransitionToRoom(GeneratedRoom nextRoom)
+    {
+        _collision.SetMap(nextRoom.Map);
+        _waveDirector.SetMap(nextRoom.Map);
+        _enemies.Clear();
+        _projectiles.Clear();
+        _waveDirector.StartWave(null, Hunter.X, Hunter.Y);
+        RoomTransitioned?.Invoke(_waveDirector.WaveNumber);
+    }
+
     internal SimulationWorld CloneForReachability()
     {
-        var copy = new SimulationWorld(_map, _safe)
+        var copy = new SimulationWorld(Map, _movement.Clone(), _progression.Clone())
         {
-            _coyote = _coyote,
-            _buffer = _buffer,
-            _wallGrace = _wallGrace,
-            _wallDir = _wallDir,
-            _dropTimer = _dropTimer,
-            _prevJumpHeld = _prevJumpHeld,
-            _sinceHit = _sinceHit,
-            _invuln = _invuln,
             TickCount = TickCount,
-            IsRunOver = IsRunOver,
         };
         copy.Hunter.X = Hunter.X;
         copy.Hunter.Y = Hunter.Y;
