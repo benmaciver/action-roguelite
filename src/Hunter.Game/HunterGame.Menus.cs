@@ -5,42 +5,30 @@ namespace Hunter.Game;
 
 public sealed partial class HunterGame
 {
-    void HandleMenus(KeyboardState keys, GamePadState pad)
+    bool HandleMenus(KeyboardState keys, GamePadState pad)
     {
-        var menuCmd = MenuInput.Resolve(SampleMenuInput(keys, pad), SampleMenuInput(_prevKeys, _prevPad));
+        var result = _overlay.Update(
+            SampleOverlayInput(keys, pad),
+            _settings,
+            _world.IsDraftOpen,
+            _world.DraftChoices.Count,
+            _world.IsRunOver);
 
-        if (menuCmd.ToggleSettings)
-        {
-            _showSettings = !_showSettings;
-            _settingsMenu = _settingsMenu with { NewRunConfirm = NewRunConfirmState.Closed };
-        }
+        if (result.SelectedDraftIndex.HasValue)
+            _world.SelectDraftChoice(result.SelectedDraftIndex.Value);
 
-        if (_showSettings)
-        {
-            HandleSettingsInput(menuCmd);
-            return;
-        }
+        if (result.StartNewRun) StartNewRun();
+        if (result.ApplyAudio) ApplyAudioSettings();
+        if (result.ApplyDisplay) ApplyDisplaySettings(applyChanges: true);
+        if (result.SaveSettings) UserDataStore.SaveSettings(_settings);
 
-        if (_world.IsDraftOpen)
-        {
-            HandleDraftInput(keys, pad);
-            return;
-        }
-
-        if (_world.IsRunOver)
-        {
-            if (JustPressed(keys, _prevKeys, Keys.R) || JustPressed(keys, _prevKeys, Keys.Enter) ||
-                JustPressed(pad, _prevPad, Buttons.A))
-            {
-                StartNewRun();
-            }
-        }
+        return result.IsSimulationPaused;
     }
 
-    static MenuRawInput SampleMenuInput(KeyboardState keys, GamePadState pad)
+    static OverlayRawInput SampleOverlayInput(KeyboardState keys, GamePadState pad)
     {
         var padConnected = pad.IsConnected;
-        return new MenuRawInput(
+        return new OverlayRawInput(
             ToggleSettings: keys.IsKeyDown(Keys.Tab) || keys.IsKeyDown(Keys.F1) ||
                             (padConnected && pad.IsButtonDown(Buttons.Start)),
             Up: keys.IsKeyDown(Keys.Up) || keys.IsKeyDown(Keys.W) ||
@@ -54,40 +42,10 @@ public sealed partial class HunterGame
             Activate: keys.IsKeyDown(Keys.Enter) || keys.IsKeyDown(Keys.Space) ||
                       (padConnected && pad.IsButtonDown(Buttons.A)),
             Cancel: keys.IsKeyDown(Keys.Escape) ||
-                    (padConnected && pad.IsButtonDown(Buttons.B)));
-    }
-
-    void HandleSettingsInput(MenuCommands cmd)
-    {
-        var (next, effects) = _settingsMenu.HandleInput(_settings, cmd.Up, cmd.Down, cmd.Delta, cmd.Activate, cmd.Cancel);
-        _settingsMenu = next;
-
-        if (effects.CloseSettings) _showSettings = false;
-        if (effects.StartNewRun) StartNewRun();
-        if (effects.ApplyAudio) ApplyAudioSettings();
-        if (effects.ApplyDisplay) ApplyDisplaySettings(applyChanges: true);
-        if (effects.SaveSettings) UserDataStore.SaveSettings(_settings);
-    }
-
-    void HandleDraftInput(KeyboardState keys, GamePadState pad)
-    {
-        var choiceCount = _world.DraftChoices.Count;
-        if (choiceCount == 0) return;
-
-        if (JustPressed(keys, _prevKeys, Keys.Left) || JustPressed(keys, _prevKeys, Keys.A) ||
-            JustPressed(pad, _prevPad, Buttons.DPadLeft) || JustPressed(pad, _prevPad, Buttons.LeftThumbstickLeft))
-        {
-            _draftIndex = (_draftIndex + choiceCount - 1) % choiceCount;
-        }
-        if (JustPressed(keys, _prevKeys, Keys.Right) || JustPressed(keys, _prevKeys, Keys.D) ||
-            JustPressed(pad, _prevPad, Buttons.DPadRight) || JustPressed(pad, _prevPad, Buttons.LeftThumbstickRight))
-        {
-            _draftIndex = (_draftIndex + 1) % choiceCount;
-        }
-
-        if (JustPressed(keys, _prevKeys, Keys.Enter) || JustPressed(pad, _prevPad, Buttons.X))
-        {
-            _world.SelectDraftChoice(_draftIndex);
-        }
+                    (padConnected && pad.IsButtonDown(Buttons.B)),
+            DraftSelect: keys.IsKeyDown(Keys.Enter) ||
+                         (padConnected && pad.IsButtonDown(Buttons.X)),
+            Restart: keys.IsKeyDown(Keys.R) || keys.IsKeyDown(Keys.Enter) ||
+                     (padConnected && pad.IsButtonDown(Buttons.A)));
     }
 }

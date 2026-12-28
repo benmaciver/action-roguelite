@@ -36,11 +36,8 @@ internal static class GameOverlays
         Texture2D pixel,
         SimulationWorld world,
         int hitFxTicks,
-        bool showSettings,
-        int settingsIndex,
-        NewRunConfirmState newRunConfirm,
+        OverlayController overlay,
         GameSettings settings,
-        int draftIndex,
         RunSummary? endSummary,
         BestRunRecord? bestRun,
         bool isNewBest)
@@ -48,13 +45,18 @@ internal static class GameOverlays
         DrawHud(batch, pixel, world);
         DrawHitVignette(batch, pixel, hitFxTicks);
 
-        if (world.IsDraftOpen && !showSettings)
-            DrawUpgradeDraftOverlay(batch, pixel, world, draftIndex);
-        else if (world.IsRunOver && endSummary.HasValue && !showSettings)
-            DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest);
-
-        if (showSettings)
-            DrawSettingsOverlay(batch, pixel, settings, settingsIndex, newRunConfirm);
+        switch (overlay.GetActiveOverlay(world.IsDraftOpen, world.IsRunOver))
+        {
+            case ActiveOverlay.UpgradeDraft:
+                DrawUpgradeDraftOverlay(batch, pixel, world, overlay.DraftIndex);
+                break;
+            case ActiveOverlay.RunOver when endSummary.HasValue:
+                DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest);
+                break;
+            case ActiveOverlay.Settings:
+                DrawSettingsOverlay(batch, pixel, overlay.GetSettingsView(settings));
+                break;
+        }
     }
 
     static int ScaledBarWidth(float currentMax, float baseMax, int maxWidthPx) =>
@@ -209,50 +211,30 @@ internal static class GameOverlays
     static void DrawSettingsOverlay(
         SpriteBatch batch,
         Texture2D pixel,
-        GameSettings settings,
-        int settingsIndex,
-        NewRunConfirmState newRunConfirm)
+        SettingsOverlayView view)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.8f);
         PixelFont.DrawCentered(batch, pixel, "SETTINGS", centerX, 180, 7, new Color(120, 220, 255));
 
-        string[] rows =
+        for (var i = 0; i < view.Rows.Count; i++)
         {
-            $"MASTER VOLUME: {(int)MathF.Round(settings.MasterVolume * 100)}%",
-            $"SFX VOLUME:    {(int)MathF.Round(settings.SfxVolume * 100)}%",
-            $"MUSIC VOLUME:  {(int)MathF.Round(settings.MusicVolume * 100)}%",
-            $"MUSIC:         {(settings.MusicEnabled ? "ON" : "OFF")}",
-            $"DISPLAY:       {(settings.WindowMode == WindowMode.BorderlessFullscreen ? "BORDERLESS" : "WINDOWED")}",
-            $"VSYNC:         {(settings.VSync ? "ON" : "OFF")}",
-            $"DIFFICULTY:    {settings.Difficulty.ToString().ToUpperInvariant()}",
-            "START NEW RUN",
-        };
-
-        for (var i = 0; i < rows.Length; i++)
-        {
-            var selected = i == settingsIndex && !newRunConfirm.IsOpen;
-            var color = selected ? new Color(255, 225, 100) : Color.White * 0.85f;
-            var prefix = i == settingsIndex ? "> " : "  ";
-            PixelFont.DrawString(batch, pixel, prefix + rows[i], centerX - 340, 280 + i * 58, 4, color);
+            var row = view.Rows[i];
+            var color = row.IsHighlighted ? new Color(255, 225, 100) : Color.White * 0.85f;
+            PixelFont.DrawString(batch, pixel, row.Text, centerX - 340, 280 + i * 58, 4, color);
         }
 
-        if (newRunConfirm.IsOpen)
+        if (view.NewRunConfirm.IsOpen)
         {
-            var cancelSelected = !newRunConfirm.IsConfirmSelected;
-            var cancelText = cancelSelected ? "> CANCEL" : "  CANCEL";
-            var confirmText = newRunConfirm.IsConfirmSelected ? "> CONFIRM" : "  CONFIRM";
+            var confirm = view.NewRunConfirm;
             PixelFont.DrawString(batch, pixel, "CONFIRM NEW RUN:", centerX - 340, 756, 4, new Color(255, 160, 120));
-            PixelFont.DrawString(batch, pixel, cancelText, centerX + 68, 756, 4,
-                cancelSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
-            PixelFont.DrawString(batch, pixel, confirmText, centerX + 284, 756, 4,
-                newRunConfirm.IsConfirmSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
+            PixelFont.DrawString(batch, pixel, confirm.CancelText, centerX + 68, 756, 4,
+                confirm.IsCancelSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
+            PixelFont.DrawString(batch, pixel, confirm.ConfirmText, centerX + 284, 756, 4,
+                confirm.IsConfirmSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
         }
 
-        var hint = newRunConfirm.IsOpen
-            ? "[LEFT/RIGHT] CHOOSE   [ENTER/SPACE] CONFIRM   [ESC] BACK"
-            : "[UP/DOWN] SELECT   [LEFT/RIGHT] ADJUST   [ENTER] ACTIVATE   [TAB] CLOSE";
-        PixelFont.DrawCentered(batch, pixel, hint, centerX, 836, 3, Color.White * 0.7f);
+        PixelFont.DrawCentered(batch, pixel, view.HintText, centerX, 836, 3, Color.White * 0.7f);
     }
 
     public static string FormatTime(float seconds)
