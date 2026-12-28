@@ -195,13 +195,6 @@ public sealed class RunProgression
         return nextRoom;
     }
 
-    internal RunProgression Clone() => new(0, _safe, PortalPosition)
-    {
-        _sinceHit = _sinceHit,
-        _invuln = _invuln,
-        IsRunOver = IsRunOver,
-    };
-
     VitalsUpdateResult UpdateSafeGroundOrPitRespawn(HunterState hunter, TileMap map)
     {
         var tileSize = Tuning.TileSize;

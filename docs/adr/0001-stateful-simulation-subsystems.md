@@ -6,7 +6,7 @@ To enforce boundaries without introducing framework overhead, we apply three str
 
 - **No sibling references.** Subsystems never hold references to one another. `SimulationWorld` passes shared inputs (such as the room `TileMap`, **Hunter** state, **Air Platform** geometry, **Flow**, or active **Modifier** counts) explicitly as method arguments.
 - **Explicit result values instead of callbacks.** When a subsystem triggers an effect owned elsewhere (such as a **Walker**, **Drone**, **Turret**, or **Brute** damaging the **Hunter**, a projectile eliminating an enemy, or a **Weapon** firing), it returns an explicit result value or list instead of invoking `Action` callbacks or raising events directly.
-- **Centralized event emission and reachability cloning.** `SimulationWorld` retains all eight public events (`HunterHit`, `RunEnded`, `EnemyHit`, `EnemyKilled`, `WaveCleared`, `DraftOpened`, `RoomTransitioned`, `ShotFired`) and raises them from subsystem results. `CloneForReachability()` delegates cloning of movement and **Health**/**Shield** state to `internal Clone()` methods on `HunterMovement` and `RunProgression` so **Chunk** reachability checks stay fast without exposing private fields.
+- **Centralized event emission.** `SimulationWorld` retains all eight public events (`HunterHit`, `RunEnded`, `EnemyHit`, `EnemyKilled`, `WaveCleared`, `DraftOpened`, `RoomTransitioned`, `ShotFired`) and raises them from subsystem results.
 
 ## Considered Options
 
@@ -17,6 +17,6 @@ To enforce boundaries without introducing framework overhead, we apply three str
 
 - Cross-subsystem effects now incur small coordinator boilerplate in `SimulationWorld` (passing inputs, defining result types, and handling return values). The payoff is a single, explicit tick order where every interaction between **Hunter** movement, **Weapon** firing, projectiles, enemies, **Upgrade Draft** choices, and **Portal** transitions is visible in one place.
 - Adding a new cross-subsystem side effect requires extending a subsystem's return value and handling it in `SimulationWorld` rather than mutating a sibling's field directly.
-- Each subsystem can be unit-tested directly without instantiating `SimulationWorld`, while `SimulationWorld` and `CloneForReachability()` remain the end-to-end regression seam for **Run** behavior and **Chunk** reachability.
+- Each subsystem can be unit-tested directly without instantiating `SimulationWorld`, while `SimulationWorld` remains the end-to-end regression seam for **Run** behavior and `ChunkReachability` steps `HunterMovement` against `Collision` directly.
 - `Hunter.Game` rendering, audio, and input code require no changes because `SimulationWorld`'s public contract is preserved, and `GLOSSARY.md` remains focused on domain language rather than internal implementation classes.
-- Any new state affecting **Hunter** movement, **Health**, or **Shield** during reachability simulation must be added to `HunterMovement.Clone()` or `RunProgression.Clone()` to keep **Chunk** reachability checks accurate.
+- Any new state affecting **Hunter** movement during reachability simulation must be added to `HunterMovement.Clone()` to keep **Chunk** reachability checks accurate.

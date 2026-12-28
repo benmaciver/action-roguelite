@@ -118,16 +118,6 @@ public sealed class SimulationWorld
     /// <summary>Spawns a heavy, slow Brute enemy with horizontal center X and feet at Y.</summary>
     public Enemy SpawnBrute(float x, float y) => _enemies.SpawnBrute(x, y);
 
-    SimulationWorld(TileMap map, HunterMovement movement, RunProgression progression)
-    {
-        _collision = new Collision(map);
-        _movement = movement;
-        Difficulty = Tuning.NormalizeDifficulty(Difficulty.Normal);
-        _projectiles = new Projectiles(Difficulty);
-        _waveDirector = new WaveDirector(map, 0, Difficulty);
-        _progression = progression;
-    }
-
     /// <summary>Returns true when the given Weapon has been unlocked in this Run.</summary>
     public bool IsWeaponUnlocked(WeaponKind kind) => _weapons.IsWeaponUnlocked(kind);
 
@@ -262,25 +252,5 @@ public sealed class SimulationWorld
         _projectiles.Clear();
         _waveDirector.StartWave(null, Hunter.X, Hunter.Y);
         RoomTransitioned?.Invoke(_waveDirector.WaveNumber);
-    }
-
-    internal SimulationWorld CloneForReachability()
-    {
-        var copy = new SimulationWorld(Map, _movement.Clone(), _progression.Clone())
-        {
-            TickCount = TickCount,
-        };
-        copy.Hunter.X = Hunter.X;
-        copy.Hunter.Y = Hunter.Y;
-        copy.Hunter.PrevX = Hunter.PrevX;
-        copy.Hunter.PrevY = Hunter.PrevY;
-        copy.Hunter.VX = Hunter.VX;
-        copy.Hunter.VY = Hunter.VY;
-        copy.Hunter.Grounded = Hunter.Grounded;
-        copy.Hunter.CanDoubleJump = Hunter.CanDoubleJump;
-        copy.Hunter.Shield = Hunter.Shield;
-        copy.Hunter.Health = Hunter.Health;
-        copy.Hunter.Invulnerable = Hunter.Invulnerable;
-        return copy;
     }
 }
