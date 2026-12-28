@@ -6,10 +6,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Standalone `Hunter.AssetGen` .NET 8 console project exists outside the main solution and references `Hunter.Sim`.
-- [ ] `recipes.json` defines `worldUnitsPerPixel` (default `2`), `palette`, `hunter`, and `weapons` sections.
-- [ ] World-unit center-point rasterizer produces binary pixel coverage with 4-neighbor `#090b10` exterior outlines and proportional directional edge shading.
-- [ ] `export` subcommand (with `--scale` and `--out` overrides) writes a valid packed PNG sprite sheet and JSON metadata (`drawScale`, frame rectangles, pivots).
-- [ ] Automated tests verify `export` output readability, `drawScale`, frame bounds, and exterior outline integrity.
+- [x] Standalone `Hunter.AssetGen` .NET 8 console project exists outside the main solution and references `Hunter.Sim`.
+- [x] `recipes.json` defines `worldUnitsPerPixel` (default `2`), `palette`, `hunter`, and `weapons` sections.
+- [x] World-unit center-point rasterizer produces binary pixel coverage with 4-neighbor `#090b10` exterior outlines and proportional directional edge shading.
+- [x] `export` subcommand (with `--scale` and `--out` overrides) writes a valid packed PNG sprite sheet and JSON metadata (`drawScale`, frame rectangles, pivots).
+- [x] Automated tests verify `export` output readability, `drawScale`, frame bounds, and exterior outline integrity.
