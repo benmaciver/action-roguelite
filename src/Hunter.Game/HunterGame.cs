@@ -35,11 +35,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     BestRunRecord? _bestRun;
     RunSummary? _endSummary;
     bool _isNewBest;
-    bool _showSettings;
-    SettingsMenuState _settingsMenu = SettingsMenuState.Initial;
-    int _draftIndex;
-    KeyboardState _prevKeys;
-    GamePadState _prevPad;
+    readonly OverlayController _overlay = new();
 
     public HunterGame()
     {
@@ -85,9 +81,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _hitFxTicks = int.MaxValue / 2;
         _endSummary = null;
         _isNewBest = false;
-        _showSettings = false;
-        _settingsMenu = _settingsMenu with { NewRunConfirm = NewRunConfirmState.Closed };
-        _draftIndex = 0;
+        _overlay.ResetForNewRun();
         _accumulator = 0;
 
         _world.HunterHit += () => { _hitFxTicks = 0; _audio.PlayHunterHit(); };
@@ -102,7 +96,6 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
             _audio.PlayEnemyKill();
         };
         _world.ShotFired += (pitch, volume) => _audio.PlayShot(pitch, volume);
-        _world.DraftOpened += _ => _draftIndex = 0;
         _world.RoomTransitioned += _ => OnRoomTransitioned();
         _world.RunEnded += OnRunEnded;
 
@@ -187,21 +180,11 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         GraphicsDevice.PresentationParameters.BackBufferWidth,
         GraphicsDevice.PresentationParameters.BackBufferHeight);
 
-    static bool JustPressed(KeyboardState cur, KeyboardState prev, Keys key) =>
-        cur.IsKeyDown(key) && !prev.IsKeyDown(key);
-
-    static bool JustPressed(GamePadState cur, GamePadState prev, Buttons button) =>
-        cur.IsConnected && cur.IsButtonDown(button) && !prev.IsButtonDown(button);
-
     protected override void Update(GameTime gameTime)
     {
         var keys = Keyboard.GetState();
         var pad = GamePad.GetState(PlayerIndex.One);
-        HandleMenus(keys, pad);
-        _prevKeys = keys;
-        _prevPad = pad;
-
-        if (_showSettings || _world.IsRunOver || _world.IsDraftOpen)
+        if (HandleMenus(keys, pad))
         {
             base.Update(gameTime);
             return;
@@ -264,8 +247,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
 
         _batch.Begin(samplerState: SamplerState.PointClamp);
         GameOverlays.DrawHudAndOverlays(
-            _batch, _pixel, _world, _hitFxTicks, _showSettings, _settingsMenu.SelectedIndex,
-            _settingsMenu.NewRunConfirm, _settings, _draftIndex, _endSummary, _bestRun, _isNewBest);
+            _batch, _pixel, _world, _hitFxTicks, _overlay, _settings, _endSummary, _bestRun, _isNewBest);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);
