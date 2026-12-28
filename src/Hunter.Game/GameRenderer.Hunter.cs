@@ -76,10 +76,8 @@ internal static partial class GameRenderer
         var isHitFlash = hitFxTicks < HunterHitFlashTicks;
         DrawSpriteWithHitFlash(batch, hunterAssets, bodyPos, bodyFrame, 0f, bodyOrigin, drawScale, bodyEffects, isHitFlash);
 
-        var shoulderPivot = metadata.Hunter.ShoulderPivot;
-        var shoulderOffsetX = (shoulderPivot.X - metadata.Hunter.FrameWidth / 2f) * pose.Facing * drawScale;
-        var shoulderOffsetY = (shoulderPivot.Y - metadata.Hunter.FrameHeight) * drawScale;
-        var shoulderWorldPos = new Vector2(x + shoulderOffsetX, y + shoulderOffsetY);
+        var (shoulderX, shoulderY) = WeaponSpriteTransform.ComputeShoulderWorldPosition(x, y, pose.Facing, metadata);
+        var shoulderWorldPos = new Vector2(shoulderX, shoulderY);
 
         DrawAimingArm(batch, hunterAssets, metadata, pose, selection, shoulderWorldPos, drawScale, isHitFlash);
         DrawEquippedWeapon(batch, hunterAssets, metadata, activeWeapon, muzzleFlashTicks, pose, shoulderWorldPos, drawScale, isHitFlash);

@@ -26,7 +26,8 @@ public class PulseRifleTests
         Assert.Equal(-Tuning.PulseSpeed, p.VY, 0.01);
         Assert.True(Tuning.PulseSpeed >= 1500, "pulse projectiles are fast");
         Assert.True(p.Y < w.Hunter.Y - Tuning.HunterHeight / 2, "spawned above the hunter's center, at the muzzle");
-        Assert.Equal(w.Hunter.X, p.X, 0.01);
+        Assert.Equal(w.MuzzleX, p.X, 0.01);
+        Assert.Equal(w.MuzzleY, p.Y, 0.01);
     }
 
     [Fact]
@@ -175,8 +176,8 @@ public class PulseRifleTests
     public void Projectile_stays_active_at_exact_bottom_boundary_and_deactivates_past_it()
     {
         // Height = 10 => bottom = 11 * 60 = 660.
-        // Standing on row 2 (Y = 180, centerY = 140), Aim(0.6, 0.8) => muzzleY = 180, VY = 1920 (32 px/tick).
-        // After 15 ticks: Y = 180 + 15 * 32 = 660 == bottom.
+        // Standing on row 2 (Y = 180), Aim(0.6, 0.8) => muzzleY = 147.8, VY = 1920 (32 px/tick).
+        // After 16 ticks: Y = 147.8 + 16 * 32 = 659.8 <= 660 (still active); tick 17 crosses past 660.
         var w = Build(
             "....................",
             "....................",
@@ -192,8 +193,9 @@ public class PulseRifleTests
         w.Tick(Shoot(0.6f, 0.8f));
         var p = Assert.Single(w.Projectiles, proj => proj.Active);
 
-        w.Run(15, new InputSnapshot { AimX = 0.6f, AimY = 0.8f });
-        Assert.Equal((w.Map.Height + 1) * Tuning.TileSize, p.Y, 0.01f);
+        w.Run(16, new InputSnapshot { AimX = 0.6f, AimY = 0.8f });
+        var bottom = (w.Map.Height + 1) * Tuning.TileSize;
+        Assert.InRange(p.Y, bottom - 1f, bottom);
         Assert.True(p.Active);
 
         w.Tick(new InputSnapshot { AimX = 0.6f, AimY = 0.8f });
@@ -466,7 +468,7 @@ public class PulseRifleTests
             "..@..#....",
             "##########");
         w.Run(10, Idle);
-        w.Run(2, Right);
+        w.Run(3, Right);
         w.Run(10, Idle);
 
         w.Tick(Shoot(1, 0));
@@ -487,7 +489,13 @@ public class PulseRifleTests
         w.UnlockWeapon(WeaponKind.Shotgun);
 
         // Walker has 30 HP; each Shotgun pellet deals 7 damage, so pellet 5 kills it and pellet 6 must skip it
-        var walker = w.SpawnWalker(w.Hunter.X + Tuning.MuzzleDistance + 25f, 3 * Tuning.TileSize);
+        var muzzleX = WeaponSpriteTransform.ComputeForWeapon(
+            w.Hunter.X,
+            w.Hunter.Y,
+            HunterPose.Compute(w.Hunter.Grounded, w.Hunter.VX, w.Hunter.VY, 1f, 0f, 0f),
+            WeaponKind.Shotgun,
+            HunterSheetMetadata.Default).MuzzleWorldX;
+        var walker = w.SpawnWalker(muzzleX + 25f, 3 * Tuning.TileSize);
         var hitCount = 0;
         w.EnemyHit += (_, _, _, _) => hitCount++;
 

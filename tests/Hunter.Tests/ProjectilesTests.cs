@@ -369,7 +369,12 @@ public class ProjectilesTests
         var world = new SimulationWorld(map, spawn);
         world.UnlockWeapon(WeaponKind.Railgun);
 
-        var muzzleX = world.Hunter.X + Tuning.MuzzleDistance;
+        var muzzleX = WeaponSpriteTransform.ComputeForWeapon(
+            world.Hunter.X,
+            world.Hunter.Y,
+            HunterPose.Compute(world.Hunter.Grounded, world.Hunter.VX, world.Hunter.VY, 1f, 0f, 0f),
+            WeaponKind.Railgun,
+            HunterSheetMetadata.Default).MuzzleWorldX;
         var floorY = 3 * Tuning.TileSize;
         var far = world.SpawnWalker(muzzleX + 55f, floorY);
         var near = world.SpawnWalker(muzzleX + 10f, floorY);
