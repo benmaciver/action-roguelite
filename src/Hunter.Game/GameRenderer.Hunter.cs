@@ -24,15 +24,25 @@ internal static partial class GameRenderer
         var bodyOrigin = new Vector2(metadata.Hunter.FrameWidth / 2f, metadata.Hunter.FrameHeight);
 
         for (var i = 0; i < visibleCount; i++)
-        {
-            var sample = trail[trailStart + i];
-            var style = FlowVisuals.ComputeTrailStep(i, visibleCount, hunter.Flow);
-            var frame = hunterAssets.GetHunterBodyFrame(sample.Selection);
-            var effects = sample.Selection.MirrorHorizontally ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
-            var tint = new Color(style.R, style.G, style.B) * style.Alpha;
+            DrawTrailSample(batch, hunterAssets, trail[trailStart + i], i, visibleCount, hunter.Flow, bodyOrigin, drawScale);
+    }
 
-            batch.Draw(hunterAssets.MaskTexture, new Vector2(sample.X, sample.Y), frame, tint, 0f, bodyOrigin, drawScale, effects, 0f);
-        }
+    static void DrawTrailSample(
+        SpriteBatch batch,
+        HunterAssets hunterAssets,
+        HunterTrailSample sample,
+        int indexInVisible,
+        int visibleCount,
+        float flow,
+        Vector2 bodyOrigin,
+        float drawScale)
+    {
+        var style = FlowVisuals.ComputeTrailStep(indexInVisible, visibleCount, flow);
+        var frame = hunterAssets.GetHunterBodyFrame(sample.Selection);
+        var effects = ToHorizontalEffects(sample.Selection.MirrorHorizontally);
+        var tint = new Color(style.R, style.G, style.B) * style.Alpha;
+
+        batch.Draw(hunterAssets.MaskTexture, new Vector2(sample.X, sample.Y), frame, tint, 0f, bodyOrigin, drawScale, effects, 0f);
     }
 
     static void DrawHunterBody(
@@ -56,13 +66,12 @@ internal static partial class GameRenderer
         var drawScale = metadata.DrawScale;
         var bodyFrame = hunterAssets.GetHunterBodyFrame(selection);
         var bodyOrigin = new Vector2(metadata.Hunter.FrameWidth / 2f, metadata.Hunter.FrameHeight);
-        var bodyEffects = selection.MirrorHorizontally ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+        var bodyEffects = ToHorizontalEffects(selection.MirrorHorizontally);
         var bodyPos = new Vector2(x, y);
 
         DrawFlowAura(batch, hunterAssets, hunter, tickCount, bodyPos, bodyFrame, bodyOrigin, drawScale, bodyEffects);
 
-        var blinkOff = hunter.Invulnerable && hitFxTicks >= HunterHitFlashTicks && (hitFxTicks / HunterBlinkPeriodTicks) % 2 == 1;
-        if (blinkOff) return;
+        if (IsBlinkOff(hunter.Invulnerable, hitFxTicks)) return;
 
         var isHitFlash = hitFxTicks < HunterHitFlashTicks;
         DrawSpriteWithHitFlash(batch, hunterAssets, bodyPos, bodyFrame, 0f, bodyOrigin, drawScale, bodyEffects, isHitFlash);
@@ -75,6 +84,12 @@ internal static partial class GameRenderer
         DrawAimingArm(batch, hunterAssets, metadata, pose, selection, shoulderWorldPos, drawScale, isHitFlash);
         DrawEquippedWeapon(batch, hunterAssets, metadata, activeWeapon, muzzleFlashTicks, pose, shoulderWorldPos, drawScale, isHitFlash);
     }
+
+    static SpriteEffects ToHorizontalEffects(bool mirror) =>
+        mirror ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+
+    static bool IsBlinkOff(bool invulnerable, int hitFxTicks) =>
+        invulnerable && hitFxTicks >= HunterHitFlashTicks && (hitFxTicks / HunterBlinkPeriodTicks) % 2 == 1;
 
     static void DrawFlowAura(
         SpriteBatch batch,
