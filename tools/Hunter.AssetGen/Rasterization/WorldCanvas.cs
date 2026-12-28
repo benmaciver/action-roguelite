@@ -92,8 +92,23 @@ public sealed class WorldCanvas
     {
         var w = _buffer.Width;
         var h = _buffer.Height;
-        var mask = new bool[w * h];
+        var mask = BuildMask(containsWorldPoint, w, h);
 
+        for (var py = 0; py < h; py++)
+        {
+            for (var px = 0; px < w; px++)
+            {
+                if (!mask[py * w + px]) continue;
+
+                var color = ResolveShadeColor(mask, w, h, px, py, baseColor, highlight, shadow);
+                _buffer.SetPixel(px, py, color);
+            }
+        }
+    }
+
+    bool[] BuildMask(Func<float, float, bool> containsWorldPoint, int w, int h)
+    {
+        var mask = new bool[w * h];
         for (var py = 0; py < h; py++)
         {
             var wy = (py + 0.5f) * _worldUnitsPerPixel;
@@ -103,35 +118,42 @@ public sealed class WorldCanvas
                 mask[py * w + px] = containsWorldPoint(wx, wy);
             }
         }
-
-        for (var py = 0; py < h; py++)
-        {
-            for (var px = 0; px < w; px++)
-            {
-                if (!mask[py * w + px]) continue;
-
-                var color = baseColor;
-                if (highlight.HasValue || shadow.HasValue)
-                {
-                    var topLeftExposed = IsDirectionExposed(mask, w, h, px, py, -1, 0)
-                        || IsDirectionExposed(mask, w, h, px, py, 0, -1);
-                    var bottomRightExposed = IsDirectionExposed(mask, w, h, px, py, 1, 0)
-                        || IsDirectionExposed(mask, w, h, px, py, 0, 1);
-
-                    if (bottomRightExposed && !topLeftExposed && shadow.HasValue)
-                    {
-                        color = shadow.Value;
-                    }
-                    else if (topLeftExposed && !bottomRightExposed && highlight.HasValue)
-                    {
-                        color = highlight.Value;
-                    }
-                }
-
-                _buffer.SetPixel(px, py, color);
-            }
-        }
+        return mask;
     }
+
+    RgbaColor ResolveShadeColor(
+        bool[] mask,
+        int w,
+        int h,
+        int px,
+        int py,
+        RgbaColor baseColor,
+        RgbaColor? highlight,
+        RgbaColor? shadow)
+    {
+        if (!highlight.HasValue && !shadow.HasValue)
+        {
+            return baseColor;
+        }
+
+        var topLeftExposed = IsAnyDirectionExposed(mask, w, h, px, py, -1, 0, 0, -1);
+        var bottomRightExposed = IsAnyDirectionExposed(mask, w, h, px, py, 1, 0, 0, 1);
+
+        if (bottomRightExposed && !topLeftExposed)
+        {
+            return shadow ?? baseColor;
+        }
+
+        if (topLeftExposed && !bottomRightExposed)
+        {
+            return highlight ?? baseColor;
+        }
+
+        return baseColor;
+    }
+
+    bool IsAnyDirectionExposed(bool[] mask, int w, int h, int px, int py, int dx1, int dy1, int dx2, int dy2) =>
+        IsDirectionExposed(mask, w, h, px, py, dx1, dy1) || IsDirectionExposed(mask, w, h, px, py, dx2, dy2);
 
     public PixelBuffer Render(bool addOutline = true, RgbaColor? outlineColor = null)
     {

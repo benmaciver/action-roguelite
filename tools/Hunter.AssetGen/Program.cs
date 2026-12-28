@@ -27,63 +27,87 @@ public static class Program
         };
     }
 
+    sealed class OptionAccumulator
+    {
+        public float? ScaleOverride;
+        public string? OutDir;
+        public string? RecipePath;
+        public int Port = 5173;
+    }
+
     public static bool TryParseOptions(string[] args, bool allowPort, out CliOptions options)
     {
-        float? scaleOverride = null;
-        string? outDir = null;
-        string? recipePath = null;
-        var port = 5173;
-
+        var state = new OptionAccumulator();
         for (var i = 1; i < args.Length; i++)
         {
-            switch (args[i])
+            if (!ApplyOption(args, ref i, allowPort, state))
             {
-                case "--scale":
-                    if (i + 1 >= args.Length || !float.TryParse(args[++i], CultureInfo.InvariantCulture, out var parsedScale) || parsedScale <= 0f)
-                    {
-                        Console.Error.WriteLine("Invalid or missing value for --scale.");
-                        options = default!;
-                        return false;
-                    }
-                    scaleOverride = parsedScale;
-                    break;
-                case "--out":
-                    if (i + 1 >= args.Length)
-                    {
-                        Console.Error.WriteLine("Missing value for --out.");
-                        options = default!;
-                        return false;
-                    }
-                    outDir = args[++i];
-                    break;
-                case "--recipe":
-                    if (i + 1 >= args.Length)
-                    {
-                        Console.Error.WriteLine("Missing value for --recipe.");
-                        options = default!;
-                        return false;
-                    }
-                    recipePath = args[++i];
-                    break;
-                case "--port" when allowPort:
-                    if (i + 1 >= args.Length || !int.TryParse(args[++i], CultureInfo.InvariantCulture, out var parsedPort) || parsedPort < 0 || parsedPort > 65535)
-                    {
-                        Console.Error.WriteLine("Invalid or missing value for --port.");
-                        options = default!;
-                        return false;
-                    }
-                    port = parsedPort;
-                    break;
-                default:
-                    Console.Error.WriteLine($"Unknown option '{args[i]}'.");
-                    PrintUsage();
-                    options = default!;
-                    return false;
+                options = default!;
+                return false;
             }
         }
 
-        options = new CliOptions(scaleOverride, outDir, recipePath, port);
+        options = new CliOptions(state.ScaleOverride, state.OutDir, state.RecipePath, state.Port);
         return true;
+    }
+
+    static bool ApplyOption(string[] args, ref int index, bool allowPort, OptionAccumulator state)
+    {
+        var flag = args[index];
+        return flag switch
+        {
+            "--scale" => TryParseScale(args, ref index, out state.ScaleOverride),
+            "--out" => TryConsumeValue(args, ref index, "--out", out state.OutDir),
+            "--recipe" => TryConsumeValue(args, ref index, "--recipe", out state.RecipePath),
+            "--port" when allowPort => TryParsePort(args, ref index, out state.Port),
+            _ => UnknownOption(flag)
+        };
+    }
+
+    static bool TryConsumeValue(string[] args, ref int index, string optionName, out string? value)
+    {
+        if (index + 1 >= args.Length)
+        {
+            Console.Error.WriteLine($"Missing value for {optionName}.");
+            value = null;
+            return false;
+        }
+
+        value = args[++index];
+        return true;
+    }
+
+    static bool TryParseScale(string[] args, ref int index, out float? scaleOverride)
+    {
+        if (index + 1 >= args.Length || !float.TryParse(args[++index], CultureInfo.InvariantCulture, out var parsed) || parsed <= 0f)
+        {
+            Console.Error.WriteLine("Invalid or missing value for --scale.");
+            scaleOverride = null;
+            return false;
+        }
+
+        scaleOverride = parsed;
+        return true;
+    }
+
+    static bool TryParsePort(string[] args, ref int index, out int port)
+    {
+        if (index + 1 >= args.Length || !int.TryParse(args[++index], CultureInfo.InvariantCulture, out var parsed) || parsed < 0 || parsed > 65535)
+        {
+            Console.Error.WriteLine("Invalid or missing value for --port.");
+            port = 0;
+            return false;
+        }
+
+        port = parsed;
+        return true;
+    }
+
+    static bool UnknownOption(string flag)
+    {
+        Console.Error.WriteLine($"Unknown option '{flag}'.");
+        PrintUsage();
+        return false;
     }
 
     static int UnknownCommand(string command)
