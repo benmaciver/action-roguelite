@@ -6,9 +6,9 @@
 
 **Blocked by:** 01: Standalone asset generator and export pipeline
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `export` produces distinct sprites, `pivot`, and `muzzlePoint` metadata for `Pulse Rifle` (~`38x14` wu), `Shotgun` (~`44x14` wu), `Railgun` (~`50x16` wu), and `Grenade Launcher` (~`36x16` wu).
-- [ ] Each **Weapon** uses the primary-black military palette (`#242934` / `#13161d` with `#5b677a` steel highlights) and signature visual details (optic glint, underbarrel tube/ribbed forend, twin rails/magenta coil slit, 6-shot rotary drum).
-- [ ] Baked yellow `Directional Starburst` muzzle flash frames (`#fffbe0`, `#ffd43b`, `#ff8c1a`) are included in the packed sprite sheet and metadata.
-- [ ] Automated tests verify all four `WeaponKind` entries, `pivot` and `muzzlePoint` metadata, and muzzle flash frames.
+- [x] `export` produces distinct sprites, `pivot`, and `muzzlePoint` metadata for `Pulse Rifle` (~`38x14` wu), `Shotgun` (~`44x14` wu), `Railgun` (~`50x16` wu), and `Grenade Launcher` (~`36x16` wu).
+- [x] Each **Weapon** uses the primary-black military palette (`#242934` / `#13161d` with `#5b677a` steel highlights) and signature visual details (optic glint, underbarrel tube/ribbed forend, twin rails/magenta coil slit, 6-shot rotary drum).
+- [x] Baked yellow `Directional Starburst` muzzle flash frames (`#fffbe0`, `#ffd43b`, `#ff8c1a`) are included in the packed sprite sheet and metadata.
+- [x] Automated tests verify all four `WeaponKind` entries, `pivot` and `muzzlePoint` metadata, and muzzle flash frames.
