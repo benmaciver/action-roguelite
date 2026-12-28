@@ -6,9 +6,9 @@
 
 **Blocked by:** 01: Standalone asset generator and export pipeline
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `preview` subcommand starts a local HTTP server (respecting optional `--scale` flag) and serves an interactive HTML viewer.
-- [ ] Viewer watches the recipe parameter file and automatically reloads rendered sprites when saved.
-- [ ] Viewer exposes controls for zoom, pixel grid overlay, background toggle, pose selector (`idle`, `run`, `jump`, `fall`), and 360-degree **Weapon** aim slider.
-- [ ] Automated tests cover the preview endpoint/rendering contract without requiring a live browser.
+- [x] `preview` subcommand starts a local HTTP server (respecting optional `--scale` flag) and serves an interactive HTML viewer.
+- [x] Viewer watches the recipe parameter file and automatically reloads rendered sprites when saved.
+- [x] Viewer exposes controls for zoom, pixel grid overlay, background toggle, pose selector (`idle`, `run`, `jump`, `fall`), and 360-degree **Weapon** aim slider.
+- [x] Automated tests cover the preview endpoint/rendering contract without requiring a live browser.
