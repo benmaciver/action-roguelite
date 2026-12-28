@@ -14,11 +14,10 @@ A ready-to-build spec for procedural pixel-art generation, parameter-based refin
 - [Hunter sprite structure and articulation](02-hunter-sprite-structure.md): Pre-rendered full-body frames (`idle`, `run`, `jump`, `fall`) mirrored by `Facing`, plus one aiming arm and four **Weapon** sprites rotated continuously by `AimAngle`.
 - [Pixel density and silhouette proportions](03-pixel-density-and-proportions.md): Adjustable `worldUnitsPerPixel` scale (default `2`, i.e. `20x40` px for `40x80` world units) on a `48x84` world-unit padded frame, with distinct `32`–`48` world-unit **Weapon** sizes and per-**Weapon** pivots.
 - [Parameterized refinement and preview workflow](04-refinement-workflow.md): `recipes.json` holds tunable parameters (`worldUnitsPerPixel`, `palette`, `hunter`, `weapons`) for C# shape builders, with `preview` (local HTTP auto-reload HTML viewer) and `export` (writes packed PNG + JSON to `src/Hunter.Game/Assets/`) CLI subcommands.
+- [Color palette and weapon silhouettes](05-palette-and-weapon-identity.md): Action-hero **Hunter** (`Commando Bandana`: olive vest, red headband, dark shades, 1px `#090b10` outline), primary-black military **Weapon**s (including a long `~44x14` wu pump-action `Shotgun`), and red hit flash.
 
 ## Not yet specified
 
-- **Flow** and combat feedback visuals: how **Flow** aura/trail, hit flash, invulnerability blink, muzzle flash, and recoil integrate with the new sprites.
-- `Hunter.Game` asset loading and renderer integration: how baked sprites load and map onto `HunterPose` and `WeaponKind`.
 - Final implementation spec: assembling all resolved decisions into the target spec in `.cursor/specs/`.
 
 ## Out of scope
