@@ -1,8 +1,8 @@
 namespace Hunter.Sim;
 
 /// <summary>
-/// Headless reachability check that drives <see cref="SimulationWorld"/> with real movement rules
-/// to prove a chunk or room can be traversed from its left anchor to its right anchor.
+/// Headless reachability check that drives <see cref="HunterMovement"/> against a shared
+/// <see cref="Collision"/> instance to prove a chunk or room can be traversed from its left anchor to its right anchor.
 /// </summary>
 public static class ChunkReachability
 {
@@ -23,27 +23,33 @@ public static class ChunkReachability
     };
 
     readonly record struct StateKey(int Col, int Row, bool Grounded, bool CanDoubleJump, int VxDir);
+    readonly record struct SearchNode(HunterMovement Movement, HunterState Hunter);
 
     public static bool IsReachable(TileMap map, int anchorRow, int startCol = 1, int? targetCol = null)
     {
         var goalCol = targetCol ?? (map.Width - 2);
-        var spawn = ((startCol + 0.5f) * T, anchorRow * (float)T);
+        var spawnX = (startCol + 0.5f) * T;
+        var spawnY = anchorRow * (float)T;
         var goalX = (goalCol + 0.5f) * T;
         var goalMaxY = anchorRow * (float)T + 2f;
+        var pitY = (map.Height + 1) * T;
 
-        var startWorld = new SimulationWorld(map, spawn);
+        var collision = new Collision(map);
+        var startMovement = new HunterMovement();
+        var startHunter = new HunterState { X = spawnX, Y = spawnY, PrevX = spawnX, PrevY = spawnY };
         // Settle onto anchor floor
         for (var i = 0; i < 4; i++)
-            startWorld.Tick(default);
+            startMovement.Step(startHunter, default, collision, 0, 0);
 
-        if (!startWorld.Hunter.Grounded)
+        if (!startHunter.Grounded)
             return false;
 
         var visited = new HashSet<StateKey>();
-        var queue = new PriorityQueue<SimulationWorld, float>();
+        var queue = new PriorityQueue<SearchNode, float>();
+        var startNode = new SearchNode(startMovement, startHunter);
 
-        visited.Add(KeyOf(startWorld));
-        queue.Enqueue(startWorld, Priority(startWorld, goalX));
+        visited.Add(KeyOf(startHunter));
+        queue.Enqueue(startNode, Priority(startHunter, goalX));
 
         var expanded = 0;
         while (queue.Count > 0 && expanded < MaxVisitedStates)
@@ -53,50 +59,54 @@ public static class ChunkReachability
 
             foreach (var action in Actions)
             {
-                var next = current.CloneForReachability();
+                var nextMovement = current.Movement.Clone();
+                var nextHunter = current.Hunter.Clone();
                 var hitPit = false;
 
                 for (var t = 0; t < MacroTicks; t++)
                 {
                     var jumpHeld = t == 0 ? action.JumpFirstTick : action.HoldJump;
-                    next.Tick(new InputSnapshot
-                    {
-                        MoveX = action.MoveX,
-                        JumpHeld = jumpHeld,
-                        Down = action.Down && t == 0,
-                    });
+                    nextMovement.Step(
+                        nextHunter,
+                        new InputSnapshot
+                        {
+                            MoveX = action.MoveX,
+                            JumpHeld = jumpHeld,
+                            Down = action.Down && t == 0,
+                        },
+                        collision,
+                        doubleJumpHeightStacks: 0,
+                        wallKickResetStacks: 0);
 
-                    // Pit fall deals damage and teleports back to _safe; reject that path.
-                    if (next.Hunter.Shield < Tuning.MaxShield || next.Hunter.Health < Tuning.MaxHealth)
+                    if (nextHunter.Y > pitY)
                     {
                         hitPit = true;
                         break;
                     }
 
-                    if (next.Hunter.X >= goalX && next.Hunter.Grounded && next.Hunter.Y <= goalMaxY)
+                    if (nextHunter.X >= goalX && nextHunter.Grounded && nextHunter.Y <= goalMaxY)
                         return true;
                 }
 
                 if (hitPit) continue;
 
-                var key = KeyOf(next);
+                var key = KeyOf(nextHunter);
                 if (visited.Add(key))
-                    queue.Enqueue(next, Priority(next, goalX));
+                    queue.Enqueue(new SearchNode(nextMovement, nextHunter), Priority(nextHunter, goalX));
             }
         }
 
         return false;
     }
 
-    static StateKey KeyOf(SimulationWorld w)
+    static StateKey KeyOf(HunterState h)
     {
-        var h = w.Hunter;
         var col = (int)Math.Floor(h.X / T);
         var row = (int)Math.Floor((h.Y - 1f) / T);
         var vxDir = h.VX > 40 ? 1 : (h.VX < -40 ? -1 : 0);
         return new StateKey(col, row, h.Grounded, h.CanDoubleJump, vxDir);
     }
 
-    static float Priority(SimulationWorld w, float goalX) =>
-        Math.Max(0f, goalX - w.Hunter.X) / T;
+    static float Priority(HunterState h, float goalX) =>
+        Math.Max(0f, goalX - h.X) / T;
 }

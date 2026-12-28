@@ -17,7 +17,7 @@ public readonly record struct WeaponSlotState(
     bool Unlocked,
     bool Equipped);
 
-/// <summary>Base stats, display name, and modifier mapping for one <see cref="WeaponKind"/>.</summary>
+/// <summary>Base stats, simulation traits, display name, and modifier mapping for one <see cref="WeaponKind"/>.</summary>
 public readonly record struct WeaponSpec(
     string Name,
     int FireInterval,
@@ -25,7 +25,18 @@ public readonly record struct WeaponSpec(
     float Damage,
     ModifierKind DamageModifier,
     ModifierKind FireRateModifier,
-    ModifierKind ProjectileSpeedModifier);
+    ModifierKind ProjectileSpeedModifier,
+    int PelletCount = 1,
+    float SpreadRad = 0f,
+    float ProjectileGravity = 0f,
+    bool CollidesWithOneWayPlatforms = false,
+    bool Piercing = false,
+    float BlastRadius = 0f,
+    float BlastVisualRadius = 0f,
+    int BlastVisualTicks = 0,
+    ModifierKind? UnlockModifier = null,
+    string ModifierTitlePrefix = "",
+    string ModifierDescriptionPrefix = "");
 
 /// <summary>Weapon slot order, display names, base stats, and modifier mappings.</summary>
 public static class WeaponCatalog
@@ -41,13 +52,24 @@ public static class WeaponCatalog
     static readonly WeaponSpec[] Specs =
     {
         new("Pulse Rifle", Tuning.PulseFireInterval, Tuning.PulseSpeed, Tuning.PulseDamage,
-            ModifierKind.PulseRifleDamage, ModifierKind.PulseRifleFireRate, ModifierKind.PulseRifleProjectileSpeed),
+            ModifierKind.PulseRifleDamage, ModifierKind.PulseRifleFireRate, ModifierKind.PulseRifleProjectileSpeed,
+            ModifierTitlePrefix: "PULSE", ModifierDescriptionPrefix: "PULSE RIFLE"),
         new("Shotgun", Tuning.ShotgunFireInterval, Tuning.ShotgunPelletSpeed, Tuning.ShotgunPelletDamage,
-            ModifierKind.ShotgunDamage, ModifierKind.ShotgunFireRate, ModifierKind.ShotgunProjectileSpeed),
+            ModifierKind.ShotgunDamage, ModifierKind.ShotgunFireRate, ModifierKind.ShotgunProjectileSpeed,
+            PelletCount: Tuning.ShotgunPelletCount, SpreadRad: Tuning.ShotgunSpreadRad,
+            UnlockModifier: ModifierKind.UnlockShotgun,
+            ModifierTitlePrefix: "SHOTGUN", ModifierDescriptionPrefix: "SHOTGUN"),
         new("Railgun", Tuning.RailgunFireInterval, Tuning.RailgunSpeed, Tuning.RailgunDamage,
-            ModifierKind.RailgunDamage, ModifierKind.RailgunFireRate, ModifierKind.RailgunProjectileSpeed),
+            ModifierKind.RailgunDamage, ModifierKind.RailgunFireRate, ModifierKind.RailgunProjectileSpeed,
+            Piercing: true,
+            UnlockModifier: ModifierKind.UnlockRailgun,
+            ModifierTitlePrefix: "RAILGUN", ModifierDescriptionPrefix: "RAILGUN"),
         new("Grenade Launcher", Tuning.GrenadeFireInterval, Tuning.GrenadeSpeed, Tuning.GrenadeDamage,
-            ModifierKind.GrenadeLauncherDamage, ModifierKind.GrenadeLauncherFireRate, ModifierKind.GrenadeLauncherProjectileSpeed),
+            ModifierKind.GrenadeLauncherDamage, ModifierKind.GrenadeLauncherFireRate, ModifierKind.GrenadeLauncherProjectileSpeed,
+            ProjectileGravity: Tuning.GrenadeGravity, CollidesWithOneWayPlatforms: true,
+            BlastRadius: Tuning.GrenadeBlastRadius, BlastVisualRadius: Tuning.GrenadeBlastVisualRadius, BlastVisualTicks: Tuning.GrenadeBlastVisualTicks,
+            UnlockModifier: ModifierKind.UnlockGrenadeLauncher,
+            ModifierTitlePrefix: "GRENADE", ModifierDescriptionPrefix: "LAUNCHER"),
     };
 
     public static WeaponSpec GetSpec(WeaponKind kind)

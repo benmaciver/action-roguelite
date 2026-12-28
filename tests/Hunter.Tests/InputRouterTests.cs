@@ -5,19 +5,22 @@ namespace Hunter.Tests;
 public class InputRouterTests
 {
     [Fact]
-    public void Defaults_to_keyboard_mouse_and_uses_mouse_delta()
+    public void Defaults_to_keyboard_mouse_and_uses_mouse_world_delta()
     {
         var router = new InputRouter();
         Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
 
-        var (ax, ay) = router.Update(
-            kbMouseActive: true, gamepadActive: false,
-            mouseDeltaX: 250f, mouseDeltaY: -100f,
-            stickAimX: 0f, stickAimY: 0f);
+        var snap = router.Update(new RawGameplayInput
+        {
+            MouseFireHeld = true,
+            MouseWorldDeltaX = 250f,
+            MouseWorldDeltaY = -100f,
+        });
 
         Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
-        Assert.Equal(250f, ax, 2);
-        Assert.Equal(-100f, ay, 2);
+        Assert.True(snap.Fire);
+        Assert.Equal(250f, snap.AimX, 2);
+        Assert.Equal(-100f, snap.AimY, 2);
     }
 
     [Fact]
@@ -25,11 +28,39 @@ public class InputRouterTests
     {
         var router = new InputRouter();
 
-        router.Update(kbMouseActive: false, gamepadActive: true, 0f, 0f, 1f, 0f);
+        router.Update(new RawGameplayInput { PadRightStickX = 1f });
         Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
 
-        router.Update(kbMouseActive: true, gamepadActive: false, 100f, 50f, 0f, 0f);
+        router.Update(new RawGameplayInput
+        {
+            KbMoveX = 1f,
+            MouseWorldDeltaX = 100f,
+            MouseWorldDeltaY = 50f,
+        });
         Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+    }
+
+    [Fact]
+    public void Keyboard_mouse_wins_when_both_devices_are_active_on_same_tick()
+    {
+        var router = new InputRouter();
+
+        router.Update(new RawGameplayInput { PadRightStickX = 1f });
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        var snap = router.Update(new RawGameplayInput
+        {
+            KbJumpHeld = true,
+            PadJumpHeld = true,
+            MouseWorldDeltaX = 40f,
+            MouseWorldDeltaY = -20f,
+            PadRightStickX = 0f,
+            PadRightStickY = 1f,
+        });
+
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+        Assert.Equal(40f, snap.AimX, 2);
+        Assert.Equal(-20f, snap.AimY, 2);
     }
 
     [Fact]
@@ -38,32 +69,23 @@ public class InputRouterTests
         var router = new InputRouter(ringRadius: 140f);
 
         // Aim straight down (+Y in world space)
-        var (ax1, ay1) = router.Update(
-            kbMouseActive: false, gamepadActive: true,
-            mouseDeltaX: 0f, mouseDeltaY: 0f,
-            stickAimX: 0f, stickAimY: 0.9f);
+        var snap1 = router.Update(new RawGameplayInput { PadRightStickY = 0.9f });
 
-        Assert.Equal(0f, ax1, 1);
-        Assert.Equal(140f, ay1, 1);
+        Assert.Equal(0f, snap1.AimX, 1);
+        Assert.Equal(140f, snap1.AimY, 1);
 
         // Release stick (inside deadzone) -> retains last angle on ring
-        var (ax2, ay2) = router.Update(
-            kbMouseActive: false, gamepadActive: false,
-            mouseDeltaX: 0f, mouseDeltaY: 0f,
-            stickAimX: 0.05f, stickAimY: 0.05f);
+        var snap2 = router.Update(new RawGameplayInput { PadRightStickX = 0.05f, PadRightStickY = 0.05f });
 
-        Assert.Equal(0f, ax2, 1);
-        Assert.Equal(140f, ay2, 1);
+        Assert.Equal(0f, snap2.AimX, 1);
+        Assert.Equal(140f, snap2.AimY, 1);
     }
 
     [Fact]
     public void Idle_frame_with_no_active_input_keeps_keyboard_mouse_active()
     {
         var router = new InputRouter();
-        router.Update(
-            kbMouseActive: false, gamepadActive: false,
-            mouseDeltaX: 0f, mouseDeltaY: 0f,
-            stickAimX: 0f, stickAimY: 0f);
+        router.Update(new RawGameplayInput());
 
         Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
     }
@@ -72,20 +94,114 @@ public class InputRouterTests
     public void Stick_exactly_at_deadzone_boundary_updates_gamepad_aim_angle()
     {
         var router = new InputRouter(ringRadius: 140f);
-        var (ax0, ay0) = router.Update(
-            kbMouseActive: false, gamepadActive: true,
-            mouseDeltaX: 0f, mouseDeltaY: 0f,
-            stickAimX: 1f, stickAimY: 0f);
+        var snap0 = router.Update(new RawGameplayInput { PadRightStickX = 1f });
 
-        Assert.Equal(140f, ax0, 1);
-        Assert.Equal(0f, ay0, 1);
+        Assert.Equal(140f, snap0.AimX, 1);
+        Assert.Equal(0f, snap0.AimY, 1);
 
-        var (ax, ay) = router.Update(
-            kbMouseActive: false, gamepadActive: true,
-            mouseDeltaX: 0f, mouseDeltaY: 0f,
-            stickAimX: 0f, stickAimY: InputRouter.StickDeadzone);
+        var snap1 = router.Update(new RawGameplayInput { PadRightStickY = InputRouter.StickDeadzone });
 
-        Assert.Equal(0f, ax, 1);
-        Assert.Equal(140f, ay, 1);
+        Assert.Equal(0f, snap1.AimX, 1);
+        Assert.Equal(140f, snap1.AimY, 1);
+    }
+
+    [Fact]
+    public void Left_stick_deadzone_ignores_small_deflection_and_clamps_combined_move_axis()
+    {
+        var router = new InputRouter();
+
+        var deadzoneSnap = router.Update(new RawGameplayInput { PadLeftStickX = InputRouter.StickDeadzone - 0.05f });
+        Assert.Equal(0f, deadzoneSnap.MoveX);
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+
+        var activeSnap = router.Update(new RawGameplayInput { PadLeftStickX = InputRouter.StickDeadzone });
+        Assert.Equal(InputRouter.StickDeadzone, activeSnap.MoveX, 3);
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        var clampedSnap = router.Update(new RawGameplayInput
+        {
+            KbMoveX = 1f,
+            PadLeftStickX = 0.8f,
+            PadDpadRight = true,
+        });
+        Assert.Equal(1f, clampedSnap.MoveX);
+    }
+
+    [Fact]
+    public void Left_stick_down_and_right_trigger_thresholds_drive_actions_and_gamepad_activity()
+    {
+        var router = new InputRouter();
+
+        var belowThresholds = router.Update(new RawGameplayInput
+        {
+            PadLeftStickY = InputRouter.DownStickThreshold,
+            PadRightTrigger = InputRouter.TriggerThreshold,
+        });
+        Assert.False(belowThresholds.Down);
+        Assert.False(belowThresholds.Fire);
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+
+        var aboveThresholds = router.Update(new RawGameplayInput
+        {
+            PadLeftStickY = InputRouter.DownStickThreshold + 0.01f,
+            PadRightTrigger = InputRouter.TriggerThreshold + 0.01f,
+        });
+        Assert.True(aboveThresholds.Down);
+        Assert.True(aboveThresholds.Fire);
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+    }
+
+    [Fact]
+    public void Mouse_screen_move_and_scroll_wheel_deltas_ignore_initial_sample_and_switch_device()
+    {
+        var router = new InputRouter();
+
+        // First sample establishes baseline mouse position and scroll wheel without triggering mouseMoved/scroll
+        var first = router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 500,
+            MouseScreenY = 300,
+            MouseScrollWheel = 120,
+            PadRightStickX = 1f,
+        });
+        Assert.Equal(0, first.WeaponScrollDelta);
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        // Moving mouse on screen switches back to KeyboardMouse
+        var moved = router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 504,
+            MouseScreenY = 300,
+            MouseScrollWheel = 120,
+        });
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+        Assert.Equal(0, moved.WeaponScrollDelta);
+
+        // Switch to gamepad, then scroll wheel down (negative delta -> +1 next weapon)
+        router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 504,
+            MouseScreenY = 300,
+            MouseScrollWheel = 120,
+            PadRightStickX = 1f,
+        });
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        var scrollDown = router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 504,
+            MouseScreenY = 300,
+            MouseScrollWheel = 0,
+        });
+        Assert.Equal(1, scrollDown.WeaponScrollDelta);
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+
+        var scrollUp = router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 504,
+            MouseScreenY = 300,
+            MouseScrollWheel = 120,
+        });
+        Assert.Equal(-1, scrollUp.WeaponScrollDelta);
     }
 }

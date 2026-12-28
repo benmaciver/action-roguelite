@@ -19,4 +19,20 @@ public sealed class HunterState
     public float Flow { get; internal set; }
     /// <summary>True when Flow is at 100%.</summary>
     public bool IsMaxFlow => Flow >= Tuning.MaxFlow;
+
+    internal HunterState Clone() => new()
+    {
+        X = X,
+        Y = Y,
+        PrevX = PrevX,
+        PrevY = PrevY,
+        VX = VX,
+        VY = VY,
+        Grounded = Grounded,
+        CanDoubleJump = CanDoubleJump,
+        Shield = Shield,
+        Health = Health,
+        Invulnerable = Invulnerable,
+        Flow = Flow,
+    };
 }

@@ -195,11 +195,11 @@ public sealed class Projectiles
     {
         proj.PrevX = proj.X;
         proj.PrevY = proj.Y;
-        var isGrenade = proj.WeaponKind == WeaponKind.GrenadeLauncher;
-        if (isGrenade)
-            proj.VY += Tuning.GrenadeGravity * Tuning.Dt;
+        var spec = proj.Spec;
+        if (spec.ProjectileGravity != 0f)
+            proj.VY += spec.ProjectileGravity * Tuning.Dt;
         var segment = new Segment(proj.X, proj.Y, proj.X + proj.VX * Tuning.Dt, proj.Y + proj.VY * Tuning.Dt);
-        var hitSolid = Geometry2D.SegmentHitsTile(map, segment, includeOneWay: isGrenade, out var hitX, out var hitY);
+        var hitSolid = Geometry2D.SegmentHitsTile(map, segment, includeOneWay: spec.CollidesWithOneWayPlatforms, out var hitX, out var hitY);
         var segLen = segment.Length;
         var maxT = hitSolid && segLen > 0.0001f
             ? MathF.Sqrt((hitX - proj.X) * (hitX - proj.X) + (hitY - proj.Y) * (hitY - proj.Y)) / segLen
@@ -240,11 +240,8 @@ public sealed class Projectiles
         ref List<EnemyHitOutcome>? outcomes)
     {
         var (hitX, hitY) = step.Segment.PointAt(hitT);
-        if (proj.WeaponKind == WeaponKind.GrenadeLauncher)
-        {
-            DetonateGrenade(proj, enemies, hitX, hitY, ref outcomes);
+        if (TryDetonateBlast(proj, enemies, hitX, hitY, ref outcomes))
             return;
-        }
 
         proj.X = hitX;
         proj.Y = hitY;
@@ -258,15 +255,26 @@ public sealed class Projectiles
         IReadOnlyList<Enemy> enemies,
         ref List<EnemyHitOutcome>? outcomes)
     {
-        if (proj.WeaponKind == WeaponKind.GrenadeLauncher)
-        {
-            DetonateGrenade(proj, enemies, step.HitX, step.HitY, ref outcomes);
+        if (TryDetonateBlast(proj, enemies, step.HitX, step.HitY, ref outcomes))
             return;
-        }
 
         proj.X = step.HitX;
         proj.Y = step.HitY;
         proj.Active = false;
+    }
+
+    bool TryDetonateBlast(
+        Projectile proj,
+        IReadOnlyList<Enemy> enemies,
+        float detX,
+        float detY,
+        ref List<EnemyHitOutcome>? outcomes)
+    {
+        if (proj.Spec.BlastRadius <= 0f)
+            return false;
+
+        DetonateBlast(proj, enemies, detX, detY, ref outcomes);
+        return true;
     }
 
     static void ApplyEnemyHit(Projectile proj, Enemy hitEnemy, ref List<EnemyHitOutcome>? outcomes)
@@ -277,24 +285,25 @@ public sealed class Projectiles
         DamageEnemy(hitEnemy, proj.Damage, dirX, dirY, proj.X, proj.Y, ref outcomes);
     }
 
-    void DetonateGrenade(
+    void DetonateBlast(
         Projectile proj,
         IReadOnlyList<Enemy> enemies,
         float detX,
         float detY,
         ref List<EnemyHitOutcome>? outcomes)
     {
+        var spec = proj.Spec;
         proj.X = detX;
         proj.Y = detY;
         proj.Active = false;
         _blastEffects.Add(new BlastEffect(
             detX,
             detY,
-            Tuning.GrenadeBlastVisualRadius,
-            Tuning.GrenadeBlastVisualTicks,
-            Tuning.GrenadeBlastVisualTicks));
+            spec.BlastVisualRadius,
+            spec.BlastVisualTicks,
+            spec.BlastVisualTicks));
 
-        var radiusSq = Tuning.GrenadeBlastRadius * Tuning.GrenadeBlastRadius;
+        var radiusSq = spec.BlastRadius * spec.BlastRadius;
         foreach (var enemy in enemies)
         {
             if (!enemy.Alive || !IsWithinBlastRadius(enemy, detX, detY, radiusSq)) continue;

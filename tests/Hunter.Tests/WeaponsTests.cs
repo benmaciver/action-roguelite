@@ -271,4 +271,54 @@ public class WeaponsTests
         Assert.Equal(aimAngle - Tuning.ShotgunSpreadRad / 2f, diagAngles.First(), 0.001f);
         Assert.Equal(aimAngle + Tuning.ShotgunSpreadRad / 2f, diagAngles.Last(), 0.001f);
     }
+
+    [Fact]
+    public void WeaponCatalog_specs_define_all_simulation_traits_and_modifier_metadata()
+    {
+        var pulse = WeaponCatalog.GetSpec(WeaponKind.PulseRifle);
+        Assert.Equal(1, pulse.PelletCount);
+        Assert.Equal(0f, pulse.SpreadRad);
+        Assert.Equal(0f, pulse.ProjectileGravity);
+        Assert.False(pulse.CollidesWithOneWayPlatforms);
+        Assert.False(pulse.Piercing);
+        Assert.Equal(0f, pulse.BlastRadius);
+        Assert.Null(pulse.UnlockModifier);
+        Assert.Equal("PULSE", pulse.ModifierTitlePrefix);
+        Assert.Equal("PULSE RIFLE", pulse.ModifierDescriptionPrefix);
+
+        var shotgun = WeaponCatalog.GetSpec(WeaponKind.Shotgun);
+        Assert.Equal(Tuning.ShotgunPelletCount, shotgun.PelletCount);
+        Assert.Equal(Tuning.ShotgunSpreadRad, shotgun.SpreadRad);
+        Assert.Equal(0f, shotgun.ProjectileGravity);
+        Assert.False(shotgun.CollidesWithOneWayPlatforms);
+        Assert.False(shotgun.Piercing);
+        Assert.Equal(0f, shotgun.BlastRadius);
+        Assert.Equal(ModifierKind.UnlockShotgun, shotgun.UnlockModifier);
+        Assert.Equal("SHOTGUN", shotgun.ModifierTitlePrefix);
+        Assert.Equal("SHOTGUN", shotgun.ModifierDescriptionPrefix);
+
+        var railgun = WeaponCatalog.GetSpec(WeaponKind.Railgun);
+        Assert.Equal(1, railgun.PelletCount);
+        Assert.Equal(0f, railgun.SpreadRad);
+        Assert.Equal(0f, railgun.ProjectileGravity);
+        Assert.False(railgun.CollidesWithOneWayPlatforms);
+        Assert.True(railgun.Piercing);
+        Assert.Equal(0f, railgun.BlastRadius);
+        Assert.Equal(ModifierKind.UnlockRailgun, railgun.UnlockModifier);
+        Assert.Equal("RAILGUN", railgun.ModifierTitlePrefix);
+        Assert.Equal("RAILGUN", railgun.ModifierDescriptionPrefix);
+
+        var grenade = WeaponCatalog.GetSpec(WeaponKind.GrenadeLauncher);
+        Assert.Equal(1, grenade.PelletCount);
+        Assert.Equal(0f, grenade.SpreadRad);
+        Assert.Equal(Tuning.GrenadeGravity, grenade.ProjectileGravity);
+        Assert.True(grenade.CollidesWithOneWayPlatforms);
+        Assert.False(grenade.Piercing);
+        Assert.Equal(Tuning.GrenadeBlastRadius, grenade.BlastRadius);
+        Assert.Equal(Tuning.GrenadeBlastVisualRadius, grenade.BlastVisualRadius);
+        Assert.Equal(Tuning.GrenadeBlastVisualTicks, grenade.BlastVisualTicks);
+        Assert.Equal(ModifierKind.UnlockGrenadeLauncher, grenade.UnlockModifier);
+        Assert.Equal("GRENADE", grenade.ModifierTitlePrefix);
+        Assert.Equal("LAUNCHER", grenade.ModifierDescriptionPrefix);
+    }
 }

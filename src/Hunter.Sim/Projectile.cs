@@ -15,7 +15,8 @@ public sealed class Projectile
     public float Damage { get; internal set; }
     public WeaponKind WeaponKind { get; internal set; }
 
-    internal bool IsPiercing => WeaponKind == WeaponKind.Railgun;
+    internal WeaponSpec Spec => WeaponCatalog.GetSpec(WeaponKind);
+    internal bool IsPiercing => Spec.Piercing;
     internal void ResetHitEnemies() => _hitEnemies.Clear();
     internal bool HasHit(Enemy enemy) => _hitEnemies.Contains(enemy);
     internal void MarkHit(Enemy enemy) => _hitEnemies.Add(enemy);

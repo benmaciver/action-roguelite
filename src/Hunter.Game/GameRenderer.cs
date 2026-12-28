@@ -50,8 +50,6 @@ internal static partial class GameRenderer
         IReadOnlyList<(float X, float Y)> trail,
         IReadOnlyList<Particle> particles,
         int hitFxTicks,
-        float lastAimX,
-        float lastAimY,
         float stridePhase,
         float alpha)
     {
@@ -68,11 +66,12 @@ internal static partial class GameRenderer
         var interpX = MathHelper.Lerp(hunter.PrevX, hunter.X, alpha);
         var interpY = MathHelper.Lerp(hunter.PrevY, hunter.Y, alpha);
 
+        var (aimX, aimY) = world.Aim;
         DrawHunterTrail(batch, pixel, hunter, trail);
-        DrawHunterBody(batch, pixel, hunter, world.TickCount, hitFxTicks, lastAimX, lastAimY, stridePhase, interpX, interpY);
+        DrawHunterBody(batch, pixel, hunter, world.TickCount, hitFxTicks, aimX, aimY, stridePhase, interpX, interpY);
 
         if (input.ActiveDevice == InputDeviceKind.Gamepad)
-            DrawGamepadReticle(batch, pixel, input.RingRadius, lastAimX, lastAimY, interpX, interpY);
+            DrawGamepadReticle(batch, pixel, input.RingRadius, aimX, aimY, interpX, interpY);
 
         DrawEnemies(batch, pixel, world.Enemies, alpha);
         DrawParticles(batch, pixel, particles);

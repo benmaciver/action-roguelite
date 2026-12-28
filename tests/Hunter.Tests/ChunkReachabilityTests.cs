@@ -315,4 +315,18 @@ public class ChunkReachabilityTests
 
         Assert.False(ChunkReachability.IsReachable(map, anchorRow: 16, startCol: 6));
     }
+
+    [Fact]
+    public void Returns_false_when_only_path_dips_below_room_pit_threshold()
+    {
+        // Floor at row 9 (Y=540) in a 10-row map (pit threshold Y=(10+1)*60=660).
+        // Wall at col 4 blocks rows 0..9 (down to Y=600), so dipping under it exceeds pitY
+        // and must be rejected even though double-jump could otherwise recover to row 9.
+        var map = new TileMap(12, 10);
+        for (var c = 0; c <= 2; c++) map[c, 9] = Tile.Solid;
+        for (var r = 0; r <= 9; r++) map[4, r] = Tile.Solid;
+        for (var c = 7; c < 12; c++) map[c, 9] = Tile.Solid;
+
+        Assert.False(ChunkReachability.IsReachable(map, anchorRow: 9, startCol: 1));
+    }
 }

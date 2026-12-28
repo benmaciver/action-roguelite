@@ -35,4 +35,46 @@ public class AimTests
         w.Tick(Idle);
         Assert.Equal(-1, w.Aim.X, 0.001);
     }
+
+    [Fact]
+    public void SimulationWorld_Aim_defaults_right_and_stays_consistent_across_router_device_switches()
+    {
+        var w = Build(Open);
+        var router = new InputRouter();
+
+        Assert.Equal(1f, w.Aim.X, 0.001);
+        Assert.Equal(0f, w.Aim.Y, 0.001);
+
+        // Aim up-left with mouse
+        w.Tick(router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 100,
+            MouseScreenY = 100,
+            MouseWorldDeltaX = -30f,
+            MouseWorldDeltaY = -40f,
+        }));
+        Assert.Equal(-0.6f, w.Aim.X, 0.001);
+        Assert.Equal(-0.8f, w.Aim.Y, 0.001);
+
+        // Switch to gamepad aiming straight down
+        w.Tick(router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 100,
+            MouseScreenY = 100,
+            PadRightStickY = 0.8f,
+        }));
+        Assert.Equal(0f, w.Aim.X, 0.001);
+        Assert.Equal(1f, w.Aim.Y, 0.001);
+
+        // Switch back to mouse with zero world delta -> SimulationWorld.Aim retains last aim
+        w.Tick(router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 101,
+            MouseScreenY = 100,
+            MouseWorldDeltaX = 0f,
+            MouseWorldDeltaY = 0f,
+        }));
+        Assert.Equal(0f, w.Aim.X, 0.001);
+        Assert.Equal(1f, w.Aim.Y, 0.001);
+    }
 }

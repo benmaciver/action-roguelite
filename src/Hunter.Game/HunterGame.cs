@@ -28,18 +28,13 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     readonly List<Particle> _particles = new();
     readonly List<(float X, float Y)> _trail = new();
     readonly Random _fxRng = new(1);
-    float _lastAimX = 1f, _lastAimY;
     float _stridePhase;
 
     readonly GameSettings _settings;
     BestRunRecord? _bestRun;
     RunSummary? _endSummary;
     bool _isNewBest;
-    bool _showSettings;
-    SettingsMenuState _settingsMenu = SettingsMenuState.Initial;
-    int _draftIndex;
-    KeyboardState _prevKeys;
-    GamePadState _prevPad;
+    readonly OverlayController _overlay = new();
 
     public HunterGame()
     {
@@ -85,9 +80,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _hitFxTicks = int.MaxValue / 2;
         _endSummary = null;
         _isNewBest = false;
-        _showSettings = false;
-        _settingsMenu = _settingsMenu with { NewRunConfirm = NewRunConfirmState.Closed };
-        _draftIndex = 0;
+        _overlay.ResetForNewRun();
         _accumulator = 0;
 
         _world.HunterHit += () => { _hitFxTicks = 0; _audio.PlayHunterHit(); };
@@ -102,7 +95,6 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
             _audio.PlayEnemyKill();
         };
         _world.ShotFired += (pitch, volume) => _audio.PlayShot(pitch, volume);
-        _world.DraftOpened += _ => _draftIndex = 0;
         _world.RoomTransitioned += _ => OnRoomTransitioned();
         _world.RunEnded += OnRunEnded;
 
@@ -187,21 +179,11 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         GraphicsDevice.PresentationParameters.BackBufferWidth,
         GraphicsDevice.PresentationParameters.BackBufferHeight);
 
-    static bool JustPressed(KeyboardState cur, KeyboardState prev, Keys key) =>
-        cur.IsKeyDown(key) && !prev.IsKeyDown(key);
-
-    static bool JustPressed(GamePadState cur, GamePadState prev, Buttons button) =>
-        cur.IsConnected && cur.IsButtonDown(button) && !prev.IsButtonDown(button);
-
     protected override void Update(GameTime gameTime)
     {
         var keys = Keyboard.GetState();
         var pad = GamePad.GetState(PlayerIndex.One);
-        HandleMenus(keys, pad);
-        _prevKeys = keys;
-        _prevPad = pad;
-
-        if (_showSettings || _world.IsRunOver || _world.IsDraftOpen)
+        if (HandleMenus(keys, pad))
         {
             base.Update(gameTime);
             return;
@@ -224,11 +206,6 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
 
         var snap = _input.Sample(new Vector2(hunter.X, hunter.Y - Tuning.HunterHeight / 2f), View, _camera);
-        if (snap.AimX != 0f || snap.AimY != 0f)
-        {
-            _lastAimX = snap.AimX;
-            _lastAimY = snap.AimY;
-        }
 
         _world.Tick(snap);
         _stridePhase = HunterPose.StepStridePhase(_stridePhase, _world.Hunter.VX, _world.Hunter.Grounded, Tuning.Dt);
@@ -259,13 +236,12 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         GraphicsDevice.Clear(ClearColor);
 
         _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CameraMatrix);
-        GameRenderer.DrawWorld(_batch, _pixel, _world, _input, _trail, _particles, _hitFxTicks, _lastAimX, _lastAimY, _stridePhase, alpha);
+        GameRenderer.DrawWorld(_batch, _pixel, _world, _input, _trail, _particles, _hitFxTicks, _stridePhase, alpha);
         _batch.End();
 
         _batch.Begin(samplerState: SamplerState.PointClamp);
         GameOverlays.DrawHudAndOverlays(
-            _batch, _pixel, _world, _hitFxTicks, _showSettings, _settingsMenu.SelectedIndex,
-            _settingsMenu.NewRunConfirm, _settings, _draftIndex, _endSummary, _bestRun, _isNewBest);
+            _batch, _pixel, _world, _hitFxTicks, _overlay, _settings, _endSummary, _bestRun, _isNewBest);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);
