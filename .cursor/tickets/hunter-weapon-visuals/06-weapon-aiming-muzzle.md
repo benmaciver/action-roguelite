@@ -6,9 +6,9 @@
 
 **Blocked by:** 04: Four Weapon silhouettes and Directional Starburst muzzle flash, 05: Game asset loading and Hunter pose rendering
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `GameRenderer` draws the active `WeaponKind` sprite layered over the aiming arm around `shoulderPivot`, rotated by `AimAngle`.
-- [ ] Equipped **Weapon** flips vertically when `Facing` is negative so it never appears upside down.
-- [ ] `Directional Starburst` muzzle flash renders at the drawn **Weapon**'s rotated `muzzlePoint` during active muzzle flash ticks without changing `Hunter.Sim` `MuzzleDistance` or `ShotRecoil`.
-- [ ] Pure helper math for negative `Facing` weapon flip and rotated `muzzlePoint` calculation is covered by xUnit `[Theory]` tests.
+- [x] `GameRenderer` draws the active `WeaponKind` sprite layered over the aiming arm around `shoulderPivot`, rotated by `AimAngle`.
+- [x] Equipped **Weapon** flips vertically when `Facing` is negative so it never appears upside down.
+- [x] `Directional Starburst` muzzle flash renders at the drawn **Weapon**'s rotated `muzzlePoint` during active muzzle flash ticks without changing `Hunter.Sim` `MuzzleDistance` or `ShotRecoil`.
+- [x] Pure helper math for negative `Facing` weapon flip and rotated `muzzlePoint` calculation is covered by xUnit `[Theory]` tests.
