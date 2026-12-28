@@ -140,11 +140,31 @@ public class PreviewServerTests
     [InlineData("preview", "--port", "not-a-number")]
     [InlineData("preview", "--port", "70000")]
     [InlineData("preview", "--scale", "abc")]
+    [InlineData("preview", "--scale", "0")]
+    [InlineData("preview", "--scale", "-2")]
     [InlineData("preview", "--unknown")]
-    public void Cli_PreviewCommand_RejectsInvalidArguments(params string[] args)
+    [InlineData("export", "--scale", "0")]
+    [InlineData("export", "--scale", "-1")]
+    [InlineData("export", "--port", "5173")]
+    public void Cli_RejectsInvalidArguments(params string[] args)
     {
         var exitCode = Program.Run(args);
         Assert.Equal(1, exitCode);
+    }
+
+    [Fact]
+    public void Cli_PreviewOptions_AcceptsOutAlongsidePortScaleAndRecipe()
+    {
+        var ok = Program.TryParseOptions(
+            ["preview", "--scale", "2", "--out", "/tmp/assets", "--recipe", "custom.json", "--port", "5174"],
+            allowPort: true,
+            out var options);
+
+        Assert.True(ok);
+        Assert.Equal(2f, options.ScaleOverride);
+        Assert.Equal("/tmp/assets", options.OutDir);
+        Assert.Equal("custom.json", options.RecipePath);
+        Assert.Equal(5174, options.Port);
     }
 
     static async Task<VersionPayload> GetVersionAsync(HttpClient client)

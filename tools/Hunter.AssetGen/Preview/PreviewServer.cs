@@ -1,58 +1,23 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Hunter.AssetGen.Export;
 
 namespace Hunter.AssetGen.Preview;
 
 public sealed class PreviewServer : IAsyncDisposable, IDisposable
 {
-    readonly string _recipePath;
-    readonly float? _scaleOverride;
+    readonly RecipeSheetCache _cache;
     readonly HttpListener _listener;
-    readonly FileSystemWatcher? _watcher;
     readonly CancellationTokenSource _cts = new();
     readonly Task _loopTask;
-    readonly object _sync = new();
 
-    BuiltSpriteSheet _currentSheet;
-    long _version = 1;
-    string _lastRecipeHash;
-    string? _lastError;
-    bool _dirty;
-
-    PreviewServer(
-        string recipePath,
-        float? scaleOverride,
-        int port,
-        HttpListener listener,
-        BuiltSpriteSheet initialSheet,
-        string initialHash)
+    PreviewServer(int port, HttpListener listener, RecipeSheetCache cache)
     {
-        _recipePath = recipePath;
-        _scaleOverride = scaleOverride;
         Port = port;
         BaseUri = new Uri($"http://127.0.0.1:{port}/");
         _listener = listener;
-        _currentSheet = initialSheet;
-        _lastRecipeHash = initialHash;
-
-        var dir = Path.GetDirectoryName(recipePath);
-        var file = Path.GetFileName(recipePath);
-        if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
-        {
-            _watcher = new FileSystemWatcher(dir, file)
-            {
-                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName | NotifyFilters.CreationTime,
-                EnableRaisingEvents = true
-            };
-            _watcher.Changed += (_, _) => MarkDirty();
-            _watcher.Created += (_, _) => MarkDirty();
-            _watcher.Renamed += (_, _) => MarkDirty();
-        }
-
+        _cache = cache;
         _loopTask = Task.Run(() => AcceptLoopAsync(_cts.Token));
     }
 
@@ -67,63 +32,22 @@ public sealed class PreviewServer : IAsyncDisposable, IDisposable
             throw new FileNotFoundException("Recipe file not found.", fullRecipePath);
         }
 
-        var initialHash = ComputeFileHash(fullRecipePath);
-        var initialSheet = AssetExporter.BuildSheet(fullRecipePath, scaleOverride);
-
+        var cache = RecipeSheetCache.Create(fullRecipePath, scaleOverride);
         var resolvedPort = port == 0 ? AllocateEphemeralPort() : port;
         var listener = new HttpListener();
         listener.Prefixes.Add($"http://127.0.0.1:{resolvedPort}/");
-        listener.Start();
-
-        return new PreviewServer(fullRecipePath, scaleOverride, resolvedPort, listener, initialSheet, initialHash);
-    }
-
-    void MarkDirty()
-    {
-        lock (_sync)
+        try
         {
-            _dirty = true;
+            listener.Start();
         }
-    }
-
-    void EnsureUpToDate()
-    {
-        lock (_sync)
+        catch
         {
-            string currentHash;
-            try
-            {
-                currentHash = ComputeFileHash(_recipePath);
-            }
-            catch (IOException)
-            {
-                // Transient lock while an editor is saving; retry on next poll.
-                return;
-            }
-
-            if (!_dirty && currentHash == _lastRecipeHash)
-            {
-                return;
-            }
-
-            _dirty = false;
-            if (currentHash == _lastRecipeHash && _lastError is null)
-            {
-                return;
-            }
-
-            try
-            {
-                _currentSheet = AssetExporter.BuildSheet(_recipePath, _scaleOverride);
-                _lastRecipeHash = currentHash;
-                _lastError = null;
-                _version++;
-            }
-            catch (Exception ex) when (ex is IOException or JsonException or ArgumentException)
-            {
-                _lastError = ex.Message;
-            }
+            cache.Dispose();
+            listener.Close();
+            throw;
         }
+
+        return new PreviewServer(resolvedPort, listener, cache);
     }
 
     async Task AcceptLoopAsync(CancellationToken ct)
@@ -168,34 +92,15 @@ public sealed class PreviewServer : IAsyncDisposable, IDisposable
                     break;
 
                 case "/sheet.png":
-                    EnsureUpToDate();
-                    byte[] png;
-                    lock (_sync)
-                    {
-                        png = _currentSheet.PngBytes;
-                    }
-                    WriteBytes(resp, 200, "image/png", png);
+                    WriteBytes(resp, 200, "image/png", _cache.GetPngBytes());
                     break;
 
                 case "/sheet.json":
-                    EnsureUpToDate();
-                    string json;
-                    lock (_sync)
-                    {
-                        json = _currentSheet.MetadataJson;
-                    }
-                    WriteBytes(resp, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
+                    WriteBytes(resp, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(_cache.GetMetadataJson()));
                     break;
 
                 case "/api/version":
-                    EnsureUpToDate();
-                    long version;
-                    string? error;
-                    lock (_sync)
-                    {
-                        version = _version;
-                        error = _lastError;
-                    }
+                    var (version, error) = _cache.GetVersionState();
                     var payload = JsonSerializer.Serialize(new { version, error });
                     WriteBytes(resp, 200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(payload));
                     break;
@@ -224,13 +129,6 @@ public sealed class PreviewServer : IAsyncDisposable, IDisposable
         resp.OutputStream.Close();
     }
 
-    static string ComputeFileHash(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        var hash = SHA256.HashData(stream);
-        return Convert.ToHexString(hash);
-    }
-
     static int AllocateEphemeralPort()
     {
         using var tcp = new TcpListener(IPAddress.Loopback, 0);
@@ -243,7 +141,7 @@ public sealed class PreviewServer : IAsyncDisposable, IDisposable
     public void Dispose()
     {
         _cts.Cancel();
-        _watcher?.Dispose();
+        _cache.Dispose();
         if (_listener.IsListening)
         {
             _listener.Stop();
@@ -263,7 +161,7 @@ public sealed class PreviewServer : IAsyncDisposable, IDisposable
     public async ValueTask DisposeAsync()
     {
         _cts.Cancel();
-        _watcher?.Dispose();
+        _cache.Dispose();
         if (_listener.IsListening)
         {
             _listener.Stop();

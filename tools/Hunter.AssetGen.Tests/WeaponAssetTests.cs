@@ -176,4 +176,16 @@ public class WeaponAssetTests
             if (Directory.Exists(outDir)) Directory.Delete(outDir, recursive: true);
         }
     }
+
+    [Fact]
+    public void BuildWeapon_ThrowsInvalidOperationException_WhenWeaponKindMissing()
+    {
+        var recipe = RecipeConfig.Load(FindRecipePath());
+        recipe.Weapons.Remove(WeaponKind.Railgun.ToString());
+
+        var ex = Assert.Throws<InvalidOperationException>(
+            () => Builders.WeaponBuilder.BuildWeapon(WeaponKind.Railgun, recipe, recipe.WorldUnitsPerPixel));
+
+        Assert.Contains(WeaponKind.Railgun.ToString(), ex.Message);
+    }
 }

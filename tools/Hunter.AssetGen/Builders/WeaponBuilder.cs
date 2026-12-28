@@ -12,7 +12,10 @@ public static class WeaponBuilder
         RecipeConfig recipe,
         float scale)
     {
-        var spec = recipe.Weapons[kind.ToString()];
+        if (!recipe.Weapons.TryGetValue(kind.ToString(), out var spec))
+        {
+            throw new InvalidOperationException($"Recipe is missing weapon configuration for '{kind}'.");
+        }
         var p = recipe.Palette;
         var canvas = new WorldCanvas(spec.WidthWorld, spec.HeightWorld, scale);
 

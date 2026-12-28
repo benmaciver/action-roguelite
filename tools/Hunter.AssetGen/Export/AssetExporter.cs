@@ -38,6 +38,18 @@ public static class AssetExporter
             throw new ArgumentOutOfRangeException(nameof(scaleOverride), "Scale must be positive.");
         }
 
+        var rendered = RenderAllSprites(recipe, scale);
+        var (sheet, placements) = PackFrames(rendered.Items);
+        var metadata = AssembleMetadata(recipe, scale, rendered, placements);
+
+        var pngBytes = PngCodec.Encode(sheet);
+        var metadataJson = JsonSerializer.Serialize(metadata, SpriteSheetMetadata.JsonOptions);
+
+        return new BuiltSpriteSheet(pngBytes, metadata, metadataJson);
+    }
+
+    static RenderedSprites RenderAllSprites(RecipeConfig recipe, float scale)
+    {
         var hunterAnims = HunterBuilder.BuildAnimations(recipe, scale);
         var (aimArmBuffer, aimArmPivot) = HunterBuilder.BuildAimArm(recipe, scale);
 
@@ -49,7 +61,6 @@ public static class AssetExporter
 
         var (muzzleFrames, muzzlePivot) = WeaponBuilder.BuildMuzzleFlash(recipe, scale);
 
-        // Simple shelf-packing with 1px padding between sprites
         var items = new List<(string Key, PixelBuffer Buffer)>();
         foreach (var (tag, frames) in hunterAnims)
         {
@@ -68,6 +79,13 @@ public static class AssetExporter
             items.Add(($"muzzle:{i}", muzzleFrames[i]));
         }
 
+        return new RenderedSprites(hunterAnims, aimArmPivot, weaponSprites, muzzleFrames, muzzlePivot, items);
+    }
+
+    static (PixelBuffer Sheet, Dictionary<string, FrameRect> Placements) PackFrames(
+        IReadOnlyList<(string Key, PixelBuffer Buffer)> items)
+    {
+        // Simple shelf-packing with 1px padding between sprites
         var maxRowWidth = Math.Max(256, items.Max(x => x.Buffer.Width) + PaddingPx * 2);
         var cursorX = PaddingPx;
         var cursorY = PaddingPx;
@@ -98,8 +116,17 @@ public static class AssetExporter
             sheet.BlitFrom(buf, rect.X, rect.Y);
         }
 
+        return (sheet, placements);
+    }
+
+    static SpriteSheetMetadata AssembleMetadata(
+        RecipeConfig recipe,
+        float scale,
+        RenderedSprites rendered,
+        IReadOnlyDictionary<string, FrameRect> placements)
+    {
         var animRects = new Dictionary<string, List<FrameRect>>();
-        foreach (var (tag, frames) in hunterAnims)
+        foreach (var (tag, frames) in rendered.HunterAnims)
         {
             var list = new List<FrameRect>(frames.Count);
             for (var i = 0; i < frames.Count; i++)
@@ -112,35 +139,38 @@ public static class AssetExporter
         var weaponMeta = new Dictionary<string, WeaponMetadata>();
         foreach (var kind in WeaponCatalog.All)
         {
-            var (_, pivot, muzzle) = weaponSprites[kind];
+            var (_, pivot, muzzle) = rendered.WeaponSprites[kind];
             weaponMeta[kind.ToString()] = new WeaponMetadata(placements[$"weapon:{kind}"], pivot, muzzle);
         }
 
-        var muzzleRects = new List<FrameRect>(muzzleFrames.Count);
-        for (var i = 0; i < muzzleFrames.Count; i++)
+        var muzzleRects = new List<FrameRect>(rendered.MuzzleFrames.Count);
+        for (var i = 0; i < rendered.MuzzleFrames.Count; i++)
         {
             muzzleRects.Add(placements[$"muzzle:{i}"]);
         }
 
-        var firstIdle = hunterAnims["idle"][0];
+        var firstIdle = rendered.HunterAnims["idle"][0];
         var shoulderPivot = new PivotPoint(
             recipe.Hunter.ShoulderPivotWorld.X / scale,
             recipe.Hunter.ShoulderPivotWorld.Y / scale);
 
-        var metadata = new SpriteSheetMetadata(
+        return new SpriteSheetMetadata(
             DrawScale: scale,
             Hunter: new HunterMetadata(
                 FrameWidth: firstIdle.Width,
                 FrameHeight: firstIdle.Height,
                 ShoulderPivot: shoulderPivot,
                 Animations: animRects,
-                AimArm: new AimArmMetadata(placements["hunter:aimArm"], aimArmPivot)),
+                AimArm: new AimArmMetadata(placements["hunter:aimArm"], rendered.AimArmPivot)),
             Weapons: weaponMeta,
-            MuzzleFlash: new MuzzleFlashMetadata(muzzleRects, muzzlePivot));
-
-        var pngBytes = PngCodec.Encode(sheet);
-        var metadataJson = JsonSerializer.Serialize(metadata, SpriteSheetMetadata.JsonOptions);
-
-        return new BuiltSpriteSheet(pngBytes, metadata, metadataJson);
+            MuzzleFlash: new MuzzleFlashMetadata(muzzleRects, rendered.MuzzlePivot));
     }
+
+    sealed record RenderedSprites(
+        Dictionary<string, List<PixelBuffer>> HunterAnims,
+        PivotPoint AimArmPivot,
+        Dictionary<WeaponKind, (PixelBuffer Buffer, PivotPoint Pivot, PivotPoint Muzzle)> WeaponSprites,
+        List<PixelBuffer> MuzzleFrames,
+        PivotPoint MuzzlePivot,
+        List<(string Key, PixelBuffer Buffer)> Items);
 }

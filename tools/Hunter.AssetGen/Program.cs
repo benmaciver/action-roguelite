@@ -6,6 +6,8 @@ namespace Hunter.AssetGen;
 
 public static class Program
 {
+    public sealed record CliOptions(float? ScaleOverride, string? OutDir, string? RecipePath, int Port);
+
     public static int Main(string[] args) => Run(args);
 
     public static int Run(string[] args)
@@ -25,65 +27,10 @@ public static class Program
         };
     }
 
-    static int UnknownCommand(string command)
-    {
-        Console.Error.WriteLine($"Unknown command '{command}'.");
-        PrintUsage();
-        return 1;
-    }
-
-    static int RunExport(string[] args)
+    public static bool TryParseOptions(string[] args, bool allowPort, out CliOptions options)
     {
         float? scaleOverride = null;
         string? outDir = null;
-        string? recipePath = null;
-
-        for (var i = 1; i < args.Length; i++)
-        {
-            switch (args[i])
-            {
-                case "--scale":
-                    if (i + 1 >= args.Length || !float.TryParse(args[++i], CultureInfo.InvariantCulture, out var parsedScale))
-                    {
-                        Console.Error.WriteLine("Invalid or missing value for --scale.");
-                        return 1;
-                    }
-                    scaleOverride = parsedScale;
-                    break;
-                case "--out":
-                    if (i + 1 >= args.Length)
-                    {
-                        Console.Error.WriteLine("Missing value for --out.");
-                        return 1;
-                    }
-                    outDir = args[++i];
-                    break;
-                case "--recipe":
-                    if (i + 1 >= args.Length)
-                    {
-                        Console.Error.WriteLine("Missing value for --recipe.");
-                        return 1;
-                    }
-                    recipePath = args[++i];
-                    break;
-                default:
-                    Console.Error.WriteLine($"Unknown option '{args[i]}'.");
-                    PrintUsage();
-                    return 1;
-            }
-        }
-
-        recipePath ??= ResolveDefaultRecipePath();
-        outDir ??= ResolveDefaultOutDir();
-
-        var result = AssetExporter.Export(recipePath, outDir, scaleOverride);
-        Console.WriteLine($"Exported {result.PngPath} and {result.JsonPath} (drawScale={result.Metadata.DrawScale}).");
-        return 0;
-    }
-
-    static int RunPreview(string[] args)
-    {
-        float? scaleOverride = null;
         string? recipePath = null;
         var port = 5173;
 
@@ -95,36 +42,82 @@ public static class Program
                     if (i + 1 >= args.Length || !float.TryParse(args[++i], CultureInfo.InvariantCulture, out var parsedScale) || parsedScale <= 0f)
                     {
                         Console.Error.WriteLine("Invalid or missing value for --scale.");
-                        return 1;
+                        options = default!;
+                        return false;
                     }
                     scaleOverride = parsedScale;
+                    break;
+                case "--out":
+                    if (i + 1 >= args.Length)
+                    {
+                        Console.Error.WriteLine("Missing value for --out.");
+                        options = default!;
+                        return false;
+                    }
+                    outDir = args[++i];
                     break;
                 case "--recipe":
                     if (i + 1 >= args.Length)
                     {
                         Console.Error.WriteLine("Missing value for --recipe.");
-                        return 1;
+                        options = default!;
+                        return false;
                     }
                     recipePath = args[++i];
                     break;
-                case "--port":
+                case "--port" when allowPort:
                     if (i + 1 >= args.Length || !int.TryParse(args[++i], CultureInfo.InvariantCulture, out var parsedPort) || parsedPort < 0 || parsedPort > 65535)
                     {
                         Console.Error.WriteLine("Invalid or missing value for --port.");
-                        return 1;
+                        options = default!;
+                        return false;
                     }
                     port = parsedPort;
                     break;
                 default:
                     Console.Error.WriteLine($"Unknown option '{args[i]}'.");
                     PrintUsage();
-                    return 1;
+                    options = default!;
+                    return false;
             }
         }
 
-        recipePath ??= ResolveDefaultRecipePath();
+        options = new CliOptions(scaleOverride, outDir, recipePath, port);
+        return true;
+    }
 
-        using var server = PreviewServer.Start(recipePath, scaleOverride, port);
+    static int UnknownCommand(string command)
+    {
+        Console.Error.WriteLine($"Unknown command '{command}'.");
+        PrintUsage();
+        return 1;
+    }
+
+    static int RunExport(string[] args)
+    {
+        if (!TryParseOptions(args, allowPort: false, out var options))
+        {
+            return 1;
+        }
+
+        var recipePath = options.RecipePath ?? ResolveDefaultRecipePath();
+        var outDir = options.OutDir ?? ResolveDefaultOutDir();
+
+        var result = AssetExporter.Export(recipePath, outDir, options.ScaleOverride);
+        Console.WriteLine($"Exported {result.PngPath} and {result.JsonPath} (drawScale={result.Metadata.DrawScale}).");
+        return 0;
+    }
+
+    static int RunPreview(string[] args)
+    {
+        if (!TryParseOptions(args, allowPort: true, out var options))
+        {
+            return 1;
+        }
+
+        var recipePath = options.RecipePath ?? ResolveDefaultRecipePath();
+
+        using var server = PreviewServer.Start(recipePath, options.ScaleOverride, options.Port);
         Console.WriteLine($"Preview server listening at {server.BaseUri} (watching {Path.GetFullPath(recipePath)}). Press Ctrl+C to stop.");
 
         using var stopSignal = new ManualResetEventSlim(false);
@@ -171,6 +164,6 @@ public static class Program
     {
         Console.WriteLine("Usage:");
         Console.WriteLine("  Hunter.AssetGen export [--scale <worldUnitsPerPixel>] [--out <dir>] [--recipe <path>]");
-        Console.WriteLine("  Hunter.AssetGen preview [--scale <worldUnitsPerPixel>] [--recipe <path>] [--port <port>]");
+        Console.WriteLine("  Hunter.AssetGen preview [--scale <worldUnitsPerPixel>] [--out <dir>] [--recipe <path>] [--port <port>]");
     }
 }
