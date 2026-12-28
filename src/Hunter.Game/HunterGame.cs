@@ -19,6 +19,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     readonly ActionInput _input = new();
     SpriteBatch _batch = null!;
     Texture2D _pixel = null!;
+    HunterAssets _hunterAssets = null!;
     RenderTarget2D _canvas = null!;
     SimulationWorld _world = null!;
     Camera2D _camera = null!;
@@ -26,7 +27,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     double _accumulator;
     int _hitFxTicks = int.MaxValue / 2;
     readonly List<Particle> _particles = new();
-    readonly List<(float X, float Y)> _trail = new();
+    readonly List<HunterTrailSample> _trail = new();
     readonly Random _fxRng = new(1);
     float _stridePhase;
 
@@ -59,6 +60,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _batch = new SpriteBatch(GraphicsDevice);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
+        _hunterAssets = HunterAssets.Load(GraphicsDevice);
         _canvas = new RenderTarget2D(GraphicsDevice, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight);
         _audio = new AudioBank();
         ApplyDisplaySettings(applyChanges: true);
@@ -149,6 +151,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
 
     protected override void UnloadContent()
     {
+        _hunterAssets?.Dispose();
         _audio?.Dispose();
         base.UnloadContent();
     }
@@ -202,16 +205,27 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     void StepSimulationTick()
     {
         var hunter = _world.Hunter;
-        _trail.Add((hunter.X, hunter.Y));
-        if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
-
         var snap = _input.Sample(new Vector2(hunter.X, hunter.Y - Tuning.HunterHeight / 2f), View, _camera);
+        RecordHunterTrail(hunter, snap);
 
         _world.Tick(snap);
         _stridePhase = HunterPose.StepStridePhase(_stridePhase, _world.Hunter.VX, _world.Hunter.Grounded, Tuning.Dt);
         _camera.Update(_world.Hunter.X, _world.Hunter.VX, snap.AimX, _world.Hunter.Flow, Tuning.Dt);
         if (_hitFxTicks < int.MaxValue / 2) _hitFxTicks++;
 
+        UpdateParticles();
+    }
+
+    void RecordHunterTrail(HunterState hunter, InputSnapshot snap)
+    {
+        var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, snap.AimX, snap.AimY, _stridePhase);
+        var selection = HunterSpritePose.Select(hunter.Grounded, hunter.VX, hunter.VY, _stridePhase, _world.TickCount, pose.Facing);
+        _trail.Add(new HunterTrailSample(hunter.X, hunter.Y, selection));
+        if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
+    }
+
+    void UpdateParticles()
+    {
         for (var i = _particles.Count - 1; i >= 0; i--)
         {
             var pt = _particles[i];
@@ -236,7 +250,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         GraphicsDevice.Clear(ClearColor);
 
         _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CameraMatrix);
-        GameRenderer.DrawWorld(_batch, _pixel, _world, _input, _trail, _particles, _hitFxTicks, _stridePhase, alpha);
+        GameRenderer.DrawWorld(_batch, _pixel, _hunterAssets, _world, _input, _trail, _particles, _hitFxTicks, _stridePhase, alpha);
         _batch.End();
 
         _batch.Begin(samplerState: SamplerState.PointClamp);

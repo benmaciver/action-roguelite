@@ -1,0 +1,197 @@
+using System.Text.Json;
+
+namespace Hunter.Sim;
+
+/// <summary>Pixel rectangle within the baked sprite sheet texture.</summary>
+public sealed record SpriteFrameRect(int X, int Y, int Width, int Height);
+
+/// <summary>Local pivot or attachment point in unscaled sprite pixels.</summary>
+public sealed record SpritePivotPoint(float X, float Y);
+
+/// <summary>Sprite sheet frame and shoulder pivot for the aiming arm.</summary>
+public sealed record AimArmAssetMetadata(SpriteFrameRect Frame, SpritePivotPoint Pivot);
+
+/// <summary>Hunter sprite frame dimensions, shoulder pivot, animations, and aiming arm metadata.</summary>
+public sealed record HunterAssetMetadata(
+    int FrameWidth,
+    int FrameHeight,
+    SpritePivotPoint ShoulderPivot,
+    Dictionary<string, List<SpriteFrameRect>> Animations,
+    AimArmAssetMetadata AimArm);
+
+/// <summary>Weapon sprite frame, shoulder pivot, and muzzle attachment point.</summary>
+public sealed record WeaponAssetMetadata(
+    SpriteFrameRect Frame,
+    SpritePivotPoint Pivot,
+    SpritePivotPoint MuzzlePoint);
+
+/// <summary>Muzzle flash animation frames and pivot point.</summary>
+public sealed record MuzzleFlashAssetMetadata(
+    List<SpriteFrameRect> Frames,
+    SpritePivotPoint Pivot);
+
+/// <summary>Validated sprite sheet layout and pivot metadata for the Hunter and Weapons.</summary>
+public sealed record HunterSpriteSheetMetadata(
+    float DrawScale,
+    HunterAssetMetadata Hunter,
+    Dictionary<string, WeaponAssetMetadata> Weapons,
+    MuzzleFlashAssetMetadata MuzzleFlash);
+
+/// <summary>Pure JSON parsing and bounds/completeness validation for <see cref="HunterSpriteSheetMetadata"/>.</summary>
+public static class HunterSheetMetadata
+{
+    static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true
+    };
+
+    static readonly (string Tag, int ExpectedCount)[] RequiredAnimations =
+    [
+        ("idle", HunterSpritePose.IdleFrameCount),
+        ("run", HunterSpritePose.RunFrameCount),
+        ("jump", 1),
+        ("fall", 1)
+    ];
+
+    public static HunterSpriteSheetMetadata ParseAndValidate(
+        string json,
+        int sheetWidth,
+        int sheetHeight,
+        string sourceName)
+    {
+        var metadata = JsonSerializer.Deserialize<HunterSpriteSheetMetadata>(json, JsonOptions)
+            ?? throw new InvalidDataException($"Failed to parse sprite sheet metadata: {sourceName}");
+
+        Validate(metadata, sheetWidth, sheetHeight, sourceName);
+        return metadata;
+    }
+
+    public static void Validate(
+        HunterSpriteSheetMetadata metadata,
+        int sheetWidth,
+        int sheetHeight,
+        string sourceName)
+    {
+        if (metadata.DrawScale <= 0f)
+            throw new InvalidDataException($"Invalid drawScale ({metadata.DrawScale}) in {sourceName}");
+
+        ValidateHunter(metadata.Hunter, sheetWidth, sheetHeight, sourceName);
+        ValidateWeapons(metadata.Weapons, sheetWidth, sheetHeight, sourceName);
+        ValidateMuzzleFlash(metadata.MuzzleFlash, sheetWidth, sheetHeight, sourceName);
+    }
+
+    static void ValidateHunter(HunterAssetMetadata? hunter, int sheetWidth, int sheetHeight, string sourceName)
+    {
+        if (hunter is null)
+            throw new InvalidDataException($"Missing hunter metadata in {sourceName}");
+
+        if (hunter.FrameWidth <= 0 || hunter.FrameHeight <= 0)
+            throw new InvalidDataException($"Invalid hunter frame dimensions in {sourceName}");
+
+        if (hunter.ShoulderPivot is null)
+            throw new InvalidDataException($"Missing hunter shoulderPivot in {sourceName}");
+
+        ValidateAnimations(hunter.Animations, sheetWidth, sheetHeight, sourceName);
+        ValidateAimArm(hunter.AimArm, sheetWidth, sheetHeight, sourceName);
+    }
+
+    static void ValidateAnimations(
+        Dictionary<string, List<SpriteFrameRect>>? animations,
+        int sheetWidth,
+        int sheetHeight,
+        string sourceName)
+    {
+        if (animations is null)
+            throw new InvalidDataException($"Missing hunter animations in {sourceName}");
+
+        foreach (var (tag, expectedCount) in RequiredAnimations)
+        {
+            if (!animations.TryGetValue(tag, out var frames) || frames is null || frames.Count != expectedCount)
+                throw new InvalidDataException($"Expected {expectedCount} '{tag}' animation frame(s) in {sourceName}");
+
+            ValidateFrameList(frames, sheetWidth, sheetHeight, $"hunter.animations.{tag}", sourceName);
+        }
+    }
+
+    static void ValidateAimArm(AimArmAssetMetadata? aimArm, int sheetWidth, int sheetHeight, string sourceName)
+    {
+        if (aimArm is null || aimArm.Pivot is null)
+            throw new InvalidDataException($"Missing hunter aimArm metadata in {sourceName}");
+
+        ValidateFrame(aimArm.Frame, sheetWidth, sheetHeight, "hunter.aimArm.frame", sourceName);
+    }
+
+    static void ValidateWeapons(
+        Dictionary<string, WeaponAssetMetadata>? weapons,
+        int sheetWidth,
+        int sheetHeight,
+        string sourceName)
+    {
+        if (weapons is null)
+            throw new InvalidDataException($"Missing weapons metadata in {sourceName}");
+
+        foreach (var kind in Enum.GetValues<WeaponKind>())
+        {
+            var key = kind.ToString();
+            weapons.TryGetValue(key, out var weapon);
+            ValidateWeapon(weapon, key, sheetWidth, sheetHeight, sourceName);
+        }
+    }
+
+    static void ValidateWeapon(
+        WeaponAssetMetadata? weapon,
+        string key,
+        int sheetWidth,
+        int sheetHeight,
+        string sourceName)
+    {
+        if (weapon is null || weapon.Pivot is null || weapon.MuzzlePoint is null)
+            throw new InvalidDataException($"Missing weapon metadata for '{key}' in {sourceName}");
+
+        ValidateFrame(weapon.Frame, sheetWidth, sheetHeight, $"weapons.{key}.frame", sourceName);
+    }
+
+    static void ValidateMuzzleFlash(
+        MuzzleFlashAssetMetadata? muzzleFlash,
+        int sheetWidth,
+        int sheetHeight,
+        string sourceName)
+    {
+        if (muzzleFlash is null || muzzleFlash.Frames is null || muzzleFlash.Frames.Count == 0 || muzzleFlash.Pivot is null)
+            throw new InvalidDataException($"Missing muzzleFlash metadata in {sourceName}");
+
+        ValidateFrameList(muzzleFlash.Frames, sheetWidth, sheetHeight, "muzzleFlash.frames", sourceName);
+    }
+
+    static void ValidateFrameList(
+        IReadOnlyList<SpriteFrameRect> frames,
+        int sheetWidth,
+        int sheetHeight,
+        string prefix,
+        string sourceName)
+    {
+        for (var i = 0; i < frames.Count; i++)
+            ValidateFrame(frames[i], sheetWidth, sheetHeight, $"{prefix}[{i}]", sourceName);
+    }
+
+    static void ValidateFrame(
+        SpriteFrameRect? frame,
+        int sheetWidth,
+        int sheetHeight,
+        string label,
+        string sourceName)
+    {
+        if (frame is null || frame.Width <= 0 || frame.Height <= 0)
+            throw new InvalidDataException($"Invalid frame '{label}' in {sourceName}");
+
+        if (!IsFrameWithinBounds(frame, sheetWidth, sheetHeight))
+            throw new InvalidDataException($"Frame '{label}' exceeds sprite sheet bounds ({sheetWidth}x{sheetHeight}) in {sourceName}");
+    }
+
+    static bool IsFrameWithinBounds(SpriteFrameRect frame, int sheetWidth, int sheetHeight) =>
+        frame.X >= 0 &&
+        frame.Y >= 0 &&
+        frame.X + frame.Width <= sheetWidth &&
+        frame.Y + frame.Height <= sheetHeight;
+}

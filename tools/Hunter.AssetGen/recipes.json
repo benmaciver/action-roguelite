@@ -1,0 +1,68 @@
+{
+  "worldUnitsPerPixel": 2,
+  "palette": {
+    "outline": "#090b10",
+    "bandanaHighlight": "#e84545",
+    "bandanaBase": "#c93136",
+    "bandanaShadow": "#992228",
+    "visorDark": "#182436",
+    "visorGlint": "#64e1fa",
+    "skinHighlight": "#f0be90",
+    "skinBase": "#db9e6e",
+    "skinShadow": "#c28658",
+    "vestHighlight": "#6b8252",
+    "vestBase": "#4c5f3a",
+    "vestShadow": "#2d3922",
+    "pantsBase": "#3d4758",
+    "pantsShadow": "#232934",
+    "pantsRear": "#1c212b",
+    "bootBase": "#242934",
+    "bootShadow": "#13161d",
+    "gloveBase": "#242934",
+    "gloveShadow": "#13161d",
+    "weaponHighlight": "#5b677a",
+    "weaponBase": "#242934",
+    "weaponShadow": "#13161d",
+    "opticCyan": "#58e4ff",
+    "railgunMagenta": "#f060d0",
+    "muzzleCore": "#fffbe0",
+    "muzzleFlame": "#ffd43b",
+    "muzzleTip": "#ff8c1a"
+  },
+  "hunter": {
+    "canvasWidthWorld": 48,
+    "canvasHeightWorld": 84,
+    "headWidthWorld": 20,
+    "headHeightWorld": 20,
+    "torsoWidthWorld": 20,
+    "torsoHeightWorld": 28,
+    "legLengthWorld": 28,
+    "shoulderPivotWorld": { "x": 24, "y": 30 }
+  },
+  "weapons": {
+    "PulseRifle": {
+      "widthWorld": 42,
+      "heightWorld": 18,
+      "pivotWorld": { "x": 12, "y": 10 },
+      "muzzlePointWorld": { "x": 40, "y": 9 }
+    },
+    "Shotgun": {
+      "widthWorld": 48,
+      "heightWorld": 18,
+      "pivotWorld": { "x": 12, "y": 10 },
+      "muzzlePointWorld": { "x": 45, "y": 7 }
+    },
+    "Railgun": {
+      "widthWorld": 54,
+      "heightWorld": 20,
+      "pivotWorld": { "x": 14, "y": 11 },
+      "muzzlePointWorld": { "x": 51, "y": 10 }
+    },
+    "GrenadeLauncher": {
+      "widthWorld": 40,
+      "heightWorld": 20,
+      "pivotWorld": { "x": 12, "y": 10 },
+      "muzzlePointWorld": { "x": 37, "y": 9 }
+    }
+  }
+}
