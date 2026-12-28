@@ -6,8 +6,6 @@ namespace Hunter.Game;
 
 internal static partial class GameRenderer
 {
-    const float MaxFlowPulseSpeed = 0.35f;
-    const float MaxFlowPulseAmp = 0.25f;
     const int HunterHitFlashTicks = 6;
     const int HunterBlinkPeriodTicks = 4;
     const int ReticleDotCount = 24;
@@ -16,23 +14,30 @@ internal static partial class GameRenderer
     static readonly Color MaxFlowColor = new(255, 230, 110);
     static readonly Color NormalFlowColor = new(90, 220, 255);
 
-    static void DrawHunterTrail(SpriteBatch batch, Texture2D pixel, HunterState hunter, IReadOnlyList<(float X, float Y)> trail)
+    static void DrawHunterTrail(SpriteBatch batch, HunterAssets hunterAssets, HunterState hunter, IReadOnlyList<HunterTrailSample> trail)
     {
-        var trailLen = (int)MathF.Round(hunter.Flow * HunterGame.MaxTrail);
-        var trailStart = Math.Max(0, trail.Count - trailLen);
-        var trailColor = hunter.IsMaxFlow ? MaxFlowColor : NormalFlowColor;
-        for (var i = trailStart; i < trail.Count; i++)
+        var visibleCount = FlowVisuals.ComputeVisibleTrailCount(hunter.Flow, trail.Count, HunterGame.MaxTrail);
+        if (visibleCount <= 0) return;
+
+        var trailStart = trail.Count - visibleCount;
+        var metadata = hunterAssets.Metadata;
+        var drawScale = metadata.DrawScale;
+        var bodyOrigin = new Vector2(metadata.Hunter.FrameWidth / 2f, metadata.Hunter.FrameHeight);
+
+        for (var i = 0; i < visibleCount; i++)
         {
-            var frac = (float)(i - trailStart + 1) / (trailLen + 1);
-            var (tx, ty) = trail[i];
-            batch.Draw(pixel, new Rectangle((int)(tx - Tuning.HunterWidth / 2f), (int)(ty - Tuning.HunterHeight),
-                (int)Tuning.HunterWidth, (int)Tuning.HunterHeight), trailColor * (0.28f * frac * hunter.Flow));
+            var sample = trail[trailStart + i];
+            var style = FlowVisuals.ComputeTrailStep(i, visibleCount, hunter.Flow);
+            var frame = hunterAssets.GetHunterBodyFrame(sample.Selection);
+            var effects = sample.Selection.MirrorHorizontally ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+            var tint = new Color(style.R, style.G, style.B) * style.Alpha;
+
+            batch.Draw(hunterAssets.MaskTexture, new Vector2(sample.X, sample.Y), frame, tint, 0f, bodyOrigin, drawScale, effects, 0f);
         }
     }
 
     static void DrawHunterBody(
         SpriteBatch batch,
-        Texture2D pixel,
         HunterAssets hunterAssets,
         HunterState hunter,
         WeaponKind activeWeapon,
@@ -45,21 +50,8 @@ internal static partial class GameRenderer
         float x,
         float y)
     {
-        if (hunter.Flow > 0.02f)
-        {
-            var pulse = hunter.IsMaxFlow ? 1f + MaxFlowPulseAmp * MathF.Sin(tickCount * MaxFlowPulseSpeed) : 1f;
-            var pad = (int)(10 + 18 * hunter.Flow * pulse);
-            var glowColor = hunter.IsMaxFlow ? MaxFlowColor : NormalFlowColor;
-            batch.Draw(pixel, new Rectangle((int)(x - Tuning.HunterWidth / 2f - pad), (int)(y - Tuning.HunterHeight - pad),
-                (int)Tuning.HunterWidth + pad * 2, (int)Tuning.HunterHeight + pad * 2), glowColor * (0.35f * hunter.Flow));
-        }
-
-        var blinkOff = hunter.Invulnerable && hitFxTicks >= HunterHitFlashTicks && (hitFxTicks / HunterBlinkPeriodTicks) % 2 == 1;
-        if (blinkOff) return;
-
         var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, aimX, aimY, stridePhase);
         var selection = HunterSpritePose.Select(hunter.Grounded, hunter.VX, hunter.VY, stridePhase, tickCount, pose.Facing);
-        var isHitFlash = hitFxTicks < HunterHitFlashTicks;
 
         var metadata = hunterAssets.Metadata;
         var drawScale = metadata.DrawScale;
@@ -67,6 +59,22 @@ internal static partial class GameRenderer
         var bodyOrigin = new Vector2(metadata.Hunter.FrameWidth / 2f, metadata.Hunter.FrameHeight);
         var bodyEffects = selection.MirrorHorizontally ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
         var bodyPos = new Vector2(x, y);
+
+        var aura = FlowVisuals.ComputeAura(hunter.Flow, hunter.IsMaxFlow, tickCount);
+        if (aura.Visible)
+        {
+            var glowColor = (hunter.IsMaxFlow ? MaxFlowColor : NormalFlowColor) * aura.Alpha;
+            var d = aura.SpreadWorldUnits;
+            batch.Draw(hunterAssets.MaskTexture, bodyPos + new Vector2(-d, 0f), bodyFrame, glowColor, 0f, bodyOrigin, drawScale, bodyEffects, 0f);
+            batch.Draw(hunterAssets.MaskTexture, bodyPos + new Vector2(d, 0f), bodyFrame, glowColor, 0f, bodyOrigin, drawScale, bodyEffects, 0f);
+            batch.Draw(hunterAssets.MaskTexture, bodyPos + new Vector2(0f, -d), bodyFrame, glowColor, 0f, bodyOrigin, drawScale, bodyEffects, 0f);
+            batch.Draw(hunterAssets.MaskTexture, bodyPos + new Vector2(0f, d), bodyFrame, glowColor, 0f, bodyOrigin, drawScale, bodyEffects, 0f);
+        }
+
+        var blinkOff = hunter.Invulnerable && hitFxTicks >= HunterHitFlashTicks && (hitFxTicks / HunterBlinkPeriodTicks) % 2 == 1;
+        if (blinkOff) return;
+
+        var isHitFlash = hitFxTicks < HunterHitFlashTicks;
 
         batch.Draw(hunterAssets.SheetTexture, bodyPos, bodyFrame, Color.White, 0f, bodyOrigin, drawScale, bodyEffects, 0f);
         if (isHitFlash)
