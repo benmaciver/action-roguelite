@@ -72,7 +72,13 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     {
         var runSeed = Random.Shared.Next(1, int.MaxValue);
         var room = RoomGenerator.Generate(runSeed);
-        _world = new SimulationWorld(room.Map, room.Spawn, runSeed, portal: room.Portal, difficulty: _settings.Difficulty);
+        _world = new SimulationWorld(
+            room.Map,
+            room.Spawn,
+            runSeed,
+            portal: room.Portal,
+            difficulty: _settings.Difficulty,
+            spriteMetadata: _hunterAssets.Metadata);
         _bestRun = UserDataStore.LoadBestRun(_world.Difficulty);
         _camera = new Camera2D(room.Map.Width * Tuning.TileSize, room.Map.Height * Tuning.TileSize);
         _camera.Snap(room.Spawn.X, room.Spawn.Y);

@@ -167,7 +167,12 @@ public class RailgunTests
         w.UnlockWeapon(WeaponKind.Railgun);
 
         // Spawn far enemy first, near enemy second, both within a single 70px Railgun tick step from muzzle
-        var muzzleX = w.Hunter.X + Tuning.MuzzleDistance;
+        var muzzleX = WeaponSpriteTransform.ComputeForWeapon(
+            w.Hunter.X,
+            w.Hunter.Y,
+            HunterPose.Compute(w.Hunter.Grounded, w.Hunter.VX, w.Hunter.VY, 1f, 0f, 0f),
+            WeaponKind.Railgun,
+            HunterSheetMetadata.Default).MuzzleWorldX;
         var farWalker = w.SpawnWalker(muzzleX + 55f, 3 * Tuning.TileSize);
         var nearWalker = w.SpawnWalker(muzzleX + 10f, 3 * Tuning.TileSize);
 
@@ -189,7 +194,12 @@ public class RailgunTests
         w.UnlockWeapon(WeaponKind.Railgun);
 
         // Railgun moves 70 px/tick; place Brute so tick 3 ends inside its hitbox and tick 4 exits it
-        var muzzleX = w.Hunter.X + Tuning.MuzzleDistance;
+        var muzzleX = WeaponSpriteTransform.ComputeForWeapon(
+            w.Hunter.X,
+            w.Hunter.Y,
+            HunterPose.Compute(w.Hunter.Grounded, w.Hunter.VX, w.Hunter.VY, 1f, 0f, 0f),
+            WeaponKind.Railgun,
+            HunterSheetMetadata.Default).MuzzleWorldX;
         var brute = w.SpawnBrute(muzzleX + 220f, 3 * Tuning.TileSize);
 
         var hitCount = 0;

@@ -208,11 +208,11 @@ public class DroneTurretBruteTests
         w.Run(20, Idle);
         var turret = w.SpawnTurret(12 * Tuning.TileSize, 5 * Tuning.TileSize);
         var startX = turret.X;
-        var shootRight = new InputSnapshot { Fire = true, AimX = 1, AimY = 0 };
+        var shootRight = new InputSnapshot { Fire = true, AimX = 1, AimY = 0.05f };
 
         // Shoot once and verify turret doesn't move
         w.Tick(shootRight);
-        w.Run(15, new InputSnapshot { AimX = 1 });
+        w.Run(15, new InputSnapshot { AimX = 1, AimY = 0.05f });
         Assert.Equal(startX, turret.X, 0.001);
         Assert.True(turret.Health < turret.MaxHealth);
 

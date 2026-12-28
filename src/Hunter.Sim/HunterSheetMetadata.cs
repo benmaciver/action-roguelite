@@ -40,6 +40,42 @@ public sealed record HunterSpriteSheetMetadata(
 /// <summary>Pure JSON parsing and bounds/completeness validation for <see cref="HunterSpriteSheetMetadata"/>.</summary>
 public static class HunterSheetMetadata
 {
+    /// <summary>Default sprite sheet layout matching the baked hunter-sheet.json asset.</summary>
+    public static HunterSpriteSheetMetadata Default { get; } = CreateDefault();
+
+    static HunterSpriteSheetMetadata CreateDefault() => new(
+        DrawScale: 2f,
+        Hunter: new HunterAssetMetadata(
+            FrameWidth: 24,
+            FrameHeight: 42,
+            ShoulderPivot: new SpritePivotPoint(12f, 15f),
+            Animations: new Dictionary<string, List<SpriteFrameRect>>
+            {
+                ["idle"] = [new(1, 1, 24, 42), new(26, 1, 24, 42)],
+                ["run"] =
+                [
+                    new(51, 1, 24, 42),
+                    new(76, 1, 24, 42),
+                    new(101, 1, 24, 42),
+                    new(126, 1, 24, 42),
+                    new(151, 1, 24, 42),
+                    new(176, 1, 24, 42)
+                ],
+                ["jump"] = [new(201, 1, 24, 42)],
+                ["fall"] = [new(226, 1, 24, 42)]
+            },
+            AimArm: new AimArmAssetMetadata(new SpriteFrameRect(1, 44, 10, 6), new SpritePivotPoint(2f, 3f))),
+        Weapons: new Dictionary<string, WeaponAssetMetadata>
+        {
+            [nameof(WeaponKind.PulseRifle)] = new(new(12, 44, 21, 9), new(6f, 5f), new(20f, 4.5f)),
+            [nameof(WeaponKind.Shotgun)] = new(new(34, 44, 24, 9), new(6f, 5f), new(22.5f, 3.5f)),
+            [nameof(WeaponKind.Railgun)] = new(new(59, 44, 27, 10), new(7f, 5.5f), new(25.5f, 5f)),
+            [nameof(WeaponKind.GrenadeLauncher)] = new(new(87, 44, 20, 10), new(6f, 5f), new(18.5f, 4.5f))
+        },
+        MuzzleFlash: new MuzzleFlashAssetMetadata(
+            Frames: [new(108, 44, 10, 8), new(119, 44, 10, 8)],
+            Pivot: new SpritePivotPoint(1f, 4f)));
+
     static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

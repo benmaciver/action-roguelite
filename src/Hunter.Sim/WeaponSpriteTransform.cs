@@ -17,6 +17,41 @@ public readonly record struct WeaponSpriteTransform(
         return Math.Clamp(Tuning.MuzzleFlashTicks - muzzleFlashTicks, 0, frameCount - 1);
     }
 
+    public static (float X, float Y) ComputeShoulderWorldPosition(
+        float hunterX,
+        float hunterY,
+        float facing,
+        HunterSpriteSheetMetadata metadata)
+    {
+        var drawScale = metadata.DrawScale;
+        var shoulderPivot = metadata.Hunter.ShoulderPivot;
+        var shoulderOffsetX = (shoulderPivot.X - metadata.Hunter.FrameWidth / 2f) * facing * drawScale;
+        var shoulderOffsetY = (shoulderPivot.Y - metadata.Hunter.FrameHeight) * drawScale;
+        return (hunterX + shoulderOffsetX, hunterY + shoulderOffsetY);
+    }
+
+    public static WeaponSpriteTransform ComputeForWeapon(
+        float hunterX,
+        float hunterY,
+        HunterPose pose,
+        WeaponKind weaponKind,
+        HunterSpriteSheetMetadata metadata)
+    {
+        var (shoulderX, shoulderY) = ComputeShoulderWorldPosition(hunterX, hunterY, pose.Facing, metadata);
+        var weapon = metadata.Weapons[weaponKind.ToString()];
+        return Compute(
+            shoulderX,
+            shoulderY,
+            pose.AimAngle,
+            pose.Facing,
+            metadata.DrawScale,
+            weapon.Frame.Height,
+            weapon.Pivot.X,
+            weapon.Pivot.Y,
+            weapon.MuzzlePoint.X,
+            weapon.MuzzlePoint.Y);
+    }
+
     public static WeaponSpriteTransform Compute(
         float shoulderX,
         float shoulderY,

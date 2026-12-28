@@ -32,6 +32,7 @@ public sealed class Weapons
 {
     readonly record struct WeaponFireStats(int CooldownTicks, float ProjectileSpeed, float ProjectileDamage);
 
+    readonly HunterSpriteSheetMetadata _spriteMetadata;
     readonly bool[] _unlockedWeapons = new bool[WeaponCatalog.All.Length];
     readonly WeaponSlotState[] _weaponSlots = new WeaponSlotState[WeaponCatalog.All.Length];
     int _fireCooldown;
@@ -53,8 +54,9 @@ public sealed class Weapons
     public float MuzzleX { get; private set; }
     public float MuzzleY { get; private set; }
 
-    public Weapons()
+    public Weapons(HunterSpriteSheetMetadata? spriteMetadata = null)
     {
+        _spriteMetadata = spriteMetadata ?? HunterSheetMetadata.Default;
         _unlockedWeapons[(int)WeaponKind.PulseRifle] = true;
         RefreshWeaponSlots();
     }
@@ -143,15 +145,18 @@ public sealed class Weapons
         if (!hunter.Grounded)
             hunter.VY = Math.Min(hunter.VY - aim.Y * Tuning.ShotRecoil, Tuning.MaxFallSpeed);
 
-        var centerX = hunter.X;
-        var centerY = hunter.Y - Tuning.HunterHeight / 2f;
-        var muzzleX = centerX + aim.X * Tuning.MuzzleDistance;
-        var muzzleY = centerY + aim.Y * Tuning.MuzzleDistance;
+        var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, aim.X, aim.Y, 0f);
+        var (shoulderX, shoulderY) = WeaponSpriteTransform.ComputeShoulderWorldPosition(
+            hunter.X, hunter.Y, pose.Facing, _spriteMetadata);
+        var weaponTransform = WeaponSpriteTransform.ComputeForWeapon(
+            hunter.X, hunter.Y, pose, ActiveWeapon, _spriteMetadata);
+        var muzzleX = weaponTransform.MuzzleWorldX;
+        var muzzleY = weaponTransform.MuzzleWorldY;
         MuzzleX = muzzleX;
         MuzzleY = muzzleY;
         MuzzleFlashTicks = Tuning.MuzzleFlashTicks;
 
-        if (Geometry2D.SegmentHitsSolid(map, new Segment(centerX, centerY, muzzleX, muzzleY), out _, out _))
+        if (Geometry2D.SegmentHitsSolid(map, new Segment(shoulderX, shoulderY, muzzleX, muzzleY), out _, out _))
             return new WeaponFireResult(true, pitch, volume, Array.Empty<ProjectileSpawnRequest>());
 
         var projectiles = BuildProjectileRequests(ActiveWeapon, muzzleX, muzzleY, aim, stats.ProjectileSpeed, stats.ProjectileDamage);
