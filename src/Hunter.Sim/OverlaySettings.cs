@@ -43,58 +43,17 @@ internal sealed class OverlaySettings
             return OverlayController.NoEffect(getActiveOverlay(isDraftOpen, isRunOver));
         }
 
-        const int rowCount = OverlayController.SettingsRowCount;
-        var index = ((Index % rowCount) + rowCount) % rowCount;
-        if (up)
-            index = (index + rowCount - 1) % rowCount;
-        if (down)
-            index = (index + 1) % rowCount;
-        Index = index;
+        MoveCursor(up, down);
 
-        var clampedDelta = Math.Sign(delta);
-        var toggle = clampedDelta != 0 || activate;
-        var changed = false;
-        var displayChanged = false;
-
-        switch ((SettingsRow)index)
+        var row = (SettingsRow)Index;
+        if (row == SettingsRow.StartNewRun && activate)
         {
-            case SettingsRow.MasterVolume when clampedDelta != 0:
-                settings.MasterVolume = AdjustVolume(settings.MasterVolume, clampedDelta);
-                changed = true;
-                break;
-            case SettingsRow.SfxVolume when clampedDelta != 0:
-                settings.SfxVolume = AdjustVolume(settings.SfxVolume, clampedDelta);
-                changed = true;
-                break;
-            case SettingsRow.MusicVolume when clampedDelta != 0:
-                settings.MusicVolume = AdjustVolume(settings.MusicVolume, clampedDelta);
-                changed = true;
-                break;
-            case SettingsRow.MusicEnabled when toggle:
-                settings.MusicEnabled = !settings.MusicEnabled;
-                changed = true;
-                break;
-            case SettingsRow.WindowMode when toggle:
-                settings.WindowMode = settings.WindowMode == WindowMode.Windowed
-                    ? WindowMode.BorderlessFullscreen
-                    : WindowMode.Windowed;
-                changed = true;
-                displayChanged = true;
-                break;
-            case SettingsRow.VSync when toggle:
-                settings.VSync = !settings.VSync;
-                changed = true;
-                displayChanged = true;
-                break;
-            case SettingsRow.Difficulty when toggle:
-                settings.Difficulty = Tuning.CycleDifficulty(settings.Difficulty, clampedDelta != 0 ? clampedDelta : 1);
-                changed = true;
-                break;
-            case SettingsRow.StartNewRun when activate:
-                IsNewRunConfirmOpen = true;
-                IsNewRunConfirmSelected = false;
-                return OverlayController.NoEffect(active);
+            IsNewRunConfirmOpen = true;
+            IsNewRunConfirmSelected = false;
+            return OverlayController.NoEffect(active);
         }
+
+        var changed = ApplyRowEdit(row, settings, Math.Sign(delta), activate, out var displayChanged);
 
         return new OverlayStepResult(
             ActiveOverlay: active,
@@ -104,6 +63,85 @@ internal sealed class OverlaySettings
             ApplyDisplay: displayChanged,
             SaveSettings: changed,
             StartNewRun: false);
+    }
+
+    void MoveCursor(bool up, bool down)
+    {
+        const int rowCount = OverlayController.SettingsRowCount;
+        var index = ((Index % rowCount) + rowCount) % rowCount;
+        if (up)
+            index = (index + rowCount - 1) % rowCount;
+        if (down)
+            index = (index + 1) % rowCount;
+        Index = index;
+    }
+
+    static bool ApplyRowEdit(
+        SettingsRow row,
+        GameSettings settings,
+        int clampedDelta,
+        bool activate,
+        out bool displayChanged)
+    {
+        displayChanged = false;
+        if (TryAdjustVolume(row, settings, clampedDelta))
+            return true;
+
+        if (clampedDelta != 0 || activate)
+            return TryToggleSetting(row, settings, clampedDelta, out displayChanged);
+
+        return false;
+    }
+
+    static bool TryAdjustVolume(SettingsRow row, GameSettings settings, int clampedDelta)
+    {
+        if (clampedDelta == 0)
+            return false;
+
+        switch (row)
+        {
+            case SettingsRow.MasterVolume:
+                settings.MasterVolume = AdjustVolume(settings.MasterVolume, clampedDelta);
+                return true;
+            case SettingsRow.SfxVolume:
+                settings.SfxVolume = AdjustVolume(settings.SfxVolume, clampedDelta);
+                return true;
+            case SettingsRow.MusicVolume:
+                settings.MusicVolume = AdjustVolume(settings.MusicVolume, clampedDelta);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    static bool TryToggleSetting(
+        SettingsRow row,
+        GameSettings settings,
+        int clampedDelta,
+        out bool displayChanged)
+    {
+        displayChanged = false;
+        switch (row)
+        {
+            case SettingsRow.MusicEnabled:
+                settings.MusicEnabled = !settings.MusicEnabled;
+                return true;
+            case SettingsRow.WindowMode:
+                settings.WindowMode = settings.WindowMode == WindowMode.Windowed
+                    ? WindowMode.BorderlessFullscreen
+                    : WindowMode.Windowed;
+                displayChanged = true;
+                return true;
+            case SettingsRow.VSync:
+                settings.VSync = !settings.VSync;
+                displayChanged = true;
+                return true;
+            case SettingsRow.Difficulty:
+                settings.Difficulty = Tuning.CycleDifficulty(settings.Difficulty, clampedDelta != 0 ? clampedDelta : 1);
+                return true;
+            default:
+                return false;
+        }
     }
 
     OverlayStepResult HandleNewRunConfirm(ActiveOverlay active, int delta, bool activate, bool cancel)

@@ -14,19 +14,55 @@ public sealed class OverlayControllerTests
         var none = controller.Update(default, settings, isDraftOpen: false, draftChoiceCount: 0, isRunOver: false);
         Assert.Equal(ActiveOverlay.None, none.ActiveOverlay);
         Assert.False(none.IsSimulationPaused);
+        Assert.False(controller.IsSimulationPaused(isDraftOpen: false, isRunOver: false));
 
         var runOver = controller.Update(default, settings, isDraftOpen: false, draftChoiceCount: 0, isRunOver: true);
         Assert.Equal(ActiveOverlay.RunOver, runOver.ActiveOverlay);
         Assert.True(runOver.IsSimulationPaused);
+        Assert.True(controller.IsSimulationPaused(isDraftOpen: false, isRunOver: true));
 
         var draftOverRunOver = controller.Update(default, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: true);
         Assert.Equal(ActiveOverlay.UpgradeDraft, draftOverRunOver.ActiveOverlay);
         Assert.True(draftOverRunOver.IsSimulationPaused);
+        Assert.True(controller.IsSimulationPaused(isDraftOpen: true, isRunOver: false));
 
         var toggleSettings = new OverlayRawInput(ToggleSettings: true, false, false, false, false, false, false, false, false);
         var settingsOverAll = controller.Update(toggleSettings, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: true);
         Assert.Equal(ActiveOverlay.Settings, settingsOverAll.ActiveOverlay);
         Assert.True(settingsOverAll.IsSimulationPaused);
+        Assert.True(controller.IsSimulationPaused(isDraftOpen: false, isRunOver: false));
+    }
+
+    [Fact]
+    public void ResetForNewRun_closes_settings_and_confirm_and_resets_draft_edge_state()
+    {
+        var controller = new OverlayController();
+        var settings = new GameSettings();
+        var left = new OverlayRawInput(false, false, false, Left: true, false, false, false, false, false);
+        var toggle = new OverlayRawInput(ToggleSettings: true, false, false, false, false, false, false, false, false);
+        var up = new OverlayRawInput(false, Up: true, false, false, false, false, false, false, false);
+        var activate = new OverlayRawInput(false, false, false, false, false, Activate: true, false, false, false);
+
+        // Move draft cursor to 2, then open Settings and New-Run confirmation.
+        controller.Update(left, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.Equal(2, controller.DraftIndex);
+        controller.Update(toggle, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        controller.Update(up, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        controller.Update(activate, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.True(controller.IsSettingsOpen);
+        Assert.True(controller.IsNewRunConfirmOpen);
+
+        controller.ResetForNewRun();
+
+        Assert.False(controller.IsSettingsOpen);
+        Assert.False(controller.IsNewRunConfirmOpen);
+        Assert.False(controller.IsNewRunConfirmSelected);
+        Assert.Equal(0, controller.DraftIndex);
+        Assert.False(controller.IsSimulationPaused(isDraftOpen: false, isRunOver: false));
+
+        // Draft edge state was reset, so opening draft again starts fresh at index 0.
+        controller.Update(default, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.Equal(0, controller.DraftIndex);
     }
 
     [Fact]
