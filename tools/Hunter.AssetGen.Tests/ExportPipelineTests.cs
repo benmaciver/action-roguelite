@@ -166,9 +166,8 @@ public class ExportPipelineTests
                 var c = sheet.GetPixel(frame.X + x, frame.Y + y);
                 Assert.True(allowedColors.Contains(c), $"{label} unexpected color ({c.R},{c.G},{c.B},{c.A}) at ({x},{y})");
 
-                // Top, left, right borders should remain transparent so exterior outline is never clipped.
-                // Bottom row may hold the boot outline or have 1px margin; we ensure at least 1px margin on top/left/right.
-                if (x == 0 || x == frame.Width - 1 || y == 0)
+                // All four borders should remain transparent so exterior outline is never clipped.
+                if (x == 0 || x == frame.Width - 1 || y == 0 || y == frame.Height - 1)
                 {
                     Assert.Equal(RgbaColor.Transparent, c);
                 }

@@ -33,7 +33,7 @@ public static class HunterBuilder
         var frames = new List<PixelBuffer>(6);
         for (var i = 0; i < 6; i++)
         {
-            var phase = i * (MathF.PI * 2f / 6f);
+            var phase = (i + 0.25f) * (MathF.PI * 2f / 6f);
             var swing = MathF.Sin(phase) * 0.52f;
             var bob = -MathF.Abs(MathF.Sin(phase)) * 2.5f;
             var tailY = MathF.Cos(phase) * 2f;
@@ -114,7 +114,7 @@ public static class HunterBuilder
         // Tactical shades (right-facing)
         var visorX = headX + h.HeadWidthWorld - 12f;
         var visorY = headTopY + 8f;
-        canvas.FillRect(visorX, visorY, 12f, 5f, RgbaColor.FromHex(p.VisorDark));
+        canvas.FillRect(visorX, visorY, 12f, 6f, RgbaColor.FromHex(p.VisorDark));
         canvas.FillRect(visorX + 6f, visorY + 1f, 4f, 2f, RgbaColor.FromHex(p.VisorGlint));
 
         return canvas.Render(addOutline: true, outlineColor: outline);

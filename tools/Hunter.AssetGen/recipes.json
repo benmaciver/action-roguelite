@@ -37,7 +37,7 @@
     "torsoWidthWorld": 20,
     "torsoHeightWorld": 28,
     "legLengthWorld": 28,
-    "shoulderPivotWorld": { "x": 24, "y": 40 }
+    "shoulderPivotWorld": { "x": 24, "y": 30 }
   },
   "weapons": {
     "PulseRifle": {

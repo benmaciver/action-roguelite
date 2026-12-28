@@ -77,7 +77,7 @@ public sealed class HunterRecipe
     public float TorsoWidthWorld { get; init; } = 20f;
     public float TorsoHeightWorld { get; init; } = 28f;
     public float LegLengthWorld { get; init; } = 28f;
-    public WorldPoint ShoulderPivotWorld { get; init; } = new(24f, 40f);
+    public WorldPoint ShoulderPivotWorld { get; init; } = new(24f, 30f);
 }
 
 public sealed class WeaponRecipe

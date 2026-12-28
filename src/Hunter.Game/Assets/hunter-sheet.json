@@ -5,7 +5,7 @@
     "frameHeight": 42,
     "shoulderPivot": {
       "x": 12,
-      "y": 20
+      "y": 15
     },
     "animations": {
       "idle": [
