@@ -27,7 +27,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     double _accumulator;
     int _hitFxTicks = int.MaxValue / 2;
     readonly List<Particle> _particles = new();
-    readonly List<(float X, float Y)> _trail = new();
+    readonly List<HunterTrailSample> _trail = new();
     readonly Random _fxRng = new(1);
     float _stridePhase;
 
@@ -205,10 +205,11 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     void StepSimulationTick()
     {
         var hunter = _world.Hunter;
-        _trail.Add((hunter.X, hunter.Y));
-        if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
-
         var snap = _input.Sample(new Vector2(hunter.X, hunter.Y - Tuning.HunterHeight / 2f), View, _camera);
+        var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, snap.AimX, snap.AimY, _stridePhase);
+        var selection = HunterSpritePose.Select(hunter.Grounded, hunter.VX, hunter.VY, _stridePhase, _world.TickCount, pose.Facing);
+        _trail.Add(new HunterTrailSample(hunter.X, hunter.Y, selection));
+        if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
 
         _world.Tick(snap);
         _stridePhase = HunterPose.StepStridePhase(_stridePhase, _world.Hunter.VX, _world.Hunter.Grounded, Tuning.Dt);

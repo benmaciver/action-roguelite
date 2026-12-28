@@ -48,7 +48,7 @@ internal static partial class GameRenderer
         HunterAssets hunterAssets,
         SimulationWorld world,
         ActionInput input,
-        IReadOnlyList<(float X, float Y)> trail,
+        IReadOnlyList<HunterTrailSample> trail,
         IReadOnlyList<Particle> particles,
         int hitFxTicks,
         float stridePhase,
@@ -68,8 +68,8 @@ internal static partial class GameRenderer
         var interpY = MathHelper.Lerp(hunter.PrevY, hunter.Y, alpha);
 
         var (aimX, aimY) = world.Aim;
-        DrawHunterTrail(batch, pixel, hunter, trail);
-        DrawHunterBody(batch, pixel, hunterAssets, hunter, world.ActiveWeapon, world.MuzzleFlashTicks, world.TickCount, hitFxTicks, aimX, aimY, stridePhase, interpX, interpY);
+        DrawHunterTrail(batch, hunterAssets, hunter, trail);
+        DrawHunterBody(batch, hunterAssets, hunter, world.ActiveWeapon, world.MuzzleFlashTicks, world.TickCount, hitFxTicks, aimX, aimY, stridePhase, interpX, interpY);
 
         if (input.ActiveDevice == InputDeviceKind.Gamepad)
             DrawGamepadReticle(batch, pixel, input.RingRadius, aimX, aimY, interpX, interpY);
