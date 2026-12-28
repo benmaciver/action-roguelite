@@ -1,5 +1,5 @@
 {
-  "worldUnitsPerPixel": 2,
+  "worldUnitsPerPixel": 1,
   "palette": {
     "outline": "#090b10",
     "bandanaHighlight": "#e84545",

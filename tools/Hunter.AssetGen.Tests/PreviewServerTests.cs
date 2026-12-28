@@ -19,7 +19,7 @@ public class PreviewServerTests
     [Fact]
     public async Task PreviewServer_ServesHtmlSheetPngAndMetadataContract()
     {
-        await using var server = PreviewServer.Start(FindRecipePath(), scaleOverride: 2f, port: 0);
+        await using var server = PreviewServer.Start(FindRecipePath(), scaleOverride: 1f, port: 0);
         using var client = new HttpClient { BaseAddress = server.BaseUri };
 
         var htmlResp = await client.GetAsync("/");
@@ -48,9 +48,9 @@ public class PreviewServerTests
         Assert.Equal("application/json", jsonResp.Content.Headers.ContentType?.MediaType);
         var jsonText = await jsonResp.Content.ReadAsStringAsync();
         var metadata = JsonSerializer.Deserialize<SpriteSheetMetadata>(jsonText, SpriteSheetMetadata.JsonOptions)!;
-        Assert.Equal(2f, metadata.DrawScale);
-        Assert.Equal(24, metadata.Hunter.FrameWidth);
-        Assert.Equal(42, metadata.Hunter.FrameHeight);
+        Assert.Equal(1f, metadata.DrawScale);
+        Assert.Equal(48, metadata.Hunter.FrameWidth);
+        Assert.Equal(84, metadata.Hunter.FrameHeight);
 
         var notFoundResp = await client.GetAsync("/nonexistent");
         Assert.Equal(HttpStatusCode.NotFound, notFoundResp.StatusCode);
@@ -74,12 +74,12 @@ public class PreviewServerTests
             Assert.Null(v1.Error);
 
             var initialMeta = await GetMetadataAsync(client);
-            Assert.Equal(2f, initialMeta.DrawScale);
-            Assert.Equal(24, initialMeta.Hunter.FrameWidth);
+            Assert.Equal(1f, initialMeta.DrawScale);
+            Assert.Equal(48, initialMeta.Hunter.FrameWidth);
 
-            // Modify worldUnitsPerPixel from 2 to 4
+            // Modify worldUnitsPerPixel from 1 to 4
             var updatedJson = (await File.ReadAllTextAsync(tempRecipe))
-                .Replace("\"worldUnitsPerPixel\": 2", "\"worldUnitsPerPixel\": 4");
+                .Replace("\"worldUnitsPerPixel\": 1", "\"worldUnitsPerPixel\": 4");
             await File.WriteAllTextAsync(tempRecipe, updatedJson);
 
             var v2 = await WaitForVersionAsync(client, minVersion: 2);

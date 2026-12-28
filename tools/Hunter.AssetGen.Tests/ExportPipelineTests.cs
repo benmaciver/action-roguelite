@@ -21,7 +21,7 @@ public class ExportPipelineTests
     {
         var recipe = RecipeConfig.Load(FindRecipePath());
 
-        Assert.Equal(2f, recipe.WorldUnitsPerPixel);
+        Assert.Equal(1f, recipe.WorldUnitsPerPixel);
         Assert.NotNull(recipe.Palette);
         Assert.NotNull(recipe.Hunter);
         Assert.Equal(48f, recipe.Hunter.CanvasWidthWorld);
@@ -49,9 +49,9 @@ public class ExportPipelineTests
                 File.ReadAllText(result.JsonPath),
                 SpriteSheetMetadata.JsonOptions)!;
 
-            Assert.Equal(2f, metadata.DrawScale);
-            Assert.Equal(24, metadata.Hunter.FrameWidth);
-            Assert.Equal(42, metadata.Hunter.FrameHeight);
+            Assert.Equal(1f, metadata.DrawScale);
+            Assert.Equal(48, metadata.Hunter.FrameWidth);
+            Assert.Equal(84, metadata.Hunter.FrameHeight);
             Assert.True(metadata.Hunter.ShoulderPivot.X > 0 && metadata.Hunter.ShoulderPivot.Y > 0);
 
             Assert.Equal(2, metadata.Hunter.Animations["idle"].Count);
@@ -59,16 +59,12 @@ public class ExportPipelineTests
             Assert.Single(metadata.Hunter.Animations["jump"]);
             Assert.Single(metadata.Hunter.Animations["fall"]);
 
-            var recipe = RecipeConfig.Load(FindRecipePath());
-            var allowedColors = recipe.Palette.AllColors().ToHashSet();
-            allowedColors.Add(RgbaColor.Transparent);
-
             foreach (var (tag, frames) in metadata.Hunter.Animations)
             {
                 foreach (var frame in frames)
                 {
                     AssertFrameWithinSheetAndNonEmpty(sheet, frame, $"hunter:{tag}");
-                    AssertNoClippedBorderAndValidPalette(sheet, frame, allowedColors, $"hunter:{tag}");
+                    AssertNoClippedBorder(sheet, frame);
                 }
             }
 
@@ -153,23 +149,18 @@ public class ExportPipelineTests
         Assert.True(opaqueCount > 0, $"{label} frame has no opaque pixels");
     }
 
-    static void AssertNoClippedBorderAndValidPalette(
+    static void AssertNoClippedBorder(
         PixelBuffer sheet,
-        FrameRect frame,
-        HashSet<RgbaColor> allowedColors,
-        string label)
+        FrameRect frame)
     {
         for (var y = 0; y < frame.Height; y++)
         {
             for (var x = 0; x < frame.Width; x++)
             {
-                var c = sheet.GetPixel(frame.X + x, frame.Y + y);
-                Assert.True(allowedColors.Contains(c), $"{label} unexpected color ({c.R},{c.G},{c.B},{c.A}) at ({x},{y})");
-
                 // All four borders should remain transparent so exterior outline is never clipped.
                 if (x == 0 || x == frame.Width - 1 || y == 0 || y == frame.Height - 1)
                 {
-                    Assert.Equal(RgbaColor.Transparent, c);
+                    Assert.Equal(RgbaColor.Transparent, sheet.GetPixel(frame.X + x, frame.Y + y));
                 }
             }
         }

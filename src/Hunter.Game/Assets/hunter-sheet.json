@@ -1,179 +1,179 @@
 {
-  "drawScale": 2,
+  "drawScale": 1,
   "hunter": {
-    "frameWidth": 24,
-    "frameHeight": 42,
+    "frameWidth": 48,
+    "frameHeight": 84,
     "shoulderPivot": {
-      "x": 12,
-      "y": 15
+      "x": 24,
+      "y": 30
     },
     "animations": {
       "idle": [
         {
           "x": 1,
           "y": 1,
-          "width": 24,
-          "height": 42
+          "width": 48,
+          "height": 84
         },
         {
-          "x": 26,
+          "x": 50,
           "y": 1,
-          "width": 24,
-          "height": 42
+          "width": 48,
+          "height": 84
         }
       ],
       "run": [
         {
-          "x": 51,
+          "x": 99,
           "y": 1,
-          "width": 24,
-          "height": 42
+          "width": 48,
+          "height": 84
         },
         {
-          "x": 76,
+          "x": 148,
           "y": 1,
-          "width": 24,
-          "height": 42
+          "width": 48,
+          "height": 84
         },
         {
-          "x": 101,
+          "x": 197,
           "y": 1,
-          "width": 24,
-          "height": 42
+          "width": 48,
+          "height": 84
         },
         {
-          "x": 126,
-          "y": 1,
-          "width": 24,
-          "height": 42
+          "x": 1,
+          "y": 86,
+          "width": 48,
+          "height": 84
         },
         {
-          "x": 151,
-          "y": 1,
-          "width": 24,
-          "height": 42
+          "x": 50,
+          "y": 86,
+          "width": 48,
+          "height": 84
         },
         {
-          "x": 176,
-          "y": 1,
-          "width": 24,
-          "height": 42
+          "x": 99,
+          "y": 86,
+          "width": 48,
+          "height": 84
         }
       ],
       "jump": [
         {
-          "x": 201,
-          "y": 1,
-          "width": 24,
-          "height": 42
+          "x": 148,
+          "y": 86,
+          "width": 48,
+          "height": 84
         }
       ],
       "fall": [
         {
-          "x": 226,
-          "y": 1,
-          "width": 24,
-          "height": 42
+          "x": 197,
+          "y": 86,
+          "width": 48,
+          "height": 84
         }
       ]
     },
     "aimArm": {
       "frame": {
         "x": 1,
-        "y": 44,
-        "width": 10,
-        "height": 6
+        "y": 171,
+        "width": 20,
+        "height": 12
       },
       "pivot": {
-        "x": 2,
-        "y": 3
+        "x": 4,
+        "y": 6
       }
     }
   },
   "weapons": {
     "PulseRifle": {
       "frame": {
-        "x": 12,
-        "y": 44,
-        "width": 21,
-        "height": 9
+        "x": 22,
+        "y": 171,
+        "width": 42,
+        "height": 18
       },
       "pivot": {
-        "x": 6,
-        "y": 5
+        "x": 12,
+        "y": 10
       },
       "muzzlePoint": {
-        "x": 20,
-        "y": 4.5
+        "x": 40,
+        "y": 9
       }
     },
     "Shotgun": {
       "frame": {
-        "x": 34,
-        "y": 44,
-        "width": 24,
-        "height": 9
+        "x": 65,
+        "y": 171,
+        "width": 48,
+        "height": 18
       },
       "pivot": {
-        "x": 6,
-        "y": 5
+        "x": 12,
+        "y": 10
       },
       "muzzlePoint": {
-        "x": 22.5,
-        "y": 3.5
+        "x": 45,
+        "y": 7
       }
     },
     "Railgun": {
       "frame": {
-        "x": 59,
-        "y": 44,
-        "width": 27,
-        "height": 10
+        "x": 114,
+        "y": 171,
+        "width": 54,
+        "height": 20
       },
       "pivot": {
-        "x": 7,
-        "y": 5.5
+        "x": 14,
+        "y": 11
       },
       "muzzlePoint": {
-        "x": 25.5,
-        "y": 5
+        "x": 51,
+        "y": 10
       }
     },
     "GrenadeLauncher": {
       "frame": {
-        "x": 87,
-        "y": 44,
-        "width": 20,
-        "height": 10
+        "x": 169,
+        "y": 171,
+        "width": 40,
+        "height": 20
       },
       "pivot": {
-        "x": 6,
-        "y": 5
+        "x": 12,
+        "y": 10
       },
       "muzzlePoint": {
-        "x": 18.5,
-        "y": 4.5
+        "x": 37,
+        "y": 9
       }
     }
   },
   "muzzleFlash": {
     "frames": [
       {
-        "x": 108,
-        "y": 44,
-        "width": 10,
-        "height": 8
+        "x": 210,
+        "y": 171,
+        "width": 20,
+        "height": 16
       },
       {
-        "x": 119,
-        "y": 44,
-        "width": 10,
-        "height": 8
+        "x": 231,
+        "y": 171,
+        "width": 20,
+        "height": 16
       }
     ],
     "pivot": {
-      "x": 1,
-      "y": 4
+      "x": 2,
+      "y": 8
     }
   }
 }

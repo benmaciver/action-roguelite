@@ -82,7 +82,7 @@ public class HunterBuilderTests
     }
 
     [Fact]
-    public void BuildAnimations_UsesCommandoBandanaPaletteAndDarkerRearLimbShading()
+    public void BuildAnimations_UsesCoverArtVPaletteAndDarkerRearLimbShading()
     {
         var recipe = LoadDefaultRecipe();
         var p = recipe.Palette;
@@ -90,26 +90,24 @@ public class HunterBuilderTests
 
         var idleColors = CollectUniqueColors(anims["idle"][0]);
         Assert.Contains(RgbaColor.FromHex(p.Outline), idleColors);
-        Assert.Contains(RgbaColor.FromHex(p.BandanaHighlight), idleColors);
-        Assert.Contains(RgbaColor.FromHex(p.BandanaBase), idleColors);
-        Assert.Contains(RgbaColor.FromHex(p.VisorDark), idleColors);
-        Assert.Contains(RgbaColor.FromHex(p.VisorGlint), idleColors);
-        Assert.Contains(RgbaColor.FromHex(p.VestBase), idleColors);
         Assert.Contains(RgbaColor.FromHex(p.SkinBase), idleColors);
-        Assert.Contains(RgbaColor.FromHex(p.PantsBase), idleColors);
-        Assert.Contains(RgbaColor.FromHex(p.PantsRear), idleColors);
-        Assert.Contains(RgbaColor.FromHex(p.BootBase), idleColors);
-        Assert.Contains(RgbaColor.FromHex(p.BootShadow), idleColors);
+        Assert.Contains(RgbaColor.FromHex("#00f0ff"), idleColors);
+        Assert.Contains(RgbaColor.FromHex("#3b1f14"), idleColors);
+        Assert.Contains(RgbaColor.FromHex("#5c3221"), idleColors);
+        Assert.Contains(RgbaColor.FromHex("#172554"), idleColors);
+        Assert.Contains(RgbaColor.FromHex("#0c1324"), idleColors);
+        Assert.Contains(RgbaColor.FromHex("#18181b"), idleColors);
+        Assert.Contains(RgbaColor.FromHex("#94a3b8"), idleColors);
 
-        var frontPants = RgbaColor.FromHex(p.PantsBase);
-        var rearPants = RgbaColor.FromHex(p.PantsRear);
+        var frontJeans = RgbaColor.FromHex("#172554");
+        var rearJeans = RgbaColor.FromHex("#0c1324");
         Assert.True(
-            Luminance(rearPants) < Luminance(frontPants),
-            "Rear leg pants color must be darker than front leg pants color.");
+            Luminance(rearJeans) < Luminance(frontJeans),
+            "Rear leg jeans color must be darker than front leg jeans color.");
     }
 
     [Fact]
-    public void BuildAimArm_UsesVestSkinGlovesAndShoulderPivotWithinUpperTorso()
+    public void BuildAimArm_UsesSamuraiSleeveCyanCuffAndGloveWithShoulderPivotWithinUpperTorso()
     {
         var recipe = LoadDefaultRecipe();
         var p = recipe.Palette;
@@ -117,9 +115,9 @@ public class HunterBuilderTests
 
         var armColors = CollectUniqueColors(armBuffer);
         Assert.Contains(RgbaColor.FromHex(p.Outline), armColors);
-        Assert.Contains(RgbaColor.FromHex(p.VestBase), armColors);
-        Assert.Contains(RgbaColor.FromHex(p.SkinBase), armColors);
-        Assert.Contains(RgbaColor.FromHex(p.GloveBase), armColors);
+        Assert.Contains(RgbaColor.FromHex("#3b1f14"), armColors);
+        Assert.Contains(RgbaColor.FromHex("#00f0ff"), armColors);
+        Assert.Contains(RgbaColor.FromHex("#18181b"), armColors);
 
         Assert.True(armPivot.X > 0 && armPivot.X < armBuffer.Width);
         Assert.True(armPivot.Y > 0 && armPivot.Y < armBuffer.Height);
