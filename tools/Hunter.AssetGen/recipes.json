@@ -44,25 +44,25 @@
       "widthWorld": 42,
       "heightWorld": 18,
       "pivotWorld": { "x": 12, "y": 10 },
-      "muzzlePointWorld": { "x": 38, "y": 8 }
+      "muzzlePointWorld": { "x": 40, "y": 9 }
     },
     "Shotgun": {
       "widthWorld": 48,
       "heightWorld": 18,
       "pivotWorld": { "x": 12, "y": 10 },
-      "muzzlePointWorld": { "x": 44, "y": 7 }
+      "muzzlePointWorld": { "x": 45, "y": 7 }
     },
     "Railgun": {
       "widthWorld": 54,
       "heightWorld": 20,
       "pivotWorld": { "x": 14, "y": 11 },
-      "muzzlePointWorld": { "x": 50, "y": 9 }
+      "muzzlePointWorld": { "x": 51, "y": 10 }
     },
     "GrenadeLauncher": {
       "widthWorld": 40,
       "heightWorld": 20,
       "pivotWorld": { "x": 12, "y": 10 },
-      "muzzlePointWorld": { "x": 36, "y": 8 }
+      "muzzlePointWorld": { "x": 37, "y": 9 }
     }
   }
 }
