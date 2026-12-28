@@ -7,6 +7,8 @@ using Hunter.Sim;
 
 namespace Hunter.AssetGen.Export;
 
+public sealed record BuiltSpriteSheet(byte[] PngBytes, SpriteSheetMetadata Metadata, string MetadataJson);
+
 public sealed record ExportResult(string PngPath, string JsonPath, SpriteSheetMetadata Metadata);
 
 public static class AssetExporter
@@ -14,6 +16,20 @@ public static class AssetExporter
     const int PaddingPx = 1;
 
     public static ExportResult Export(string recipePath, string outDir, float? scaleOverride = null)
+    {
+        var built = BuildSheet(recipePath, scaleOverride);
+
+        Directory.CreateDirectory(outDir);
+        var pngPath = Path.Combine(outDir, "hunter-sheet.png");
+        var jsonPath = Path.Combine(outDir, "hunter-sheet.json");
+
+        File.WriteAllBytes(pngPath, built.PngBytes);
+        File.WriteAllText(jsonPath, built.MetadataJson);
+
+        return new ExportResult(pngPath, jsonPath, built.Metadata);
+    }
+
+    public static BuiltSpriteSheet BuildSheet(string recipePath, float? scaleOverride = null)
     {
         var recipe = RecipeConfig.Load(recipePath);
         var scale = scaleOverride ?? recipe.WorldUnitsPerPixel;
@@ -122,13 +138,9 @@ public static class AssetExporter
             Weapons: weaponMeta,
             MuzzleFlash: new MuzzleFlashMetadata(muzzleRects, muzzlePivot));
 
-        Directory.CreateDirectory(outDir);
-        var pngPath = Path.Combine(outDir, "hunter-sheet.png");
-        var jsonPath = Path.Combine(outDir, "hunter-sheet.json");
+        var pngBytes = PngCodec.Encode(sheet);
+        var metadataJson = JsonSerializer.Serialize(metadata, SpriteSheetMetadata.JsonOptions);
 
-        File.WriteAllBytes(pngPath, PngCodec.Encode(sheet));
-        File.WriteAllText(jsonPath, JsonSerializer.Serialize(metadata, SpriteSheetMetadata.JsonOptions));
-
-        return new ExportResult(pngPath, jsonPath, metadata);
+        return new BuiltSpriteSheet(pngBytes, metadata, metadataJson);
     }
 }
