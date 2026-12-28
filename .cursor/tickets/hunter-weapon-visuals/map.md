@@ -17,10 +17,11 @@ A ready-to-build spec for procedural pixel-art generation, parameter-based refin
 - [Color palette and weapon silhouettes](05-palette-and-weapon-identity.md): Action-hero **Hunter** (`Commando Bandana`: olive vest, red headband, dark shades, 1px `#090b10` outline), primary-black military **Weapon**s (including a long `~44x14` wu pump-action `Shotgun`), and red hit flash.
 - [Procedural pixel-art construction rules](06-procedural-construction-rules.md): Center-point sampling, 4-neighbor 1px `#090b10` exterior outline, darker rear-limb separation, top-left directional shading, `idle`/`run`/`jump`/`fall` (`2`/`6`/`1`/`1`) frames, and `body` -> `aiming arm` -> **Weapon** layering from `shoulderPivot`.
 - [Flow and combat feedback visuals](07-flow-and-combat-feedback.md): Sandevistan rainbow **Hunter** silhouette trail + aura, load-time white-alpha `#ff3b3b` hit flash, 4-tick `blinkOff` hiding body/arm/**Weapon**, yellow `Directional Starburst` muzzle flash at `muzzlePoint`, and no visual **Weapon** recoil.
+- [Game asset loading and renderer integration](08-game-renderer-integration.md): Baked `hunter-sheet.png` + `hunter-sheet.json` copied via `Hunter.Game.csproj`, `HunterPose` frame mapping, `muzzlePoint`-anchored starburst, white-alpha mask reused for hit flash / **Flow** trail / aura, and `SamplerState.PointClamp` scaled by `worldUnitsPerPixel`.
 
 ## Not yet specified
 
-- Final implementation spec: assembling all resolved decisions into the target spec in `.cursor/specs/`.
+None — all decisions on the map are resolved. Ready to synthesize into `.cursor/specs/` via `/to-spec`.
 
 ## Out of scope
 
