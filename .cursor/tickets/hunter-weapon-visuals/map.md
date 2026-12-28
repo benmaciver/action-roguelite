@@ -10,6 +10,8 @@ A ready-to-build spec for procedural pixel-art generation, parameter-based refin
 
 ## Decisions so far
 
+- [Generator location and output format](01-generator-architecture.md): Standalone `tools/Hunter.AssetGen/` C# tool (outside `GameFromScratch.sln`) exports a packed PNG sprite sheet plus JSON metadata committed under `src/Hunter.Game/Assets/`.
+
 ## Not yet specified
 
 - Procedural pixel-art construction rules: how code recipes generate clean silhouettes, shading, outlines, and animations without manual pixel drawing.
