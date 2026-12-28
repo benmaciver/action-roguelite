@@ -6,9 +6,9 @@
 
 **Blocked by:** 01: Standalone asset generator and export pipeline
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `export` produces `idle` (2 frames), `run` (6 frames), `jump` (1 frame), `fall` (1 frame), and the aiming arm sprite with `shoulderPivot` metadata.
-- [ ] All **Hunter** body frames use the `Commando Bandana` palette (crimson headband with tail, dark tactical shades with cyan glint, olive vest, skin, gloves, dark slate cargo pants, matte-black boots) and darker rear-limb shading.
-- [ ] Frames fit within `48x84` world-unit padded bounds with no clipped `#090b10` exterior outlines on canvas borders.
-- [ ] Automated tests verify frame counts, `shoulderPivot`, palette/outline color integrity, and `worldUnitsPerPixel` scaling.
+- [x] `export` produces `idle` (2 frames), `run` (6 frames), `jump` (1 frame), `fall` (1 frame), and the aiming arm sprite with `shoulderPivot` metadata.
+- [x] All **Hunter** body frames use the `Commando Bandana` palette (crimson headband with tail, dark tactical shades with cyan glint, olive vest, skin, gloves, dark slate cargo pants, matte-black boots) and darker rear-limb shading.
+- [x] Frames fit within `48x84` world-unit padded bounds with no clipped `#090b10` exterior outlines on canvas borders.
+- [x] Automated tests verify frame counts, `shoulderPivot`, palette/outline color integrity, and `worldUnitsPerPixel` scaling.
