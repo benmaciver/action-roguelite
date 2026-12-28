@@ -60,7 +60,7 @@ public static class ChunkReachability
             foreach (var action in Actions)
             {
                 var nextMovement = current.Movement.Clone();
-                var nextHunter = CloneHunter(current.Hunter);
+                var nextHunter = current.Hunter.Clone();
                 var hitPit = false;
 
                 for (var t = 0; t < MacroTicks; t++)
@@ -98,18 +98,6 @@ public static class ChunkReachability
 
         return false;
     }
-
-    static HunterState CloneHunter(HunterState h) => new()
-    {
-        X = h.X,
-        Y = h.Y,
-        PrevX = h.PrevX,
-        PrevY = h.PrevY,
-        VX = h.VX,
-        VY = h.VY,
-        Grounded = h.Grounded,
-        CanDoubleJump = h.CanDoubleJump,
-    };
 
     static StateKey KeyOf(HunterState h)
     {

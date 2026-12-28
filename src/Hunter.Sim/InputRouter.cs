@@ -63,6 +63,29 @@ public sealed class InputRouter
 
     public InputSnapshot Update(RawGameplayInput raw)
     {
+        var (mouseMoved, weaponScroll) = UpdateMouseDeltas(raw);
+        var kbMouseActive = IsKeyboardMouseActive(raw, mouseMoved, weaponScroll);
+        var pad = ReadGamepadInput(raw);
+
+        ResolveActiveDevice(kbMouseActive, pad.AnyActive);
+        var (aimX, aimY) = ResolveAim(raw, pad.RightStickActive);
+
+        return new InputSnapshot
+        {
+            MoveX = Math.Clamp(raw.KbMoveX + pad.MoveX, -1f, 1f),
+            Down = raw.KbDown || pad.Down,
+            JumpHeld = raw.KbJumpHeld || raw.PadJumpHeld,
+            Fire = raw.MouseFireHeld || pad.Fire,
+            AimX = aimX,
+            AimY = aimY,
+            WeaponSlot = raw.WeaponSlot,
+            WeaponScrollDelta = weaponScroll,
+            CycleWeaponHeld = raw.PadCycleWeaponHeld,
+        };
+    }
+
+    (bool MouseMoved, int WeaponScroll) UpdateMouseDeltas(in RawGameplayInput raw)
+    {
         var mouseMoved = _hasMouseSample && (raw.MouseScreenX != _prevMouseX || raw.MouseScreenY != _prevMouseY);
         var scrollDelta = _hasMouseSample ? raw.MouseScrollWheel - _prevScrollWheel : 0;
         var weaponScroll = scrollDelta < 0 ? 1 : scrollDelta > 0 ? -1 : 0;
@@ -70,43 +93,42 @@ public sealed class InputRouter
         _prevMouseY = raw.MouseScreenY;
         _prevScrollWheel = raw.MouseScrollWheel;
         _hasMouseSample = true;
+        return (mouseMoved, weaponScroll);
+    }
 
-        var kbMouseActive = raw.KbMoveX != 0f || raw.KbDown || raw.KbJumpHeld || raw.MouseFireHeld ||
-            raw.MouseSecondaryHeld || mouseMoved || raw.WeaponSlot != 0 || weaponScroll != 0;
+    static bool IsKeyboardMouseActive(in RawGameplayInput raw, bool mouseMoved, int weaponScroll) =>
+        raw.KbMoveX != 0f || raw.KbDown || raw.KbJumpHeld || raw.MouseFireHeld ||
+        raw.MouseSecondaryHeld || mouseMoved || raw.WeaponSlot != 0 || weaponScroll != 0;
 
-        var padMove = MathF.Abs(raw.PadLeftStickX) >= StickDeadzone ? raw.PadLeftStickX : 0f;
-        if (raw.PadDpadLeft) padMove -= 1f;
-        if (raw.PadDpadRight) padMove += 1f;
+    static (float MoveX, bool Down, bool Fire, bool RightStickActive, bool AnyActive) ReadGamepadInput(in RawGameplayInput raw)
+    {
+        var moveX = MathF.Abs(raw.PadLeftStickX) >= StickDeadzone ? raw.PadLeftStickX : 0f;
+        if (raw.PadDpadLeft) moveX -= 1f;
+        if (raw.PadDpadRight) moveX += 1f;
 
-        var padDown = raw.PadLeftStickY > DownStickThreshold || raw.PadDpadDown;
-        var padFire = raw.PadRightTrigger > TriggerThreshold || raw.PadFireHeld;
+        var down = raw.PadLeftStickY > DownStickThreshold || raw.PadDpadDown;
+        var fire = raw.PadRightTrigger > TriggerThreshold || raw.PadFireHeld;
         var rightStickActive = raw.PadRightStickX * raw.PadRightStickX + raw.PadRightStickY * raw.PadRightStickY >=
             StickDeadzone * StickDeadzone;
-        var gamepadActive = padMove != 0f || padDown || raw.PadJumpHeld || padFire || raw.PadCycleWeaponHeld || rightStickActive;
+        var anyActive = moveX != 0f || down || raw.PadJumpHeld || fire || raw.PadCycleWeaponHeld || rightStickActive;
+        return (moveX, down, fire, rightStickActive, anyActive);
+    }
 
+    void ResolveActiveDevice(bool kbMouseActive, bool gamepadActive)
+    {
         if (gamepadActive && !kbMouseActive)
             ActiveDevice = InputDeviceKind.Gamepad;
         else if (kbMouseActive)
             ActiveDevice = InputDeviceKind.KeyboardMouse;
+    }
 
+    (float AimX, float AimY) ResolveAim(in RawGameplayInput raw, bool rightStickActive)
+    {
         if (rightStickActive)
             GamepadAimAngle = MathF.Atan2(raw.PadRightStickY, raw.PadRightStickX);
 
-        var (aimX, aimY) = ActiveDevice == InputDeviceKind.Gamepad
+        return ActiveDevice == InputDeviceKind.Gamepad
             ? (MathF.Cos(GamepadAimAngle) * RingRadius, MathF.Sin(GamepadAimAngle) * RingRadius)
             : (raw.MouseWorldDeltaX, raw.MouseWorldDeltaY);
-
-        return new InputSnapshot
-        {
-            MoveX = Math.Clamp(raw.KbMoveX + padMove, -1f, 1f),
-            Down = raw.KbDown || padDown,
-            JumpHeld = raw.KbJumpHeld || raw.PadJumpHeld,
-            Fire = raw.MouseFireHeld || padFire,
-            AimX = aimX,
-            AimY = aimY,
-            WeaponSlot = raw.WeaponSlot,
-            WeaponScrollDelta = weaponScroll,
-            CycleWeaponHeld = raw.PadCycleWeaponHeld,
-        };
     }
 }
