@@ -6,9 +6,9 @@
 
 **Blocked by:** 06: Equipped Weapon 360-degree aiming and muzzlePoint starburst
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Trail history records active **Hunter** body frame index and `Facing` alongside `(X, Y)` and renders stepped silhouette afterimages tinted along a cyan -> lime -> yellow -> magenta gradient fading by trail age and **Flow**.
-- [ ] When `Flow > 0.02f`, a pulsing **Flow** silhouette aura renders behind the **Hunter** using the white-alpha mask, amplified when `IsMaxFlow` is true.
-- [ ] During `hitFxTicks < 6`, the white-alpha mask tinted `#ff3b3b` renders over **Hunter** body, aiming arm, and **Weapon**.
-- [ ] During `hitFxTicks >= 6 && (hitFxTicks / 4) % 2 == 1`, **Hunter** body, aiming arm, and **Weapon** are hidden together.
+- [x] Trail history records active **Hunter** body frame index and `Facing` alongside `(X, Y)` and renders stepped silhouette afterimages tinted along a cyan -> lime -> yellow -> magenta gradient fading by trail age and **Flow**.
+- [x] When `Flow > 0.02f`, a pulsing **Flow** silhouette aura renders behind the **Hunter** using the white-alpha mask, amplified when `IsMaxFlow` is true.
+- [x] During `hitFxTicks < 6`, the white-alpha mask tinted `#ff3b3b` renders over **Hunter** body, aiming arm, and **Weapon**.
+- [x] During `hitFxTicks >= 6 && (hitFxTicks / 4) % 2 == 1`, **Hunter** body, aiming arm, and **Weapon** are hidden together.
