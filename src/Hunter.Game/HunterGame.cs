@@ -28,7 +28,6 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     readonly List<Particle> _particles = new();
     readonly List<(float X, float Y)> _trail = new();
     readonly Random _fxRng = new(1);
-    float _lastAimX = 1f, _lastAimY;
     float _stridePhase;
 
     readonly GameSettings _settings;
@@ -207,11 +206,6 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
 
         var snap = _input.Sample(new Vector2(hunter.X, hunter.Y - Tuning.HunterHeight / 2f), View, _camera);
-        if (snap.AimX != 0f || snap.AimY != 0f)
-        {
-            _lastAimX = snap.AimX;
-            _lastAimY = snap.AimY;
-        }
 
         _world.Tick(snap);
         _stridePhase = HunterPose.StepStridePhase(_stridePhase, _world.Hunter.VX, _world.Hunter.Grounded, Tuning.Dt);
@@ -242,7 +236,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         GraphicsDevice.Clear(ClearColor);
 
         _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CameraMatrix);
-        GameRenderer.DrawWorld(_batch, _pixel, _world, _input, _trail, _particles, _hitFxTicks, _lastAimX, _lastAimY, _stridePhase, alpha);
+        GameRenderer.DrawWorld(_batch, _pixel, _world, _input, _trail, _particles, _hitFxTicks, _stridePhase, alpha);
         _batch.End();
 
         _batch.Begin(samplerState: SamplerState.PointClamp);

@@ -39,8 +39,8 @@ internal static partial class GameRenderer
         HunterState hunter,
         long tickCount,
         int hitFxTicks,
-        float lastAimX,
-        float lastAimY,
+        float aimX,
+        float aimY,
         float stridePhase,
         float x,
         float y)
@@ -57,7 +57,7 @@ internal static partial class GameRenderer
         var blinkOff = hunter.Invulnerable && hitFxTicks >= HunterHitFlashTicks && (hitFxTicks / HunterBlinkPeriodTicks) % 2 == 1;
         if (blinkOff) return;
 
-        var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, lastAimX, lastAimY, stridePhase);
+        var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, aimX, aimY, stridePhase);
         var isHitFlash = hitFxTicks < HunterHitFlashTicks;
         var primaryColor = isHitFlash ? Color.White : HunterBodyColor;
         var backLimbColor = isHitFlash ? new Color(220, 220, 220) : HunterBackLimbColor;
@@ -100,12 +100,12 @@ internal static partial class GameRenderer
             new Vector2(0.12f, 0.5f), new Vector2(36f, 8f), SpriteEffects.None, 0f);
     }
 
-    static void DrawGamepadReticle(SpriteBatch batch, Texture2D pixel, float radius, float lastAimX, float lastAimY, float x, float y)
+    static void DrawGamepadReticle(SpriteBatch batch, Texture2D pixel, float radius, float aimX, float aimY, float x, float y)
     {
         var hunterCenter = new Vector2(x, y - Tuning.HunterHeight / 2f);
-        var aimLen = MathF.Sqrt(lastAimX * lastAimX + lastAimY * lastAimY);
-        var dirX = aimLen > 0.001f ? lastAimX / aimLen : 1f;
-        var dirY = aimLen > 0.001f ? lastAimY / aimLen : 0f;
+        var aimLen = MathF.Sqrt(aimX * aimX + aimY * aimY);
+        var dirX = aimLen > 0.001f ? aimX / aimLen : 1f;
+        var dirY = aimLen > 0.001f ? aimY / aimLen : 0f;
         var reticlePos = hunterCenter + new Vector2(dirX * radius, dirY * radius);
 
         for (var i = 0; i < ReticleDotCount; i++)
