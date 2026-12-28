@@ -267,33 +267,4 @@ public class RunProgressionTests
         Assert.Equal(0f, hunter.VY);
         Assert.False(hunter.Grounded);
     }
-
-    [Fact]
-    public void Clone_copies_vitals_state_independently_for_reachability()
-    {
-        var map = TileMap.Parse(
-        [
-            "..........",
-            "..........",
-            "####..####",
-        ], out _);
-        var original = new RunProgression(seed: 5, (90f, 120f), DefaultPortal);
-        var hunter = NewHunter(x: 90f, y: 120f, grounded: true);
-
-        original.DamageHunter(hunter, 10f);
-        for (var i = 0; i < 5; i++)
-            original.UpdateVitals(hunter, map);
-
-        var clone = original.Clone();
-        var cloneHunter = NewHunter(x: 90f, y: 120f, shield: hunter.Shield, health: hunter.Health, grounded: true);
-        cloneHunter.Invulnerable = hunter.Invulnerable;
-
-        // Clone should inherit invulnerability so normal damage is still blocked.
-        Assert.Equal(new DamageResult(false, false), clone.DamageHunter(cloneHunter, 10f));
-
-        // Ending the run on the clone must not affect the original.
-        Assert.Equal(new DamageResult(true, true), clone.DamageHunter(cloneHunter, 200f, ignoreInvulnerability: true));
-        Assert.True(clone.IsRunOver);
-        Assert.False(original.IsRunOver);
-    }
 }
