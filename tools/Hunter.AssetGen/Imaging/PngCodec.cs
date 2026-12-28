@@ -66,12 +66,34 @@ public static class PngCodec
             throw new InvalidDataException("Invalid PNG signature.");
         }
 
+        using var idatBuffer = new MemoryStream();
+        var (width, height) = ReadChunks(pngBytes, idatBuffer);
+
+        if (width <= 0 || height <= 0)
+        {
+            throw new InvalidDataException("Missing or invalid PNG IHDR chunk.");
+        }
+
+        if (idatBuffer.Length == 0)
+        {
+            throw new InvalidDataException("Missing PNG IDAT chunk.");
+        }
+
+        idatBuffer.Position = 0;
+        var raw = new byte[height * (1 + width * 4)];
+        using (var zlib = new ZLibStream(idatBuffer, CompressionMode.Decompress))
+        {
+            zlib.ReadExactly(raw);
+        }
+
+        return UnfilterScanlines(raw, width, height);
+    }
+
+    static (int Width, int Height) ReadChunks(byte[] pngBytes, MemoryStream idatBuffer)
+    {
         var pos = 8;
         var width = 0;
         var height = 0;
-        byte bitDepth = 0;
-        byte colorType = 0;
-        using var idatBuffer = new MemoryStream();
 
         while (pos + 12 <= pngBytes.Length)
         {
@@ -79,8 +101,7 @@ public static class PngCodec
             var typeSpan = pngBytes.AsSpan(pos + 4, 4);
             var dataSpan = pngBytes.AsSpan(pos + 8, length);
             var expectedCrc = BinaryPrimitives.ReadUInt32BigEndian(pngBytes.AsSpan(pos + 8 + length, 4));
-            var actualCrc = ComputeCrc32(typeSpan, dataSpan);
-            if (expectedCrc != actualCrc)
+            if (expectedCrc != ComputeCrc32(typeSpan, dataSpan))
             {
                 throw new InvalidDataException("PNG chunk CRC mismatch.");
             }
@@ -89,8 +110,8 @@ public static class PngCodec
             {
                 width = BinaryPrimitives.ReadInt32BigEndian(dataSpan[0..4]);
                 height = BinaryPrimitives.ReadInt32BigEndian(dataSpan[4..8]);
-                bitDepth = dataSpan[8];
-                colorType = dataSpan[9];
+                var bitDepth = dataSpan[8];
+                var colorType = dataSpan[9];
                 if (bitDepth != 8 || colorType != 6)
                 {
                     throw new NotSupportedException($"Only 8-bit RGBA PNGs are supported (got depth={bitDepth}, colorType={colorType}).");
@@ -108,19 +129,12 @@ public static class PngCodec
             pos += 12 + length;
         }
 
-        if (width <= 0 || height <= 0)
-        {
-            throw new InvalidDataException("Missing or invalid PNG IHDR chunk.");
-        }
+        return (width, height);
+    }
 
-        idatBuffer.Position = 0;
+    static PixelBuffer UnfilterScanlines(byte[] raw, int width, int height)
+    {
         var stride = 1 + width * 4;
-        var raw = new byte[height * stride];
-        using (var zlib = new ZLibStream(idatBuffer, CompressionMode.Decompress))
-        {
-            zlib.ReadExactly(raw);
-        }
-
         var result = new PixelBuffer(width, height);
         for (var y = 0; y < height; y++)
         {
@@ -129,6 +143,7 @@ public static class PngCodec
             {
                 throw new NotSupportedException($"Unsupported PNG scanline filter {raw[rowOffset]}.");
             }
+
             for (var x = 0; x < width; x++)
             {
                 var pxOffset = rowOffset + 1 + x * 4;
