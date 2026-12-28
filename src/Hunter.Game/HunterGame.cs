@@ -206,16 +206,26 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     {
         var hunter = _world.Hunter;
         var snap = _input.Sample(new Vector2(hunter.X, hunter.Y - Tuning.HunterHeight / 2f), View, _camera);
-        var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, snap.AimX, snap.AimY, _stridePhase);
-        var selection = HunterSpritePose.Select(hunter.Grounded, hunter.VX, hunter.VY, _stridePhase, _world.TickCount, pose.Facing);
-        _trail.Add(new HunterTrailSample(hunter.X, hunter.Y, selection));
-        if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
+        RecordHunterTrail(hunter, snap);
 
         _world.Tick(snap);
         _stridePhase = HunterPose.StepStridePhase(_stridePhase, _world.Hunter.VX, _world.Hunter.Grounded, Tuning.Dt);
         _camera.Update(_world.Hunter.X, _world.Hunter.VX, snap.AimX, _world.Hunter.Flow, Tuning.Dt);
         if (_hitFxTicks < int.MaxValue / 2) _hitFxTicks++;
 
+        UpdateParticles();
+    }
+
+    void RecordHunterTrail(HunterState hunter, InputSnapshot snap)
+    {
+        var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, snap.AimX, snap.AimY, _stridePhase);
+        var selection = HunterSpritePose.Select(hunter.Grounded, hunter.VX, hunter.VY, _stridePhase, _world.TickCount, pose.Facing);
+        _trail.Add(new HunterTrailSample(hunter.X, hunter.Y, selection));
+        if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
+    }
+
+    void UpdateParticles()
+    {
         for (var i = _particles.Count - 1; i >= 0; i--)
         {
             var pt = _particles[i];
