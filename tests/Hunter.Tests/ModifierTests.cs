@@ -517,20 +517,16 @@ public class ModifierTests
     }
 
     [Fact]
-    public void ModifierCatalog_GetWeaponStatModifiers_returns_weapon_stat_tuple()
+    public void ModifierCatalog_TryGetUnlockWeapon_maps_unlock_modifiers_from_weapon_specs()
     {
-        Assert.Equal(
-            (ModifierKind.PulseRifleDamage, ModifierKind.PulseRifleFireRate, ModifierKind.PulseRifleProjectileSpeed),
-            ModifierCatalog.GetWeaponStatModifiers(WeaponKind.PulseRifle));
-        Assert.Equal(
-            (ModifierKind.ShotgunDamage, ModifierKind.ShotgunFireRate, ModifierKind.ShotgunProjectileSpeed),
-            ModifierCatalog.GetWeaponStatModifiers(WeaponKind.Shotgun));
-        Assert.Equal(
-            (ModifierKind.RailgunDamage, ModifierKind.RailgunFireRate, ModifierKind.RailgunProjectileSpeed),
-            ModifierCatalog.GetWeaponStatModifiers(WeaponKind.Railgun));
-        Assert.Equal(
-            (ModifierKind.GrenadeLauncherDamage, ModifierKind.GrenadeLauncherFireRate, ModifierKind.GrenadeLauncherProjectileSpeed),
-            ModifierCatalog.GetWeaponStatModifiers(WeaponKind.GrenadeLauncher));
+        Assert.True(ModifierCatalog.TryGetUnlockWeapon(ModifierKind.UnlockShotgun, out var shotgun));
+        Assert.Equal(WeaponKind.Shotgun, shotgun);
+        Assert.True(ModifierCatalog.TryGetUnlockWeapon(ModifierKind.UnlockRailgun, out var railgun));
+        Assert.Equal(WeaponKind.Railgun, railgun);
+        Assert.True(ModifierCatalog.TryGetUnlockWeapon(ModifierKind.UnlockGrenadeLauncher, out var grenade));
+        Assert.Equal(WeaponKind.GrenadeLauncher, grenade);
+        Assert.False(ModifierCatalog.TryGetUnlockWeapon(ModifierKind.PulseRifleDamage, out _));
+        Assert.False(ModifierCatalog.TryGetUnlockWeapon(ModifierKind.FlowGainRate, out _));
     }
 
     [Fact]

@@ -160,10 +160,10 @@ public sealed class RunProgression
     }
 
     /// <summary>Opens a filtered 3-choice Upgrade Draft and freezes Flow.</summary>
-    public IReadOnlyList<ModifierKind> OpenDraft(IReadOnlyList<WeaponSlotState> weaponSlots)
+    public IReadOnlyList<ModifierKind> OpenDraft(IReadOnlyList<bool> unlockedWeapons)
     {
         _draftChoices.Clear();
-        var pool = ModifierCatalog.All.Where(kind => IsModifierAvailableInDraft(kind, weaponSlots)).ToArray();
+        var pool = ModifierCatalog.All.Where(kind => IsModifierAvailableInDraft(kind, unlockedWeapons)).ToArray();
         var count = Math.Min(3, pool.Length);
         for (var i = 0; i < count; i++)
         {
@@ -217,23 +217,19 @@ public sealed class RunProgression
         return new VitalsUpdateResult(dmg.Hit, dmg.RunEnded, RespawnedFromPit: true);
     }
 
-    static bool IsModifierAvailableInDraft(ModifierKind kind, IReadOnlyList<WeaponSlotState> weaponSlots)
+    static bool IsModifierAvailableInDraft(ModifierKind kind, IReadOnlyList<bool> unlockedWeapons)
     {
         if (ModifierCatalog.TryGetWeaponTarget(kind, out var weapon))
-            return IsWeaponUnlocked(weaponSlots, weapon);
+            return IsWeaponUnlocked(unlockedWeapons, weapon);
         if (ModifierCatalog.TryGetUnlockWeapon(kind, out var unlockWeapon))
-            return !IsWeaponUnlocked(weaponSlots, unlockWeapon);
+            return !IsWeaponUnlocked(unlockedWeapons, unlockWeapon);
         return true;
     }
 
-    static bool IsWeaponUnlocked(IReadOnlyList<WeaponSlotState> weaponSlots, WeaponKind weapon)
+    static bool IsWeaponUnlocked(IReadOnlyList<bool> unlockedWeapons, WeaponKind weapon)
     {
-        for (var i = 0; i < weaponSlots.Count; i++)
-        {
-            if (weaponSlots[i].Kind == weapon)
-                return weaponSlots[i].Unlocked;
-        }
-        return false;
+        var index = (int)weapon;
+        return (uint)index < (uint)unlockedWeapons.Count && unlockedWeapons[index];
     }
 
     bool IsHunterInPortal(HunterState hunter) =>

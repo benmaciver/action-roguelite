@@ -23,9 +23,9 @@ public class RunProgressionTests
             Grounded = grounded,
         };
 
-    static WeaponSlotState[] SlotsWithUnlocked(params WeaponKind[] unlocked) =>
+    static bool[] UnlockedFlags(params WeaponKind[] unlocked) =>
         WeaponCatalog.All
-            .Select((kind, i) => new WeaponSlotState(i + 1, kind, WeaponCatalog.GetName(kind), unlocked.Contains(kind), i == 0))
+            .Select(kind => unlocked.Contains(kind))
             .ToArray();
 
     [Fact]
@@ -191,7 +191,7 @@ public class RunProgressionTests
         Assert.Throws<InvalidOperationException>(() => progression.SelectDraftChoice(hunter, 0));
 
         progression.ApplyModifier(hunter, ModifierKind.HealthRestoreOnWaveClear);
-        var slots = SlotsWithUnlocked(WeaponKind.PulseRifle, WeaponKind.Shotgun);
+        var unlockedFlags = UnlockedFlags(WeaponKind.PulseRifle, WeaponKind.Shotgun);
 
         for (var i = 0; i < 20; i++)
         {
@@ -206,7 +206,7 @@ public class RunProgressionTests
             Assert.False(iterProgression.FlowFrozen);
             Assert.Empty(iterProgression.DraftChoices);
 
-            var choices = iterProgression.OpenDraft(slots);
+            var choices = iterProgression.OpenDraft(unlockedFlags);
             Assert.True(iterProgression.IsDraftOpen);
             Assert.True(iterProgression.FlowFrozen);
             Assert.Equal(3, choices.Count);
@@ -217,7 +217,7 @@ public class RunProgressionTests
         }
 
         progression.RecordWaveCleared(hunter);
-        var waveChoices = progression.OpenDraft(slots);
+        var waveChoices = progression.OpenDraft(unlockedFlags);
         Assert.Equal(Tuning.MaxHealth - 20f + Tuning.HealthRestorePerStack, hunter.Health);
         Assert.Throws<ArgumentOutOfRangeException>(() => progression.SelectDraftChoice(hunter, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => progression.SelectDraftChoice(hunter, waveChoices.Count));
@@ -237,12 +237,12 @@ public class RunProgressionTests
     {
         var progression = new RunProgression(seed: 12, DefaultSpawn, DefaultPortal);
         var hunter = NewHunter(x: DefaultPortal.X, y: DefaultPortal.Y);
-        var slots = SlotsWithUnlocked(WeaponKind.PulseRifle);
+        var unlockedFlags = UnlockedFlags(WeaponKind.PulseRifle);
 
         Assert.Null(progression.TryEnterPortal(hunter));
 
         progression.RecordWaveCleared(hunter);
-        progression.OpenDraft(slots);
+        progression.OpenDraft(unlockedFlags);
         progression.SelectDraftChoice(hunter, 0);
         Assert.True(progression.IsPortalOpen);
         Assert.True(progression.FlowFrozen);
