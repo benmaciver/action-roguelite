@@ -216,7 +216,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
 
         _world.Tick(snap);
         _stridePhase = HunterPose.StepStridePhase(_stridePhase, _world.Hunter.VX, _world.Hunter.Grounded, Tuning.Dt);
-        _camera.Update(_world.Hunter.X, _world.Hunter.VX, snap.AimX, _world.Hunter.Flow, Tuning.Dt);
+        _camera.Update(_world.Hunter.X, _world.Hunter.Y, _world.Hunter.VX, snap.AimX, _world.Hunter.Flow, Tuning.Dt);
         if (_hitFxTicks < int.MaxValue / 2) _hitFxTicks++;
 
         UpdateParticles();
