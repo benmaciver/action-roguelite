@@ -27,25 +27,38 @@ public sealed partial class HunterGame
 
     static OverlayRawInput SampleOverlayInput(KeyboardState keys, GamePadState pad)
     {
-        var padConnected = pad.IsConnected;
         return new OverlayRawInput(
-            ToggleSettings: keys.IsKeyDown(Keys.Tab) || keys.IsKeyDown(Keys.F1) ||
-                            (padConnected && pad.IsButtonDown(Buttons.Start)),
-            Up: keys.IsKeyDown(Keys.Up) || keys.IsKeyDown(Keys.W) ||
-                (padConnected && (pad.IsButtonDown(Buttons.DPadUp) || pad.IsButtonDown(Buttons.LeftThumbstickUp))),
-            Down: keys.IsKeyDown(Keys.Down) || keys.IsKeyDown(Keys.S) ||
-                  (padConnected && (pad.IsButtonDown(Buttons.DPadDown) || pad.IsButtonDown(Buttons.LeftThumbstickDown))),
-            Left: keys.IsKeyDown(Keys.Left) || keys.IsKeyDown(Keys.A) ||
-                  (padConnected && (pad.IsButtonDown(Buttons.DPadLeft) || pad.IsButtonDown(Buttons.LeftThumbstickLeft))),
-            Right: keys.IsKeyDown(Keys.Right) || keys.IsKeyDown(Keys.D) ||
-                   (padConnected && (pad.IsButtonDown(Buttons.DPadRight) || pad.IsButtonDown(Buttons.LeftThumbstickRight))),
-            Activate: keys.IsKeyDown(Keys.Enter) || keys.IsKeyDown(Keys.Space) ||
-                      (padConnected && pad.IsButtonDown(Buttons.A)),
-            Cancel: keys.IsKeyDown(Keys.Escape) ||
-                    (padConnected && pad.IsButtonDown(Buttons.B)),
-            DraftSelect: keys.IsKeyDown(Keys.Enter) ||
-                         (padConnected && pad.IsButtonDown(Buttons.X)),
-            Restart: keys.IsKeyDown(Keys.R) || keys.IsKeyDown(Keys.Enter) ||
-                     (padConnected && pad.IsButtonDown(Buttons.A)));
+            ToggleSettings: AnyKeyDown(keys, Keys.Tab, Keys.F1) || AnyPadDown(pad, Buttons.Start),
+            Up: AnyKeyDown(keys, Keys.Up, Keys.W) || AnyPadDown(pad, Buttons.DPadUp, Buttons.LeftThumbstickUp),
+            Down: AnyKeyDown(keys, Keys.Down, Keys.S) || AnyPadDown(pad, Buttons.DPadDown, Buttons.LeftThumbstickDown),
+            Left: AnyKeyDown(keys, Keys.Left, Keys.A) || AnyPadDown(pad, Buttons.DPadLeft, Buttons.LeftThumbstickLeft),
+            Right: AnyKeyDown(keys, Keys.Right, Keys.D) || AnyPadDown(pad, Buttons.DPadRight, Buttons.LeftThumbstickRight),
+            Activate: AnyKeyDown(keys, Keys.Enter, Keys.Space) || AnyPadDown(pad, Buttons.A),
+            Cancel: AnyKeyDown(keys, Keys.Escape) || AnyPadDown(pad, Buttons.B),
+            DraftSelect: AnyKeyDown(keys, Keys.Enter) || AnyPadDown(pad, Buttons.X),
+            Restart: AnyKeyDown(keys, Keys.R, Keys.Enter) || AnyPadDown(pad, Buttons.A));
+    }
+
+    static bool AnyKeyDown(KeyboardState keys, params Keys[] candidates)
+    {
+        foreach (var key in candidates)
+        {
+            if (keys.IsKeyDown(key))
+                return true;
+        }
+        return false;
+    }
+
+    static bool AnyPadDown(GamePadState pad, params Buttons[] candidates)
+    {
+        if (!pad.IsConnected)
+            return false;
+
+        foreach (var button in candidates)
+        {
+            if (pad.IsButtonDown(button))
+                return true;
+        }
+        return false;
     }
 }
