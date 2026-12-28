@@ -1,0 +1,179 @@
+{
+  "drawScale": 2,
+  "hunter": {
+    "frameWidth": 24,
+    "frameHeight": 42,
+    "shoulderPivot": {
+      "x": 12,
+      "y": 20
+    },
+    "animations": {
+      "idle": [
+        {
+          "x": 1,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        },
+        {
+          "x": 26,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        }
+      ],
+      "run": [
+        {
+          "x": 51,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        },
+        {
+          "x": 76,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        },
+        {
+          "x": 101,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        },
+        {
+          "x": 126,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        },
+        {
+          "x": 151,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        },
+        {
+          "x": 176,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        }
+      ],
+      "jump": [
+        {
+          "x": 201,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        }
+      ],
+      "fall": [
+        {
+          "x": 226,
+          "y": 1,
+          "width": 24,
+          "height": 42
+        }
+      ]
+    },
+    "aimArm": {
+      "frame": {
+        "x": 1,
+        "y": 44,
+        "width": 10,
+        "height": 6
+      },
+      "pivot": {
+        "x": 2,
+        "y": 3
+      }
+    }
+  },
+  "weapons": {
+    "PulseRifle": {
+      "frame": {
+        "x": 12,
+        "y": 44,
+        "width": 21,
+        "height": 9
+      },
+      "pivot": {
+        "x": 6,
+        "y": 5
+      },
+      "muzzlePoint": {
+        "x": 19,
+        "y": 4
+      }
+    },
+    "Shotgun": {
+      "frame": {
+        "x": 34,
+        "y": 44,
+        "width": 24,
+        "height": 9
+      },
+      "pivot": {
+        "x": 6,
+        "y": 5
+      },
+      "muzzlePoint": {
+        "x": 22,
+        "y": 3.5
+      }
+    },
+    "Railgun": {
+      "frame": {
+        "x": 59,
+        "y": 44,
+        "width": 27,
+        "height": 10
+      },
+      "pivot": {
+        "x": 7,
+        "y": 5.5
+      },
+      "muzzlePoint": {
+        "x": 25,
+        "y": 4.5
+      }
+    },
+    "GrenadeLauncher": {
+      "frame": {
+        "x": 87,
+        "y": 44,
+        "width": 20,
+        "height": 10
+      },
+      "pivot": {
+        "x": 6,
+        "y": 5
+      },
+      "muzzlePoint": {
+        "x": 18,
+        "y": 4
+      }
+    }
+  },
+  "muzzleFlash": {
+    "frames": [
+      {
+        "x": 108,
+        "y": 44,
+        "width": 10,
+        "height": 8
+      },
+      {
+        "x": 119,
+        "y": 44,
+        "width": 8,
+        "height": 6
+      }
+    ],
+    "pivot": {
+      "x": 1,
+      "y": 4
+    }
+  }
+}
