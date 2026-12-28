@@ -13,6 +13,7 @@ A ready-to-build spec for procedural pixel-art generation, parameter-based refin
 - [Generator location and output format](01-generator-architecture.md): Standalone `tools/Hunter.AssetGen/` C# tool (outside `GameFromScratch.sln`) exports a packed PNG sprite sheet plus JSON metadata committed under `src/Hunter.Game/Assets/`.
 - [Hunter sprite structure and articulation](02-hunter-sprite-structure.md): Pre-rendered full-body frames (`idle`, `run`, `jump`, `fall`) mirrored by `Facing`, plus one aiming arm and four **Weapon** sprites rotated continuously by `AimAngle`.
 - [Pixel density and silhouette proportions](03-pixel-density-and-proportions.md): Adjustable `worldUnitsPerPixel` scale (default `2`, i.e. `20x40` px for `40x80` world units) on a `48x84` world-unit padded frame, with distinct `32`–`48` world-unit **Weapon** sizes and per-**Weapon** pivots.
+- [Parameterized refinement and preview workflow](04-refinement-workflow.md): `recipes.json` holds tunable parameters (`worldUnitsPerPixel`, `palette`, `hunter`, `weapons`) for C# shape builders, with `preview` (local HTTP auto-reload HTML viewer) and `export` (writes packed PNG + JSON to `src/Hunter.Game/Assets/`) CLI subcommands.
 
 ## Not yet specified
 
