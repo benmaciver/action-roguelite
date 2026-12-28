@@ -108,6 +108,10 @@ internal sealed class HunterAssets : IDisposable
         return frames[selection.FrameIndex].ToXnaRectangle();
     }
 
+    public WeaponAssetMetadata GetWeapon(WeaponKind kind) => Metadata.Weapons[kind.ToString()];
+
+    public Rectangle GetMuzzleFlashFrame(int frameIndex) => Metadata.MuzzleFlash.Frames[frameIndex].ToXnaRectangle();
+
     static Texture2D CreateWhiteAlphaMask(GraphicsDevice graphicsDevice, Texture2D source)
     {
         var pixels = new Color[source.Width * source.Height];
@@ -155,6 +159,24 @@ internal sealed class HunterAssets : IDisposable
             throw new InvalidDataException($"Missing hunter aimArm metadata in {jsonPath}");
 
         ValidateFrame(metadata.Hunter.AimArm.Frame, sheetWidth, sheetHeight, "hunter.aimArm.frame", jsonPath);
+
+        if (metadata.Weapons is null)
+            throw new InvalidDataException($"Missing weapons metadata in {jsonPath}");
+
+        foreach (var kind in Enum.GetValues<WeaponKind>())
+        {
+            var key = kind.ToString();
+            if (!metadata.Weapons.TryGetValue(key, out var weapon) || weapon is null || weapon.Pivot is null || weapon.MuzzlePoint is null)
+                throw new InvalidDataException($"Missing weapon metadata for '{key}' in {jsonPath}");
+
+            ValidateFrame(weapon.Frame, sheetWidth, sheetHeight, $"weapons.{key}.frame", jsonPath);
+        }
+
+        if (metadata.MuzzleFlash is null || metadata.MuzzleFlash.Frames is null || metadata.MuzzleFlash.Frames.Count == 0 || metadata.MuzzleFlash.Pivot is null)
+            throw new InvalidDataException($"Missing muzzleFlash metadata in {jsonPath}");
+
+        for (var i = 0; i < metadata.MuzzleFlash.Frames.Count; i++)
+            ValidateFrame(metadata.MuzzleFlash.Frames[i], sheetWidth, sheetHeight, $"muzzleFlash.frames[{i}]", jsonPath);
     }
 
     static void ValidateFrame(SpriteFrameRect? frame, int sheetWidth, int sheetHeight, string label, string jsonPath)
