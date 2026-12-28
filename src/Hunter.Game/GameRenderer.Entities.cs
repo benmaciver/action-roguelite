@@ -13,7 +13,6 @@ internal static partial class GameRenderer
     const int ReticleDotCount = 24;
 
     static readonly Color HitFlashColor = new(255, 59, 59);
-    static readonly Color RifleColor = new(180, 220, 245);
     static readonly Color MaxFlowColor = new(255, 230, 110);
     static readonly Color NormalFlowColor = new(90, 220, 255);
 
@@ -36,6 +35,8 @@ internal static partial class GameRenderer
         Texture2D pixel,
         HunterAssets hunterAssets,
         HunterState hunter,
+        WeaponKind activeWeapon,
+        int muzzleFlashTicks,
         long tickCount,
         int hitFxTicks,
         float aimX,
@@ -86,10 +87,37 @@ internal static partial class GameRenderer
         if (isHitFlash)
             batch.Draw(hunterAssets.MaskTexture, shoulderWorldPos, armFrame, HitFlashColor, pose.AimAngle, armOrigin, drawScale, armEffects, 0f);
 
-        var rifleColor = isHitFlash ? HitFlashColor : RifleColor;
-        var handPos = shoulderWorldPos + new Vector2(MathF.Cos(pose.AimAngle) * 10f, MathF.Sin(pose.AimAngle) * 10f);
-        batch.Draw(pixel, handPos, null, rifleColor, pose.AimAngle,
-            new Vector2(0.12f, 0.5f), new Vector2(36f, 8f), SpriteEffects.None, 0f);
+        var weapon = hunterAssets.GetWeapon(activeWeapon);
+        var weaponTransform = WeaponSpriteTransform.Compute(
+            shoulderWorldPos.X,
+            shoulderWorldPos.Y,
+            pose.AimAngle,
+            pose.Facing,
+            drawScale,
+            weapon.Frame.Height,
+            weapon.Pivot.X,
+            weapon.Pivot.Y,
+            weapon.MuzzlePoint.X,
+            weapon.MuzzlePoint.Y);
+        var weaponFrame = weapon.Frame.ToXnaRectangle();
+        var weaponOrigin = new Vector2(weaponTransform.OriginX, weaponTransform.OriginY);
+        var weaponEffects = weaponTransform.FlipVertically ? SpriteEffects.FlipVertically : SpriteEffects.None;
+
+        batch.Draw(hunterAssets.SheetTexture, shoulderWorldPos, weaponFrame, Color.White, pose.AimAngle, weaponOrigin, drawScale, weaponEffects, 0f);
+        if (isHitFlash)
+            batch.Draw(hunterAssets.MaskTexture, shoulderWorldPos, weaponFrame, HitFlashColor, pose.AimAngle, weaponOrigin, drawScale, weaponEffects, 0f);
+
+        if (muzzleFlashTicks > 0)
+        {
+            var flashMeta = metadata.MuzzleFlash;
+            var flashIndex = WeaponSpriteTransform.SelectMuzzleFlashFrameIndex(muzzleFlashTicks, flashMeta.Frames.Count);
+            var flashFrame = hunterAssets.GetMuzzleFlashFrame(flashIndex);
+            var flashOriginY = WeaponSpriteTransform.ComputeOriginY(flashFrame.Height, flashMeta.Pivot.Y, weaponTransform.FlipVertically);
+            var flashOrigin = new Vector2(flashMeta.Pivot.X, flashOriginY);
+            var muzzlePos = new Vector2(weaponTransform.MuzzleWorldX, weaponTransform.MuzzleWorldY);
+
+            batch.Draw(hunterAssets.SheetTexture, muzzlePos, flashFrame, Color.White, pose.AimAngle, flashOrigin, drawScale, weaponEffects, 0f);
+        }
     }
 
     static void DrawGamepadReticle(SpriteBatch batch, Texture2D pixel, float radius, float aimX, float aimY, float x, float y)
@@ -194,11 +222,6 @@ internal static partial class GameRenderer
             var pos = new Vector2(px, py);
             batch.Draw(pixel, pos, null, new Color(255, 120, 30) * 0.45f, 0f, new Vector2(0.5f, 0.5f), new Vector2(28, 28), SpriteEffects.None, 0);
             batch.Draw(pixel, pos, null, new Color(255, 225, 130), 0f, new Vector2(0.5f, 0.5f), new Vector2(14, 14), SpriteEffects.None, 0);
-        }
-        if (world.MuzzleFlashTicks > 0)
-        {
-            batch.Draw(pixel, new Vector2(world.MuzzleX, world.MuzzleY), null, new Color(200, 245, 255), 0f,
-                new Vector2(0.5f, 0.5f), new Vector2(28, 28), SpriteEffects.None, 0);
         }
     }
 
