@@ -46,6 +46,8 @@ public sealed class Weapons
     public string ActiveWeaponName => WeaponCatalog.GetName(ActiveWeapon);
     /// <summary>Ordered 1..4 Weapon slot states for HUD rendering.</summary>
     public IReadOnlyList<WeaponSlotState> WeaponSlots => _weaponSlots;
+    /// <summary>Unlock flags indexed by <see cref="WeaponKind"/>.</summary>
+    public IReadOnlyList<bool> UnlockedWeapons => _unlockedWeapons;
     /// <summary>Ticks of muzzle flash remaining; MuzzleX/MuzzleY is where it is drawn.</summary>
     public int MuzzleFlashTicks { get; private set; }
     public float MuzzleX { get; private set; }
@@ -164,27 +166,20 @@ public sealed class Weapons
         float projSpeed,
         float projDamage)
     {
-        if (weapon == WeaponKind.Shotgun)
+        var spec = WeaponCatalog.GetSpec(weapon);
+        var count = spec.PelletCount;
+        var requests = new ProjectileSpawnRequest[count];
+        for (var i = 0; i < count; i++)
         {
-            var count = Tuning.ShotgunPelletCount;
-            var pellets = new ProjectileSpawnRequest[count];
-            for (var i = 0; i < count; i++)
-            {
-                var t = count > 1 ? (float)i / (count - 1) - 0.5f : 0f;
-                var angleOffset = t * Tuning.ShotgunSpreadRad;
-                var cos = MathF.Cos(angleOffset);
-                var sin = MathF.Sin(angleOffset);
-                var dirX = aim.X * cos - aim.Y * sin;
-                var dirY = aim.X * sin + aim.Y * cos;
-                pellets[i] = new ProjectileSpawnRequest(muzzleX, muzzleY, dirX, dirY, projSpeed, projDamage, WeaponKind.Shotgun);
-            }
-            return pellets;
+            var t = count > 1 ? (float)i / (count - 1) - 0.5f : 0f;
+            var angleOffset = t * spec.SpreadRad;
+            var cos = MathF.Cos(angleOffset);
+            var sin = MathF.Sin(angleOffset);
+            var dirX = aim.X * cos - aim.Y * sin;
+            var dirY = aim.X * sin + aim.Y * cos;
+            requests[i] = new ProjectileSpawnRequest(muzzleX, muzzleY, dirX, dirY, projSpeed, projDamage, weapon);
         }
-
-        return new[]
-        {
-            new ProjectileSpawnRequest(muzzleX, muzzleY, aim.X, aim.Y, projSpeed, projDamage, weapon),
-        };
+        return requests;
     }
 
     static WeaponFireStats ComputeWeaponFireStats(WeaponKind weapon, HunterState hunter, WeaponModifierStacks modifiers)

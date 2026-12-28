@@ -246,7 +246,7 @@ public sealed class SimulationWorld
         {
             _progression.RecordWaveCleared(Hunter);
             WaveCleared?.Invoke(_waveDirector.WaveNumber);
-            var choices = _progression.OpenDraft(_weapons.WeaponSlots);
+            var choices = _progression.OpenDraft(_weapons.UnlockedWeapons);
             DraftOpened?.Invoke(choices);
         }
 

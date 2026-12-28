@@ -57,13 +57,6 @@ public static class ModifierCatalog
         };
     }
 
-    /// <summary>Returns the (Damage, FireRate, ProjectileSpeed) modifiers for a given weapon.</summary>
-    public static (ModifierKind Damage, ModifierKind FireRate, ModifierKind ProjectileSpeed) GetWeaponStatModifiers(WeaponKind weapon)
-    {
-        var spec = WeaponCatalog.GetSpec(weapon);
-        return (spec.DamageModifier, spec.FireRateModifier, spec.ProjectileSpeedModifier);
-    }
-
     /// <summary>Returns true and outputs the target weapon if <paramref name="kind"/> is a per-weapon stat modifier.</summary>
     public static bool TryGetWeaponTarget(ModifierKind kind, out WeaponKind weapon)
     {
@@ -84,21 +77,17 @@ public static class ModifierCatalog
     /// <summary>Returns true and outputs the unlocked weapon if <paramref name="kind"/> is a weapon unlock modifier.</summary>
     public static bool TryGetUnlockWeapon(ModifierKind kind, out WeaponKind weapon)
     {
-        switch (kind)
+        foreach (var candidate in WeaponCatalog.All)
         {
-            case ModifierKind.UnlockShotgun:
-                weapon = WeaponKind.Shotgun;
+            if (WeaponCatalog.GetSpec(candidate).UnlockModifier == kind)
+            {
+                weapon = candidate;
                 return true;
-            case ModifierKind.UnlockRailgun:
-                weapon = WeaponKind.Railgun;
-                return true;
-            case ModifierKind.UnlockGrenadeLauncher:
-                weapon = WeaponKind.GrenadeLauncher;
-                return true;
-            default:
-                weapon = default;
-                return false;
+            }
         }
+
+        weapon = default;
+        return false;
     }
 
     /// <summary>Returns the HUD title and description for <paramref name="kind"/>.</summary>
@@ -127,19 +116,11 @@ public static class ModifierCatalog
 
     static (string Title, string Description) GetWeaponModifierText(WeaponKind weapon, ModifierKind kind)
     {
-        var (titlePrefix, descPrefix) = weapon switch
-        {
-            WeaponKind.PulseRifle => ("PULSE", "PULSE RIFLE"),
-            WeaponKind.Shotgun => ("SHOTGUN", "SHOTGUN"),
-            WeaponKind.Railgun => ("RAILGUN", "RAILGUN"),
-            WeaponKind.GrenadeLauncher => ("GRENADE", "LAUNCHER"),
-            _ => ("WEAPON", "WEAPON"),
-        };
         var spec = WeaponCatalog.GetSpec(weapon);
         if (kind == spec.DamageModifier)
-            return ($"{titlePrefix} DAMAGE", $"{descPrefix} 6% DMG");
+            return ($"{spec.ModifierTitlePrefix} DAMAGE", $"{spec.ModifierDescriptionPrefix} 6% DMG");
         if (kind == spec.FireRateModifier)
-            return ($"{titlePrefix} RATE", $"{descPrefix} 6% RATE");
-        return ($"{titlePrefix} VELOCITY", $"{descPrefix} 6% SPD");
+            return ($"{spec.ModifierTitlePrefix} RATE", $"{spec.ModifierDescriptionPrefix} 6% RATE");
+        return ($"{spec.ModifierTitlePrefix} VELOCITY", $"{spec.ModifierDescriptionPrefix} 6% SPD");
     }
 }
