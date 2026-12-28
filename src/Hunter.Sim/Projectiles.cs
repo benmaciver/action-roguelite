@@ -240,11 +240,8 @@ public sealed class Projectiles
         ref List<EnemyHitOutcome>? outcomes)
     {
         var (hitX, hitY) = step.Segment.PointAt(hitT);
-        if (proj.Spec.BlastRadius > 0f)
-        {
-            DetonateBlast(proj, enemies, hitX, hitY, ref outcomes);
+        if (TryDetonateBlast(proj, enemies, hitX, hitY, ref outcomes))
             return;
-        }
 
         proj.X = hitX;
         proj.Y = hitY;
@@ -258,15 +255,26 @@ public sealed class Projectiles
         IReadOnlyList<Enemy> enemies,
         ref List<EnemyHitOutcome>? outcomes)
     {
-        if (proj.Spec.BlastRadius > 0f)
-        {
-            DetonateBlast(proj, enemies, step.HitX, step.HitY, ref outcomes);
+        if (TryDetonateBlast(proj, enemies, step.HitX, step.HitY, ref outcomes))
             return;
-        }
 
         proj.X = step.HitX;
         proj.Y = step.HitY;
         proj.Active = false;
+    }
+
+    bool TryDetonateBlast(
+        Projectile proj,
+        IReadOnlyList<Enemy> enemies,
+        float detX,
+        float detY,
+        ref List<EnemyHitOutcome>? outcomes)
+    {
+        if (proj.Spec.BlastRadius <= 0f)
+            return false;
+
+        DetonateBlast(proj, enemies, detX, detY, ref outcomes);
+        return true;
     }
 
     static void ApplyEnemyHit(Projectile proj, Enemy hitEnemy, ref List<EnemyHitOutcome>? outcomes)
