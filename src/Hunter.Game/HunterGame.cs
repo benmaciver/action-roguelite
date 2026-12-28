@@ -19,6 +19,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     readonly ActionInput _input = new();
     SpriteBatch _batch = null!;
     Texture2D _pixel = null!;
+    HunterAssets _hunterAssets = null!;
     RenderTarget2D _canvas = null!;
     SimulationWorld _world = null!;
     Camera2D _camera = null!;
@@ -59,6 +60,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _batch = new SpriteBatch(GraphicsDevice);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
+        _hunterAssets = HunterAssets.Load(GraphicsDevice);
         _canvas = new RenderTarget2D(GraphicsDevice, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight);
         _audio = new AudioBank();
         ApplyDisplaySettings(applyChanges: true);
@@ -149,6 +151,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
 
     protected override void UnloadContent()
     {
+        _hunterAssets?.Dispose();
         _audio?.Dispose();
         base.UnloadContent();
     }
@@ -236,7 +239,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         GraphicsDevice.Clear(ClearColor);
 
         _batch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CameraMatrix);
-        GameRenderer.DrawWorld(_batch, _pixel, _world, _input, _trail, _particles, _hitFxTicks, _stridePhase, alpha);
+        GameRenderer.DrawWorld(_batch, _pixel, _hunterAssets, _world, _input, _trail, _particles, _hitFxTicks, _stridePhase, alpha);
         _batch.End();
 
         _batch.Begin(samplerState: SamplerState.PointClamp);
