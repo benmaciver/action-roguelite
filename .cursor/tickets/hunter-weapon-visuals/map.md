@@ -11,6 +11,7 @@ A ready-to-build spec for procedural pixel-art generation, parameter-based refin
 ## Decisions so far
 
 - [Generator location and output format](01-generator-architecture.md): Standalone `tools/Hunter.AssetGen/` C# tool (outside `GameFromScratch.sln`) exports a packed PNG sprite sheet plus JSON metadata committed under `src/Hunter.Game/Assets/`.
+- [Hunter sprite structure and articulation](02-hunter-sprite-structure.md): Pre-rendered full-body frames (`idle`, `run`, `jump`, `fall`) mirrored by `Facing`, plus one aiming arm and four **Weapon** sprites rotated continuously by `AimAngle`.
 
 ## Not yet specified
 
