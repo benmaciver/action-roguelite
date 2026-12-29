@@ -6,7 +6,7 @@ namespace Hunter.Game;
 /// <summary>Procedural synth SFX and looping synth music track with independent volume/toggle controls.</summary>
 public sealed class AudioBank : IDisposable
 {
-    readonly SoundEffect? _pulseShot;
+    readonly SoundEffect? _assaultRifleShot;
     readonly SoundEffect? _hunterHit;
     readonly SoundEffect? _enemyHit;
     readonly SoundEffect? _enemyKill;
@@ -54,7 +54,7 @@ public sealed class AudioBank : IDisposable
 
     public AudioBank()
     {
-        _pulseShot = TryCreate(SynthWave.CreatePulseShot());
+        _assaultRifleShot = TryCreate(SynthWave.CreateAssaultRifleShot());
         _hunterHit = TryCreate(SynthWave.CreateHunterHit());
         _enemyHit = TryCreate(SynthWave.CreateEnemyHit());
         _enemyKill = TryCreate(SynthWave.CreateEnemyKill());
@@ -69,7 +69,7 @@ public sealed class AudioBank : IDisposable
     }
 
     public void PlayShot(float pitch, float volume) =>
-        _pulseShot?.Play(Math.Clamp(volume * _sfxVolume, 0f, 1f), Math.Clamp(pitch, -1f, 1f), 0f);
+        _assaultRifleShot?.Play(Math.Clamp(volume * _sfxVolume, 0f, 1f), Math.Clamp(pitch, -1f, 1f), 0f);
 
     public void PlayHunterHit() => _hunterHit?.Play(_sfxVolume, 0f, 0f);
     public void PlayEnemyHit() => _enemyHit?.Play(_sfxVolume * 0.7f, 0f, 0f);
@@ -91,7 +91,7 @@ public sealed class AudioBank : IDisposable
     {
         _musicInstance?.Dispose();
         _musicEffect?.Dispose();
-        _pulseShot?.Dispose();
+        _assaultRifleShot?.Dispose();
         _hunterHit?.Dispose();
         _enemyHit?.Dispose();
         _enemyKill?.Dispose();

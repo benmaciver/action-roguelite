@@ -38,9 +38,9 @@ public static class Tuning
     public const float ShieldRechargePerSecond = 25;
     public const int InvulnerabilityTicks = 60;
     public const float PitDamage = 10;
-    public const float PulseSpeed = 2400;
-    public const float PulseDamage = 10;
-    public const int PulseFireInterval = 6;
+    public const float AssaultRifleSpeed = 2400;
+    public const float AssaultRifleDamage = 10;
+    public const int AssaultRifleFireInterval = 6;
     public const float GrenadeSpeed = 1000;
     public const float GrenadeGravity = 600;
     public const float GrenadeDamage = 35;
@@ -53,9 +53,9 @@ public static class Tuning
     public const int ShotgunFireInterval = 32;
     public const int ShotgunPelletCount = 6;
     public const float ShotgunSpreadRad = 0.24f;
-    public const float RailgunSpeed = 4200;
-    public const float RailgunDamage = 35;
-    public const int RailgunFireInterval = 36;
+    public const float SniperRifleSpeed = 4200;
+    public const float SniperRifleDamage = 35;
+    public const int SniperRifleFireInterval = 36;
     public const float ShotRecoil = 25;
     public const float MuzzleDistance = 50;
     public const int MuzzleFlashTicks = 3;

@@ -5,7 +5,7 @@ namespace Hunter.Tests;
 public class SynthWaveTests
 {
     [Theory]
-    [InlineData("pulse")]
+    [InlineData("assault_rifle")]
     [InlineData("hunter_hit")]
     [InlineData("enemy_hit")]
     [InlineData("enemy_kill")]
@@ -14,7 +14,7 @@ public class SynthWaveTests
     {
         var pcm = kind switch
         {
-            "pulse" => SynthWave.CreatePulseShot(),
+            "assault_rifle" => SynthWave.CreateAssaultRifleShot(),
             "hunter_hit" => SynthWave.CreateHunterHit(),
             "enemy_hit" => SynthWave.CreateEnemyHit(),
             "enemy_kill" => SynthWave.CreateEnemyKill(),
@@ -44,9 +44,9 @@ public class SynthWaveTests
     }
 
     [Fact]
-    public void Pulse_shot_starts_with_positive_square_half_cycle()
+    public void Assault_rifle_shot_starts_with_positive_square_half_cycle()
     {
-        var pcm = SynthWave.CreatePulseShot();
+        var pcm = SynthWave.CreateAssaultRifleShot();
         var firstSample = (short)(pcm[0] | (pcm[1] << 8));
         Assert.True(firstSample > 0, $"Expected positive initial square sample, got {firstSample}");
     }
@@ -70,7 +70,7 @@ public class SynthWaveTests
     }
 
     [Theory]
-    [InlineData("pulse", SynthWave.SampleRate / 16, 8000, 14000)]
+    [InlineData("assault_rifle", SynthWave.SampleRate / 16, 8000, 14000)]
     [InlineData("hunter_hit", (int)(SynthWave.SampleRate * 0.18f), 12000, 24000)]
     [InlineData("enemy_hit", (int)(SynthWave.SampleRate * 0.045f), 7000, 13000)]
     [InlineData("enemy_kill", (int)(SynthWave.SampleRate * 0.22f), 11000, 22000)]
@@ -96,9 +96,9 @@ public class SynthWaveTests
     }
 
     [Fact]
-    public void Pulse_shot_sweeps_downward_with_quadratic_envelope()
+    public void Assault_rifle_shot_sweeps_downward_with_quadratic_envelope()
     {
-        var pcm = SynthWave.CreatePulseShot();
+        var pcm = SynthWave.CreateAssaultRifleShot();
         var total = pcm.Length / 2;
         var window = (int)(total * 0.30);
 
@@ -358,7 +358,7 @@ public class SynthWaveTests
 
     static byte[] GetSfx(string kind) => kind switch
     {
-        "pulse" => SynthWave.CreatePulseShot(),
+        "assault_rifle" => SynthWave.CreateAssaultRifleShot(),
         "hunter_hit" => SynthWave.CreateHunterHit(),
         "enemy_hit" => SynthWave.CreateEnemyHit(),
         "enemy_kill" => SynthWave.CreateEnemyKill(),

@@ -69,9 +69,9 @@ public static class HunterSheetMetadata
             FrontArm: new ArmAssetMetadata(new SpriteFrameRect(12, 130, 12, 6), new SpritePivotPoint(3f, 3f))),
         Weapons: new Dictionary<string, WeaponAssetMetadata>
         {
-            [nameof(WeaponKind.PulseRifle)] = new(new(25, 130, 21, 9), new(6f, 5f), new(20f, 4.5f)),
+            [nameof(WeaponKind.AssaultRifle)] = new(new(25, 130, 21, 9), new(6f, 5f), new(20f, 4.5f)),
             [nameof(WeaponKind.Shotgun)] = new(new(47, 130, 24, 9), new(6f, 5f), new(22.5f, 3.5f)),
-            [nameof(WeaponKind.Railgun)] = new(new(72, 130, 27, 10), new(7f, 5.5f), new(25.5f, 5f)),
+            [nameof(WeaponKind.SniperRifle)] = new(new(72, 130, 27, 10), new(7f, 5.5f), new(25.5f, 5f)),
             [nameof(WeaponKind.GrenadeLauncher)] = new(new(100, 130, 20, 10), new(6f, 5f), new(18.5f, 4.5f))
         },
         MuzzleFlash: new MuzzleFlashAssetMetadata(

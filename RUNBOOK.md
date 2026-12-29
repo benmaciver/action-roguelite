@@ -49,7 +49,7 @@ The game automatically switches between **Keyboard + Mouse** and **Gamepad** bas
 | Drop / Down | `S` or `Down` | Left Stick Down or D-Pad `Down` |
 | Jump / Double Jump / Wall-Kick | `Space`, `W`, or `Up` | `A` or `LB` (`LeftShoulder`) |
 | Aim (360°) | Mouse cursor | Right Stick |
-| Fire Pulse Rifle | `Left Click` | `RT` (`RightTrigger`), `RB` (`RightShoulder`), or `X` |
+| Fire Assault Rifle | `Left Click` | `RT` (`RightTrigger`), `RB` (`RightShoulder`), or `X` |
 
 ### Menus & System
 | Action | Input |

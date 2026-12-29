@@ -90,10 +90,10 @@ public class FlowTests
         var runAndShoot = new InputSnapshot { MoveX = 1, Fire = true, AimX = 1 };
         w.Tick(runAndShoot);
         var proj = Assert.Single(w.Projectiles, p => p.Active);
-        Assert.True(proj.Damage > Tuning.PulseDamage, "high Flow should scale projectile damage");
+        Assert.True(proj.Damage > Tuning.AssaultRifleDamage, "high Flow should scale projectile damage");
 
         var startShots = w.ShotsFired;
-        w.Run(Tuning.PulseFireInterval * 6, runAndShoot);
+        w.Run(Tuning.AssaultRifleFireInterval * 6, runAndShoot);
         Assert.True(w.ShotsFired - startShots > 6, "high Flow should increase fire/reload rate");
     }
 

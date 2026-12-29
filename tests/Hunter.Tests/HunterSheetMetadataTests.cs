@@ -211,14 +211,14 @@ public class HunterSheetMetadataTests
     public void Validate_WeaponMissingPivotOrMuzzlePoint_ThrowsInvalidDataException()
     {
         var missingPivot = CreateValidMetadata();
-        missingPivot.Weapons[WeaponKind.PulseRifle.ToString()] =
-            missingPivot.Weapons[WeaponKind.PulseRifle.ToString()] with { Pivot = null! };
+        missingPivot.Weapons[WeaponKind.AssaultRifle.ToString()] =
+            missingPivot.Weapons[WeaponKind.AssaultRifle.ToString()] with { Pivot = null! };
         Assert.Throws<InvalidDataException>(() =>
             HunterSheetMetadata.Validate(missingPivot, SheetWidth, SheetHeight, "hunter-sheet.json"));
 
         var missingMuzzle = CreateValidMetadata();
-        missingMuzzle.Weapons[WeaponKind.PulseRifle.ToString()] =
-            missingMuzzle.Weapons[WeaponKind.PulseRifle.ToString()] with { MuzzlePoint = null! };
+        missingMuzzle.Weapons[WeaponKind.AssaultRifle.ToString()] =
+            missingMuzzle.Weapons[WeaponKind.AssaultRifle.ToString()] with { MuzzlePoint = null! };
         Assert.Throws<InvalidDataException>(() =>
             HunterSheetMetadata.Validate(missingMuzzle, SheetWidth, SheetHeight, "hunter-sheet.json"));
     }

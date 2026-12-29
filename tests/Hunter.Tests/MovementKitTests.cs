@@ -365,7 +365,7 @@ public class MovementKitTests
         Assert.Equal(-Tuning.ShotRecoil, w.Hunter.VX, 0.01);
 
         // Wait for fire cooldown, then shoot down -> upward push (lower VY than gravity-only)
-        w.Run(Tuning.PulseFireInterval, Idle);
+        w.Run(Tuning.AssaultRifleFireInterval, Idle);
         var vyBefore = w.Hunter.VY;
         w.Tick(new InputSnapshot { Fire = true, AimX = 0, AimY = 1 });
         var expectedVy = vyBefore - Tuning.ShotRecoil + Tuning.Gravity * Tuning.Dt;
@@ -379,7 +379,7 @@ public class MovementKitTests
         w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
         Assert.True(w.Hunter.VX < 0 && w.Hunter.VX > -50, $"expected minimal ground push, got VX={w.Hunter.VX}");
 
-        w.Run(Tuning.PulseFireInterval + 5, Idle);
+        w.Run(Tuning.AssaultRifleFireInterval + 5, Idle);
         w.Tick(new InputSnapshot { Fire = true, AimX = 0, AimY = 1 });
         Assert.True(w.Hunter.Grounded);
         Assert.Equal(0, w.Hunter.VY, 0.01);

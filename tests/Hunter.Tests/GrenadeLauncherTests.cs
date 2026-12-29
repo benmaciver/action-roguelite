@@ -258,31 +258,31 @@ public class GrenadeLauncherTests
             w.ApplyModifier(ModifierKind.GrenadeLauncherFireRate);
 
         var deadTarget = w.SpawnTurret(730f, 11 * Tuning.TileSize);
-        // Pre-damage deadTarget to 10 HP with three PulseRifle shots (TurretHealth=40, PulseDamage=10)
-        w.Tick(new InputSnapshot { WeaponSlot = 1, AimX = 1, AimY = 0 }); // switch to PulseRifle
+        // Pre-damage deadTarget to 10 HP with three AssaultRifle shots (TurretHealth=40, AssaultRifleDamage=10)
+        w.Tick(new InputSnapshot { WeaponSlot = 1, AimX = 1, AimY = 0 }); // switch to AssaultRifle
         for (var i = 0; i < 3; i++)
         {
             var dx = deadTarget.X - w.Hunter.X;
             var dy = (deadTarget.Y - deadTarget.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
             var len = MathF.Sqrt(dx * dx + dy * dy);
             w.Tick(new InputSnapshot { Fire = true, AimX = dx / len, AimY = dy / len });
-            w.Run(Tuning.PulseFireInterval - 1, Idle);
+            w.Run(Tuning.AssaultRifleFireInterval - 1, Idle);
         }
         w.Run(25, Idle); // let shots clear
-        Assert.Equal(Tuning.TurretHealth - 3 * Tuning.PulseDamage, deadTarget.Health, 0.01f);
+        Assert.Equal(Tuning.TurretHealth - 3 * Tuning.AssaultRifleDamage, deadTarget.Health, 0.01f);
 
         var hits = 0;
         w.EnemyHit += (_, _, _, _) => hits++;
 
-        // Tick 0: fire PulseRifle into wall (slot 0, clears before tick 26)
+        // Tick 0: fire AssaultRifle into wall (slot 0, clears before tick 26)
         w.Tick(new InputSnapshot { Fire = true, AimX = 0.8f, AimY = -0.6f });
-        w.Run(Tuning.PulseFireInterval - 1, Idle);
+        w.Run(Tuning.AssaultRifleFireInterval - 1, Idle);
 
         // Tick 6: switch to GrenadeLauncher (slot 4) and fire right towards wall at col 13 (X=780) -> slot 1
         w.Tick(new InputSnapshot { WeaponSlot = 4, Fire = true, AimX = 0.98f, AimY = -0.2f });
         w.Run(22, Idle); // now at tick 29; slot 0 is free and grenade cooldown is 0
 
-        // Tick 29: switch to PulseRifle and shoot deadTarget so it dies on the same tick (t=42) grenade detonates
+        // Tick 29: switch to AssaultRifle and shoot deadTarget so it dies on the same tick (t=42) grenade detonates
         var tdx = deadTarget.X - w.Hunter.X;
         var tdy = (deadTarget.Y - deadTarget.Height / 2f) - (w.Hunter.Y - Tuning.HunterHeight / 2f);
         var tlen = MathF.Sqrt(tdx * tdx + tdy * tdy);

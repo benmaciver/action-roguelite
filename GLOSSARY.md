@@ -33,7 +33,7 @@ A 32×18-tile procedurally generated block of level, either an arena chunk or a 
 _Avoid_: Tile, screen, segment
 
 **Hunter**:
-The player-controlled kinetic sci-fi character with 360-degree aiming, jump, wall-kick, double jump, a starting **Pulse Rifle**, and unlockable **Weapon**s.
+The player-controlled kinetic sci-fi character with 360-degree aiming, jump, wall-kick, double jump, a starting **Assault Rifle**, and unlockable **Weapon**s.
 _Avoid_: Player character, avatar, protagonist
 
 **Walker**:
@@ -57,7 +57,7 @@ An upgrade offered in an **Upgrade Draft** whose effect stacks on the **Hunter**
 _Avoid_: Perk, power-up, buff
 
 **Weapon**:
-An equippable firearm (`Pulse Rifle`, `Shotgun`, `Railgun`, or `Grenade Launcher`) used by the **Hunter** during a **Run**.
+An equippable firearm (`Assault Rifle`, `Shotgun`, `Sniper Rifle`, or `Grenade Launcher`) used by the **Hunter** during a **Run**.
 _Avoid_: Gun, tool, slot
 
 **Portal**:

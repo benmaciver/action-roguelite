@@ -3,9 +3,9 @@ namespace Hunter.Sim;
 /// <summary>Equippable firearm kinds available to the Hunter during a Run.</summary>
 public enum WeaponKind
 {
-    PulseRifle = 0,
+    AssaultRifle = 0,
     Shotgun = 1,
-    Railgun = 2,
+    SniperRifle = 2,
     GrenadeLauncher = 3,
 }
 
@@ -43,27 +43,27 @@ public static class WeaponCatalog
 {
     public static readonly WeaponKind[] All =
     {
-        WeaponKind.PulseRifle,
+        WeaponKind.AssaultRifle,
         WeaponKind.Shotgun,
-        WeaponKind.Railgun,
+        WeaponKind.SniperRifle,
         WeaponKind.GrenadeLauncher,
     };
 
     static readonly WeaponSpec[] Specs =
     {
-        new("Pulse Rifle", Tuning.PulseFireInterval, Tuning.PulseSpeed, Tuning.PulseDamage,
-            ModifierKind.PulseRifleDamage, ModifierKind.PulseRifleFireRate, ModifierKind.PulseRifleProjectileSpeed,
-            ModifierTitlePrefix: "PULSE", ModifierDescriptionPrefix: "PULSE RIFLE"),
+        new("Assault Rifle", Tuning.AssaultRifleFireInterval, Tuning.AssaultRifleSpeed, Tuning.AssaultRifleDamage,
+            ModifierKind.AssaultRifleDamage, ModifierKind.AssaultRifleFireRate, ModifierKind.AssaultRifleProjectileSpeed,
+            ModifierTitlePrefix: "ASSAULT", ModifierDescriptionPrefix: "ASSAULT RIFLE"),
         new("Shotgun", Tuning.ShotgunFireInterval, Tuning.ShotgunPelletSpeed, Tuning.ShotgunPelletDamage,
             ModifierKind.ShotgunDamage, ModifierKind.ShotgunFireRate, ModifierKind.ShotgunProjectileSpeed,
             PelletCount: Tuning.ShotgunPelletCount, SpreadRad: Tuning.ShotgunSpreadRad,
             UnlockModifier: ModifierKind.UnlockShotgun,
             ModifierTitlePrefix: "SHOTGUN", ModifierDescriptionPrefix: "SHOTGUN"),
-        new("Railgun", Tuning.RailgunFireInterval, Tuning.RailgunSpeed, Tuning.RailgunDamage,
-            ModifierKind.RailgunDamage, ModifierKind.RailgunFireRate, ModifierKind.RailgunProjectileSpeed,
+        new("Sniper Rifle", Tuning.SniperRifleFireInterval, Tuning.SniperRifleSpeed, Tuning.SniperRifleDamage,
+            ModifierKind.SniperRifleDamage, ModifierKind.SniperRifleFireRate, ModifierKind.SniperRifleProjectileSpeed,
             Piercing: true,
-            UnlockModifier: ModifierKind.UnlockRailgun,
-            ModifierTitlePrefix: "RAILGUN", ModifierDescriptionPrefix: "RAILGUN"),
+            UnlockModifier: ModifierKind.UnlockSniperRifle,
+            ModifierTitlePrefix: "SNIPER", ModifierDescriptionPrefix: "SNIPER RIFLE"),
         new("Grenade Launcher", Tuning.GrenadeFireInterval, Tuning.GrenadeSpeed, Tuning.GrenadeDamage,
             ModifierKind.GrenadeLauncherDamage, ModifierKind.GrenadeLauncherFireRate, ModifierKind.GrenadeLauncherProjectileSpeed,
             ProjectileGravity: Tuning.GrenadeGravity, CollidesWithOneWayPlatforms: true,

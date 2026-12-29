@@ -5,20 +5,20 @@ namespace Hunter.Tests;
 public class WeaponsTests
 {
     [Fact]
-    public void Starts_with_pulse_rifle_unlocked_and_equipped()
+    public void Starts_with_assault_rifle_unlocked_and_equipped()
     {
         var weapons = new Weapons();
 
-        Assert.Equal(WeaponKind.PulseRifle, weapons.ActiveWeapon);
-        Assert.Equal("Pulse Rifle", weapons.ActiveWeaponName);
-        Assert.True(weapons.IsWeaponUnlocked(WeaponKind.PulseRifle));
+        Assert.Equal(WeaponKind.AssaultRifle, weapons.ActiveWeapon);
+        Assert.Equal("Assault Rifle", weapons.ActiveWeaponName);
+        Assert.True(weapons.IsWeaponUnlocked(WeaponKind.AssaultRifle));
         Assert.False(weapons.IsWeaponUnlocked(WeaponKind.Shotgun));
-        Assert.False(weapons.IsWeaponUnlocked(WeaponKind.Railgun));
+        Assert.False(weapons.IsWeaponUnlocked(WeaponKind.SniperRifle));
         Assert.False(weapons.IsWeaponUnlocked(WeaponKind.GrenadeLauncher));
         Assert.Equal(4, weapons.WeaponSlots.Count);
-        Assert.Equal(new WeaponSlotState(1, WeaponKind.PulseRifle, "Pulse Rifle", Unlocked: true, Equipped: true), weapons.WeaponSlots[0]);
+        Assert.Equal(new WeaponSlotState(1, WeaponKind.AssaultRifle, "Assault Rifle", Unlocked: true, Equipped: true), weapons.WeaponSlots[0]);
         Assert.Equal(new WeaponSlotState(2, WeaponKind.Shotgun, "Shotgun", Unlocked: false, Equipped: false), weapons.WeaponSlots[1]);
-        Assert.Equal(new WeaponSlotState(3, WeaponKind.Railgun, "Railgun", Unlocked: false, Equipped: false), weapons.WeaponSlots[2]);
+        Assert.Equal(new WeaponSlotState(3, WeaponKind.SniperRifle, "Sniper Rifle", Unlocked: false, Equipped: false), weapons.WeaponSlots[2]);
         Assert.Equal(new WeaponSlotState(4, WeaponKind.GrenadeLauncher, "Grenade Launcher", Unlocked: false, Equipped: false), weapons.WeaponSlots[3]);
     }
 
@@ -31,7 +31,7 @@ public class WeaponsTests
         Assert.True(weapons.IsWeaponUnlocked(WeaponKind.Shotgun));
         Assert.Equal(WeaponKind.Shotgun, weapons.ActiveWeapon);
         Assert.Equal("Shotgun", weapons.ActiveWeaponName);
-        Assert.Equal(new WeaponSlotState(1, WeaponKind.PulseRifle, "Pulse Rifle", Unlocked: true, Equipped: false), weapons.WeaponSlots[0]);
+        Assert.Equal(new WeaponSlotState(1, WeaponKind.AssaultRifle, "Assault Rifle", Unlocked: true, Equipped: false), weapons.WeaponSlots[0]);
         Assert.Equal(new WeaponSlotState(2, WeaponKind.Shotgun, "Shotgun", Unlocked: true, Equipped: true), weapons.WeaponSlots[1]);
 
         Assert.False(weapons.UnlockWeapon(WeaponKind.Shotgun));
@@ -44,18 +44,18 @@ public class WeaponsTests
     {
         var weapons = new Weapons();
         weapons.UnlockWeapon(WeaponKind.Shotgun);
-        weapons.UnlockWeapon(WeaponKind.Railgun);
+        weapons.UnlockWeapon(WeaponKind.SniperRifle);
 
         weapons.UpdateSelection(new InputSnapshot { WeaponSlot = 1 });
-        Assert.Equal(WeaponKind.PulseRifle, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.AssaultRifle, weapons.ActiveWeapon);
         Assert.True(weapons.WeaponSlots[0].Equipped);
         Assert.False(weapons.WeaponSlots[2].Equipped);
 
         // Locked slot and out-of-range slot are ignored.
         weapons.UpdateSelection(new InputSnapshot { WeaponSlot = 4 });
-        Assert.Equal(WeaponKind.PulseRifle, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.AssaultRifle, weapons.ActiveWeapon);
         weapons.UpdateSelection(new InputSnapshot { WeaponSlot = 5 });
-        Assert.Equal(WeaponKind.PulseRifle, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.AssaultRifle, weapons.ActiveWeapon);
 
         // Holding slot 1 after another unlock must not snap back.
         weapons.UpdateSelection(new InputSnapshot { WeaponSlot = 1 });
@@ -63,10 +63,10 @@ public class WeaponsTests
         weapons.UpdateSelection(new InputSnapshot { WeaponSlot = 1 });
         Assert.Equal(WeaponKind.GrenadeLauncher, weapons.ActiveWeapon);
 
-        // Releasing and pressing slot 1 again equips Pulse Rifle.
+        // Releasing and pressing slot 1 again equips Assault Rifle.
         weapons.UpdateSelection(new InputSnapshot { WeaponSlot = 0 });
         weapons.UpdateSelection(new InputSnapshot { WeaponSlot = 1 });
-        Assert.Equal(WeaponKind.PulseRifle, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.AssaultRifle, weapons.ActiveWeapon);
     }
 
     [Fact]
@@ -74,24 +74,24 @@ public class WeaponsTests
     {
         var weapons = new Weapons();
         weapons.UpdateSelection(new InputSnapshot { WeaponScrollDelta = 1, CycleWeaponHeld = true });
-        Assert.Equal(WeaponKind.PulseRifle, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.AssaultRifle, weapons.ActiveWeapon);
 
-        weapons.UnlockWeapon(WeaponKind.Railgun);
+        weapons.UnlockWeapon(WeaponKind.SniperRifle);
         weapons.UpdateSelection(new InputSnapshot { WeaponScrollDelta = 1 });
-        Assert.Equal(WeaponKind.PulseRifle, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.AssaultRifle, weapons.ActiveWeapon);
         weapons.UpdateSelection(new InputSnapshot { WeaponScrollDelta = -1 });
-        Assert.Equal(WeaponKind.Railgun, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.SniperRifle, weapons.ActiveWeapon);
 
         // Hold CycleWeaponHeld across two ticks: only first press cycles.
         weapons.UpdateSelection(new InputSnapshot { CycleWeaponHeld = false });
         weapons.UpdateSelection(new InputSnapshot { CycleWeaponHeld = true });
-        Assert.Equal(WeaponKind.PulseRifle, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.AssaultRifle, weapons.ActiveWeapon);
         weapons.UpdateSelection(new InputSnapshot { CycleWeaponHeld = true });
-        Assert.Equal(WeaponKind.PulseRifle, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.AssaultRifle, weapons.ActiveWeapon);
 
         weapons.UpdateSelection(new InputSnapshot { CycleWeaponHeld = false });
         weapons.UpdateSelection(new InputSnapshot { CycleWeaponHeld = true });
-        Assert.Equal(WeaponKind.Railgun, weapons.ActiveWeapon);
+        Assert.Equal(WeaponKind.SniperRifle, weapons.ActiveWeapon);
     }
 
     static TileMap OpenMap() => TileMap.Parse(
@@ -127,20 +127,20 @@ public class WeaponsTests
             hunter.X,
             hunter.Y,
             HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, 1f, 0f, 0f),
-            WeaponKind.PulseRifle,
+            WeaponKind.AssaultRifle,
             HunterSheetMetadata.Default);
         Assert.Equal(expectedTransform.MuzzleWorldX, weapons.MuzzleX, 0.001f);
         Assert.Equal(expectedTransform.MuzzleWorldY, weapons.MuzzleY, 0.001f);
         var req = Assert.Single(first.Projectiles);
-        Assert.Equal(WeaponKind.PulseRifle, req.WeaponKind);
+        Assert.Equal(WeaponKind.AssaultRifle, req.WeaponKind);
         Assert.Equal(weapons.MuzzleX, req.X, 0.001f);
         Assert.Equal(weapons.MuzzleY, req.Y, 0.001f);
         Assert.Equal(1f, req.DirX, 0.001f);
         Assert.Equal(0f, req.DirY, 0.001f);
-        Assert.Equal(Tuning.PulseSpeed, req.Speed, 0.001f);
-        Assert.Equal(Tuning.PulseDamage, req.Damage, 0.001f);
+        Assert.Equal(Tuning.AssaultRifleSpeed, req.Speed, 0.001f);
+        Assert.Equal(Tuning.AssaultRifleDamage, req.Damage, 0.001f);
 
-        for (var i = 1; i < Tuning.PulseFireInterval; i++)
+        for (var i = 1; i < Tuning.AssaultRifleFireInterval; i++)
         {
             var blocked = weapons.UpdateWeapon(fire, hunter, (1f, 0f), map, NoModifiers);
             Assert.False(blocked.ShotFired);
@@ -182,14 +182,14 @@ public class WeaponsTests
     }
 
     [Theory]
-    [InlineData(WeaponKind.PulseRifle, 1f, 0f)]
-    [InlineData(WeaponKind.PulseRifle, -1f, 0f)]
+    [InlineData(WeaponKind.AssaultRifle, 1f, 0f)]
+    [InlineData(WeaponKind.AssaultRifle, -1f, 0f)]
     [InlineData(WeaponKind.Shotgun, 0f, -1f)]
-    [InlineData(WeaponKind.Railgun, 0.6f, -0.8f)]
+    [InlineData(WeaponKind.SniperRifle, 0.6f, -0.8f)]
     public void Projectile_spawns_at_exact_weapon_sprite_muzzle_coordinates(WeaponKind kind, float aimX, float aimY)
     {
         var weapons = new Weapons(HunterSheetMetadata.Default);
-        if (kind != WeaponKind.PulseRifle)
+        if (kind != WeaponKind.AssaultRifle)
             weapons.UnlockWeapon(kind);
         var map = OpenMap();
         var hunter = HunterAt(5f * Tuning.TileSize, 3f * Tuning.TileSize);
@@ -312,16 +312,16 @@ public class WeaponsTests
     [Fact]
     public void WeaponCatalog_specs_define_all_simulation_traits_and_modifier_metadata()
     {
-        var pulse = WeaponCatalog.GetSpec(WeaponKind.PulseRifle);
-        Assert.Equal(1, pulse.PelletCount);
-        Assert.Equal(0f, pulse.SpreadRad);
-        Assert.Equal(0f, pulse.ProjectileGravity);
-        Assert.False(pulse.CollidesWithOneWayPlatforms);
-        Assert.False(pulse.Piercing);
-        Assert.Equal(0f, pulse.BlastRadius);
-        Assert.Null(pulse.UnlockModifier);
-        Assert.Equal("PULSE", pulse.ModifierTitlePrefix);
-        Assert.Equal("PULSE RIFLE", pulse.ModifierDescriptionPrefix);
+        var assaultRifle = WeaponCatalog.GetSpec(WeaponKind.AssaultRifle);
+        Assert.Equal(1, assaultRifle.PelletCount);
+        Assert.Equal(0f, assaultRifle.SpreadRad);
+        Assert.Equal(0f, assaultRifle.ProjectileGravity);
+        Assert.False(assaultRifle.CollidesWithOneWayPlatforms);
+        Assert.False(assaultRifle.Piercing);
+        Assert.Equal(0f, assaultRifle.BlastRadius);
+        Assert.Null(assaultRifle.UnlockModifier);
+        Assert.Equal("ASSAULT", assaultRifle.ModifierTitlePrefix);
+        Assert.Equal("ASSAULT RIFLE", assaultRifle.ModifierDescriptionPrefix);
 
         var shotgun = WeaponCatalog.GetSpec(WeaponKind.Shotgun);
         Assert.Equal(Tuning.ShotgunPelletCount, shotgun.PelletCount);
@@ -334,16 +334,16 @@ public class WeaponsTests
         Assert.Equal("SHOTGUN", shotgun.ModifierTitlePrefix);
         Assert.Equal("SHOTGUN", shotgun.ModifierDescriptionPrefix);
 
-        var railgun = WeaponCatalog.GetSpec(WeaponKind.Railgun);
-        Assert.Equal(1, railgun.PelletCount);
-        Assert.Equal(0f, railgun.SpreadRad);
-        Assert.Equal(0f, railgun.ProjectileGravity);
-        Assert.False(railgun.CollidesWithOneWayPlatforms);
-        Assert.True(railgun.Piercing);
-        Assert.Equal(0f, railgun.BlastRadius);
-        Assert.Equal(ModifierKind.UnlockRailgun, railgun.UnlockModifier);
-        Assert.Equal("RAILGUN", railgun.ModifierTitlePrefix);
-        Assert.Equal("RAILGUN", railgun.ModifierDescriptionPrefix);
+        var sniperRifle = WeaponCatalog.GetSpec(WeaponKind.SniperRifle);
+        Assert.Equal(1, sniperRifle.PelletCount);
+        Assert.Equal(0f, sniperRifle.SpreadRad);
+        Assert.Equal(0f, sniperRifle.ProjectileGravity);
+        Assert.False(sniperRifle.CollidesWithOneWayPlatforms);
+        Assert.True(sniperRifle.Piercing);
+        Assert.Equal(0f, sniperRifle.BlastRadius);
+        Assert.Equal(ModifierKind.UnlockSniperRifle, sniperRifle.UnlockModifier);
+        Assert.Equal("SNIPER", sniperRifle.ModifierTitlePrefix);
+        Assert.Equal("SNIPER RIFLE", sniperRifle.ModifierDescriptionPrefix);
 
         var grenade = WeaponCatalog.GetSpec(WeaponKind.GrenadeLauncher);
         Assert.Equal(1, grenade.PelletCount);
