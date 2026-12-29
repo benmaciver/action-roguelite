@@ -30,25 +30,35 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     readonly Random _fxRng = new(1);
     float _stridePhase;
 
+    readonly string? _dataDirectory;
     readonly GameSettings _settings;
     BestRunRecord? _bestRun;
     RunSummary? _endSummary;
     bool _isNewBest;
     readonly OverlayController _overlay = new();
 
-    public HunterGame()
+    public HunterGame(string? dataDirectory = null)
     {
-        _settings = UserDataStore.LoadSettings();
-        _bestRun = UserDataStore.LoadBestRun(_settings.Difficulty);
+        _dataDirectory = dataDirectory;
+        _settings = UserDataStore.LoadSettings(_dataDirectory);
+        _bestRun = UserDataStore.LoadBestRun(_settings.Difficulty, _dataDirectory);
 
         _graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = DefaultWindowWidth,
             PreferredBackBufferHeight = DefaultWindowHeight,
         };
-        Window.AllowUserResizing = true;
-        Window.Title = "Hunter";
-        IsMouseVisible = true;
+        if (OperatingSystem.IsAndroid())
+        {
+            _graphics.IsFullScreen = true;
+            _graphics.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
+        }
+        else
+        {
+            Window.AllowUserResizing = true;
+            Window.Title = "Hunter";
+            IsMouseVisible = true;
+        }
         // We run our own fixed-step loop inside Update; MonoGame just paces frames.
         IsFixedTimeStep = false;
         ApplyDisplaySettings(applyChanges: false);
@@ -71,7 +81,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         var runSeed = Random.Shared.Next(1, int.MaxValue);
         var room = RoomGenerator.Generate(runSeed);
         _world = new SimulationWorld(room.Map, room.Spawn, runSeed, portal: room.Portal, difficulty: _settings.Difficulty);
-        _bestRun = UserDataStore.LoadBestRun(_world.Difficulty);
+        _bestRun = UserDataStore.LoadBestRun(_world.Difficulty, _dataDirectory);
         _camera = new Camera2D(room.Map.Width * Tuning.TileSize, room.Map.Height * Tuning.TileSize);
         _camera.Snap(room.Spawn.X, room.Spawn.Y);
         _particles.Clear();
@@ -113,13 +123,22 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     void OnRunEnded()
     {
         _endSummary = _world.GetRunSummary();
-        var (best, isNew) = UserDataStore.RecordRunIfBest(_endSummary.Value);
+        var (best, isNew) = UserDataStore.RecordRunIfBest(_endSummary.Value, _dataDirectory);
         _bestRun = best;
         _isNewBest = isNew;
     }
 
     void ApplyDisplaySettings(bool applyChanges)
     {
+        if (OperatingSystem.IsAndroid())
+        {
+            _graphics.IsFullScreen = true;
+            _graphics.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
+            if (applyChanges)
+                _graphics.ApplyChanges();
+            return;
+        }
+
         _graphics.SynchronizeWithVerticalRetrace = _settings.VSync;
         var borderless = _settings.WindowMode == WindowMode.BorderlessFullscreen;
         _graphics.HardwareModeSwitch = false;

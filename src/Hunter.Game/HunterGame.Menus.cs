@@ -20,7 +20,7 @@ public sealed partial class HunterGame
         if (result.StartNewRun) StartNewRun();
         if (result.ApplyAudio) ApplyAudioSettings();
         if (result.ApplyDisplay) ApplyDisplaySettings(applyChanges: true);
-        if (result.SaveSettings) UserDataStore.SaveSettings(_settings);
+        if (result.SaveSettings) UserDataStore.SaveSettings(_settings, _dataDirectory);
 
         return result.IsSimulationPaused;
     }
