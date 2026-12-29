@@ -1,6 +1,6 @@
 # Kinetic Roguelite Platforming Shooter
 
-Domain terms for a commercial PC 2D action-roguelite platforming shooter built on a thin rendering and input library.
+Domain terms for a commercial PC and Android 2D action-roguelite platforming shooter built on a thin rendering and input library.
 
 ## Language
 
