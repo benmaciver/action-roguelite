@@ -141,9 +141,11 @@ public sealed class Weapons
         var pitch = -0.15f + 0.65f * flow;
         var volume = 0.45f + 0.55f * flow;
 
-        hunter.VX -= aim.X * Tuning.ShotRecoil;
         if (!hunter.Grounded)
+        {
+            hunter.VX -= aim.X * Tuning.ShotRecoil;
             hunter.VY = Math.Min(hunter.VY - aim.Y * Tuning.ShotRecoil, Tuning.MaxFallSpeed);
+        }
 
         var pose = HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, aim.X, aim.Y, 0f);
         var (shoulderX, shoulderY) = WeaponSpriteTransform.ComputeShoulderWorldPosition(

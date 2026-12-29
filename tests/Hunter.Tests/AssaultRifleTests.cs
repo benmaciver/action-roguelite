@@ -128,7 +128,7 @@ public class AssaultRifleTests
         var w = Build(Corridor);
         Assert.Equal(0, w.MuzzleFlashTicks);
         w.Tick(Shoot(1, 0));
-        Assert.Equal(-Tuning.ShotRecoil, w.Hunter.VX, 0.01f);
+        Assert.Equal(0f, w.Hunter.VX, 0.01f);
         Assert.True(w.MuzzleFlashTicks > 0);
         w.Run(Tuning.MuzzleFlashTicks, Idle);
         Assert.Equal(0, w.MuzzleFlashTicks);
