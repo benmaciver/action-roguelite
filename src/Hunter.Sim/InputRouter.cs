@@ -4,6 +4,7 @@ public enum InputDeviceKind
 {
     KeyboardMouse,
     Gamepad,
+    Touch,
 }
 
 /// <summary>Device-agnostic raw gameplay input sampled from platform devices for one tick.</summary>
@@ -34,6 +35,15 @@ public record struct RawGameplayInput
     public float PadRightStickX;
     /// <summary>Right stick Y in world/screen space (+Y is down).</summary>
     public float PadRightStickY;
+
+    public float TouchLeftStickX;
+    /// <summary>Left stick Y in world/screen space (+Y is down).</summary>
+    public float TouchLeftStickY;
+    public bool TouchJumpHeld;
+    public bool TouchCycleWeaponHeld;
+    public float TouchRightStickX;
+    /// <summary>Right stick Y in world/screen space (+Y is down).</summary>
+    public float TouchRightStickY;
 }
 
 /// <summary>
@@ -54,6 +64,7 @@ public sealed class InputRouter
 
     public InputDeviceKind ActiveDevice { get; private set; } = InputDeviceKind.KeyboardMouse;
     public float GamepadAimAngle { get; private set; }
+    public float TouchAimAngle { get; private set; }
     public float RingRadius { get; }
 
     public InputRouter(float ringRadius = DefaultRingRadius)
@@ -66,21 +77,22 @@ public sealed class InputRouter
         var (mouseMoved, weaponScroll) = UpdateMouseDeltas(raw);
         var kbMouseActive = IsKeyboardMouseActive(raw, mouseMoved, weaponScroll);
         var pad = ReadGamepadInput(raw);
+        var touch = ReadTouchInput(raw);
 
-        ResolveActiveDevice(kbMouseActive, pad.AnyActive);
-        var (aimX, aimY) = ResolveAim(raw, pad.RightStickActive);
+        ResolveActiveDevice(kbMouseActive, pad.AnyActive, touch.AnyActive);
+        var (aimX, aimY) = ResolveAim(raw, pad.RightStickActive, touch.RightStickActive);
 
         return new InputSnapshot
         {
-            MoveX = Math.Clamp(raw.KbMoveX + pad.MoveX, -1f, 1f),
-            Down = raw.KbDown || pad.Down,
-            JumpHeld = raw.KbJumpHeld || raw.PadJumpHeld,
-            Fire = raw.MouseFireHeld || pad.Fire,
+            MoveX = Math.Clamp(raw.KbMoveX + pad.MoveX + touch.MoveX, -1f, 1f),
+            Down = raw.KbDown || pad.Down || touch.Down,
+            JumpHeld = raw.KbJumpHeld || raw.PadJumpHeld || raw.TouchJumpHeld,
+            Fire = raw.MouseFireHeld || pad.Fire || touch.Fire,
             AimX = aimX,
             AimY = aimY,
             WeaponSlot = raw.WeaponSlot,
             WeaponScrollDelta = weaponScroll,
-            CycleWeaponHeld = raw.PadCycleWeaponHeld,
+            CycleWeaponHeld = raw.PadCycleWeaponHeld || raw.TouchCycleWeaponHeld,
         };
     }
 
@@ -108,27 +120,45 @@ public sealed class InputRouter
 
         var down = raw.PadLeftStickY > DownStickThreshold || raw.PadDpadDown;
         var fire = raw.PadRightTrigger > TriggerThreshold || raw.PadFireHeld;
-        var rightStickActive = raw.PadRightStickX * raw.PadRightStickX + raw.PadRightStickY * raw.PadRightStickY >=
-            StickDeadzone * StickDeadzone;
+        var rightStickActive = IsStickActive(raw.PadRightStickX, raw.PadRightStickY);
         var anyActive = moveX != 0f || down || raw.PadJumpHeld || fire || raw.PadCycleWeaponHeld || rightStickActive;
         return (moveX, down, fire, rightStickActive, anyActive);
     }
 
-    void ResolveActiveDevice(bool kbMouseActive, bool gamepadActive)
+    static (float MoveX, bool Down, bool Fire, bool RightStickActive, bool AnyActive) ReadTouchInput(in RawGameplayInput raw)
     {
-        if (gamepadActive && !kbMouseActive)
-            ActiveDevice = InputDeviceKind.Gamepad;
-        else if (kbMouseActive)
-            ActiveDevice = InputDeviceKind.KeyboardMouse;
+        var moveX = MathF.Abs(raw.TouchLeftStickX) >= StickDeadzone ? raw.TouchLeftStickX : 0f;
+        var down = raw.TouchLeftStickY > DownStickThreshold;
+        var rightStickActive = IsStickActive(raw.TouchRightStickX, raw.TouchRightStickY);
+        var anyActive = moveX != 0f || down || raw.TouchJumpHeld || raw.TouchCycleWeaponHeld || rightStickActive;
+        return (moveX, down, rightStickActive, rightStickActive, anyActive);
     }
 
-    (float AimX, float AimY) ResolveAim(in RawGameplayInput raw, bool rightStickActive)
-    {
-        if (rightStickActive)
-            GamepadAimAngle = MathF.Atan2(raw.PadRightStickY, raw.PadRightStickX);
+    static bool IsStickActive(float x, float y) =>
+        x * x + y * y >= StickDeadzone * StickDeadzone;
 
-        return ActiveDevice == InputDeviceKind.Gamepad
-            ? (MathF.Cos(GamepadAimAngle) * RingRadius, MathF.Sin(GamepadAimAngle) * RingRadius)
-            : (raw.MouseWorldDeltaX, raw.MouseWorldDeltaY);
+    void ResolveActiveDevice(bool kbMouseActive, bool gamepadActive, bool touchActive)
+    {
+        if (kbMouseActive)
+            ActiveDevice = InputDeviceKind.KeyboardMouse;
+        else if (gamepadActive)
+            ActiveDevice = InputDeviceKind.Gamepad;
+        else if (touchActive)
+            ActiveDevice = InputDeviceKind.Touch;
+    }
+
+    (float AimX, float AimY) ResolveAim(in RawGameplayInput raw, bool padRightStickActive, bool touchRightStickActive)
+    {
+        if (padRightStickActive)
+            GamepadAimAngle = MathF.Atan2(raw.PadRightStickY, raw.PadRightStickX);
+        if (touchRightStickActive)
+            TouchAimAngle = MathF.Atan2(raw.TouchRightStickY, raw.TouchRightStickX);
+
+        return ActiveDevice switch
+        {
+            InputDeviceKind.Gamepad => (MathF.Cos(GamepadAimAngle) * RingRadius, MathF.Sin(GamepadAimAngle) * RingRadius),
+            InputDeviceKind.Touch => (MathF.Cos(TouchAimAngle) * RingRadius, MathF.Sin(TouchAimAngle) * RingRadius),
+            _ => (raw.MouseWorldDeltaX, raw.MouseWorldDeltaY),
+        };
     }
 }

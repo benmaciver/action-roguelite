@@ -204,4 +204,115 @@ public class InputRouterTests
         });
         Assert.Equal(-1, scrollUp.WeaponScrollDelta);
     }
+
+    [Fact]
+    public void Touch_activates_and_switches_automatically_with_gamepad_and_keyboard_mouse()
+    {
+        var router = new InputRouter();
+
+        router.Update(new RawGameplayInput { TouchLeftStickX = 0.5f });
+        Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
+
+        router.Update(new RawGameplayInput { PadLeftStickX = 0.5f });
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        router.Update(new RawGameplayInput { TouchJumpHeld = true });
+        Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
+
+        router.Update(new RawGameplayInput { KbMoveX = 1f });
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+    }
+
+    [Fact]
+    public void Touch_left_stick_deadzone_movement_and_downward_drop_through()
+    {
+        var router = new InputRouter();
+
+        // Inside deadzone and below drop-through threshold -> ignored, stays KeyboardMouse
+        var deadzoneSnap = router.Update(new RawGameplayInput
+        {
+            TouchLeftStickX = InputRouter.StickDeadzone - 0.05f,
+            TouchLeftStickY = InputRouter.DownStickThreshold,
+        });
+        Assert.Equal(0f, deadzoneSnap.MoveX);
+        Assert.False(deadzoneSnap.Down);
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+
+        // At horizontal deadzone boundary -> activates Touch and moves
+        var moveSnap = router.Update(new RawGameplayInput { TouchLeftStickX = InputRouter.StickDeadzone });
+        Assert.Equal(InputRouter.StickDeadzone, moveSnap.MoveX, 3);
+        Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
+
+        // Past downward drop-through threshold -> triggers Down
+        var downSnap = router.Update(new RawGameplayInput
+        {
+            TouchLeftStickY = InputRouter.DownStickThreshold + 0.01f,
+        });
+        Assert.True(downSnap.Down);
+        Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
+
+        // Clamped when combined with other move sources
+        var clampedSnap = router.Update(new RawGameplayInput
+        {
+            TouchLeftStickX = 0.8f,
+            PadLeftStickX = 0.8f,
+        });
+        Assert.Equal(1f, clampedSnap.MoveX);
+    }
+
+    [Fact]
+    public void Touch_right_stick_aims_on_ring_fires_past_deadzone_and_retains_last_angle()
+    {
+        var router = new InputRouter(ringRadius: 140f);
+
+        // Inside deadzone -> does not activate Touch or fire
+        var belowDeadzone = router.Update(new RawGameplayInput
+        {
+            TouchRightStickX = 0.1f,
+            TouchRightStickY = 0.1f,
+        });
+        Assert.False(belowDeadzone.Fire);
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+
+        // At deadzone boundary straight down (+Y) -> activates Touch, aims on ring, and fires
+        var atDeadzone = router.Update(new RawGameplayInput
+        {
+            TouchRightStickY = InputRouter.StickDeadzone,
+        });
+        Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
+        Assert.True(atDeadzone.Fire);
+        Assert.Equal(0f, atDeadzone.AimX, 1);
+        Assert.Equal(140f, atDeadzone.AimY, 1);
+
+        // Release right stick (inside deadzone) -> retains last angle on ring and stops firing
+        var released = router.Update(new RawGameplayInput
+        {
+            TouchRightStickX = 0.05f,
+            TouchRightStickY = 0.05f,
+        });
+        Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
+        Assert.False(released.Fire);
+        Assert.Equal(0f, released.AimX, 1);
+        Assert.Equal(140f, released.AimY, 1);
+    }
+
+    [Fact]
+    public void Touch_jump_and_weapon_cycle_pass_through_to_snapshot()
+    {
+        var router = new InputRouter();
+
+        var jumpSnap = router.Update(new RawGameplayInput { TouchJumpHeld = true });
+        Assert.True(jumpSnap.JumpHeld);
+        Assert.False(jumpSnap.CycleWeaponHeld);
+        Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
+
+        // Switch to gamepad so we can verify TouchCycleWeaponHeld also activates Touch
+        router.Update(new RawGameplayInput { PadLeftStickX = 1f });
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        var cycleSnap = router.Update(new RawGameplayInput { TouchCycleWeaponHeld = true });
+        Assert.False(cycleSnap.JumpHeld);
+        Assert.True(cycleSnap.CycleWeaponHeld);
+        Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
+    }
 }
