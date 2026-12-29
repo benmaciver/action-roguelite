@@ -195,7 +195,7 @@ public class ModifierTests
         Assert.True(rec1 > rec0);
         Assert.True(rec2 > rec1);
 
-        // HealthRestoreOnWaveClear (heals on new level load, not on wave clear)
+        // HealthRestoreOnWaveClear
         static float MeasureLevelLoadHeal(int stacks)
         {
             var w = Build(Flat);
@@ -237,11 +237,7 @@ public class ModifierTests
             Assert.True(w.IsDraftOpen);
             Assert.Equal(damagedHealth, w.Hunter.Health);
 
-            var nonHealthIndex = w.DraftChoices
-                .Select((choice, index) => (choice, index))
-                .First(entry => entry.choice != ModifierKind.HealthRestoreOnWaveClear && entry.choice != ModifierKind.HealthCapacity)
-                .index;
-            w.SelectDraftChoice(nonHealthIndex);
+            w.SelectDraftChoice(FindNonHealthDraftChoiceIndex(w.DraftChoices));
             return w.Hunter.Health - damagedHealth;
         }
 
@@ -421,11 +417,7 @@ public class ModifierTests
         waveHeal.Tick(Idle);
         Assert.True(waveHeal.IsDraftOpen);
 
-        var nonHealthIndex = waveHeal.DraftChoices
-            .Select((choice, index) => (choice, index))
-            .First(entry => entry.choice != ModifierKind.HealthRestoreOnWaveClear && entry.choice != ModifierKind.HealthCapacity)
-            .index;
-        waveHeal.SelectDraftChoice(nonHealthIndex);
+        waveHeal.SelectDraftChoice(FindNonHealthDraftChoiceIndex(waveHeal.DraftChoices));
         Assert.Equal(107.5f, waveHeal.Hunter.Health, 0.01f);
     }
 

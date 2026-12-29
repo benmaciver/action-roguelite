@@ -238,7 +238,7 @@ public sealed class SimulationWorld
     {
         if (!IsRunOver && _waveDirector.Update(Hunter.X, Hunter.Y, _enemies.Items.Count, _enemies.SpawnByKind))
         {
-            _progression.RecordWaveCleared(Hunter);
+            _progression.RecordWaveCleared();
             _progression.OpenPortal();
             WaveCleared?.Invoke(_waveDirector.WaveNumber);
         }

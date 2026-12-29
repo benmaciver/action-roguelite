@@ -103,17 +103,8 @@ public sealed class RunProgression
         IsDraftOpen = false;
         FlowFrozen = false;
 
-        var nextRoom = RoomGenerator.Generate(_rng.Next());
-        PortalPosition = nextRoom.Portal;
-        hunter.X = hunter.PrevX = nextRoom.Spawn.X;
-        hunter.Y = hunter.PrevY = nextRoom.Spawn.Y;
-        hunter.VX = hunter.VY = 0f;
-        hunter.Grounded = false;
-        _safe = nextRoom.Spawn;
-
-        var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
-        if (healStacks > 0)
-            hunter.Health = Math.Min(MaxHealth, hunter.Health + healStacks * Tuning.HealthRestorePerStack);
+        var nextRoom = LoadNextRoom(hunter);
+        ApplyLevelLoadModifiers(hunter);
 
         return new DraftSelectionResult(unlocked, nextRoom);
     }
@@ -167,7 +158,7 @@ public sealed class RunProgression
     }
 
     /// <summary>Records a cleared wave.</summary>
-    public void RecordWaveCleared(HunterState hunter)
+    public void RecordWaveCleared()
     {
         WavesCleared++;
     }
@@ -242,6 +233,25 @@ public sealed class RunProgression
     {
         var index = (int)weapon;
         return (uint)index < (uint)unlockedWeapons.Count && unlockedWeapons[index];
+    }
+
+    GeneratedRoom LoadNextRoom(HunterState hunter)
+    {
+        var nextRoom = RoomGenerator.Generate(_rng.Next());
+        PortalPosition = nextRoom.Portal;
+        hunter.X = hunter.PrevX = nextRoom.Spawn.X;
+        hunter.Y = hunter.PrevY = nextRoom.Spawn.Y;
+        hunter.VX = hunter.VY = 0f;
+        hunter.Grounded = false;
+        _safe = nextRoom.Spawn;
+        return nextRoom;
+    }
+
+    void ApplyLevelLoadModifiers(HunterState hunter)
+    {
+        var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
+        if (healStacks > 0)
+            hunter.Health = Math.Min(MaxHealth, hunter.Health + healStacks * Tuning.HealthRestorePerStack);
     }
 
     bool IsHunterInPortal(HunterState hunter) =>
