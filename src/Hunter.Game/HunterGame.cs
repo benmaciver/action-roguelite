@@ -191,12 +191,15 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     protected override void Update(GameTime gameTime)
     {
         var keys = Keyboard.GetState();
+        var mouse = Mouse.GetState();
         var pad = GamePad.GetState(PlayerIndex.One);
         if (HandleMenus(keys, pad))
         {
+            _input.UpdateMenuDevice(keys, mouse, pad);
             base.Update(gameTime);
             return;
         }
+        _input.UpdateActiveDeviceFromButtons(keys, mouse, pad);
 
         // Cap the frame delta so a stall cannot cause a spiral of death.
         _accumulator += Math.Min(gameTime.ElapsedGameTime.TotalSeconds, MaxFrameDeltaSeconds);
@@ -261,7 +264,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
 
         _batch.Begin(samplerState: SamplerState.PointClamp);
         GameOverlays.DrawHudAndOverlays(
-            _batch, _pixel, _world, _hitFxTicks, _overlay, _settings, _endSummary, _bestRun, _isNewBest);
+            _batch, _pixel, _world, _hitFxTicks, _overlay, _settings, _endSummary, _bestRun, _isNewBest, _input.ActiveDevice);
         _batch.End();
 
         GraphicsDevice.SetRenderTarget(null);

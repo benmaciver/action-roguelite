@@ -63,7 +63,7 @@ public sealed class InputRouter
 
     public InputSnapshot Update(RawGameplayInput raw)
     {
-        var (mouseMoved, weaponScroll) = UpdateMouseDeltas(raw);
+        var (mouseMoved, weaponScroll) = UpdateMouseDeltas(raw.MouseScreenX, raw.MouseScreenY, raw.MouseScrollWheel);
         var kbMouseActive = IsKeyboardMouseActive(raw, mouseMoved, weaponScroll);
         var pad = ReadGamepadInput(raw);
 
@@ -84,14 +84,30 @@ public sealed class InputRouter
         };
     }
 
-    (bool MouseMoved, int WeaponScroll) UpdateMouseDeltas(in RawGameplayInput raw)
+    public void UpdateActiveDevice(bool kbMouseActive, bool gamepadActive) =>
+        ResolveActiveDevice(kbMouseActive, gamepadActive);
+
+    public void UpdateMenuDevice(
+        bool anyKeyDown,
+        bool anyMouseButtonDown,
+        int mouseScreenX,
+        int mouseScreenY,
+        int mouseScrollWheel,
+        bool anyGamepadActive)
     {
-        var mouseMoved = _hasMouseSample && (raw.MouseScreenX != _prevMouseX || raw.MouseScreenY != _prevMouseY);
-        var scrollDelta = _hasMouseSample ? raw.MouseScrollWheel - _prevScrollWheel : 0;
+        var (mouseMoved, weaponScroll) = UpdateMouseDeltas(mouseScreenX, mouseScreenY, mouseScrollWheel);
+        var kbMouseActive = anyKeyDown || anyMouseButtonDown || mouseMoved || weaponScroll != 0;
+        ResolveActiveDevice(kbMouseActive, anyGamepadActive);
+    }
+
+    (bool MouseMoved, int WeaponScroll) UpdateMouseDeltas(int mouseScreenX, int mouseScreenY, int mouseScrollWheel)
+    {
+        var mouseMoved = _hasMouseSample && (mouseScreenX != _prevMouseX || mouseScreenY != _prevMouseY);
+        var scrollDelta = _hasMouseSample ? mouseScrollWheel - _prevScrollWheel : 0;
         var weaponScroll = scrollDelta < 0 ? 1 : scrollDelta > 0 ? -1 : 0;
-        _prevMouseX = raw.MouseScreenX;
-        _prevMouseY = raw.MouseScreenY;
-        _prevScrollWheel = raw.MouseScrollWheel;
+        _prevMouseX = mouseScreenX;
+        _prevMouseY = mouseScreenY;
+        _prevScrollWheel = mouseScrollWheel;
         _hasMouseSample = true;
         return (mouseMoved, weaponScroll);
     }
