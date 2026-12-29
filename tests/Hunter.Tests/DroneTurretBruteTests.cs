@@ -55,7 +55,7 @@ public class DroneTurretBruteTests
         Assert.True(sawTelegraph, "drone should telegraph before firing");
         Assert.NotNull(shot);
         var speed = MathF.Sqrt(shot!.VX * shot.VX + shot.VY * shot.VY);
-        Assert.True(speed < Tuning.PulseSpeed * 0.3f, $"enemy shot should be slow, got {speed}");
+        Assert.True(speed < Tuning.AssaultRifleSpeed * 0.3f, $"enemy shot should be slow, got {speed}");
 
         // Let the slow shot travel to the stationary hunter and deactivate on hit
         for (var i = 0; i < 180 && w.Hunter.Shield == Tuning.MaxShield; i++)
@@ -217,7 +217,7 @@ public class DroneTurretBruteTests
         Assert.True(turret.Health < turret.MaxHealth);
 
         // Finish killing turret
-        w.Run(Tuning.PulseFireInterval * 5 + 20, shootRight);
+        w.Run(Tuning.AssaultRifleFireInterval * 5 + 20, shootRight);
         Assert.False(turret.Alive);
         Assert.Empty(w.Enemies);
     }

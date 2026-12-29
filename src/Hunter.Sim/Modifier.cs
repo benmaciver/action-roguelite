@@ -12,15 +12,15 @@ public enum ModifierGroup
 /// <summary>The Upgrade Draft modifiers.</summary>
 public enum ModifierKind
 {
-    PulseRifleDamage,
-    PulseRifleFireRate,
-    PulseRifleProjectileSpeed,
+    AssaultRifleDamage,
+    AssaultRifleFireRate,
+    AssaultRifleProjectileSpeed,
     ShotgunDamage,
     ShotgunFireRate,
     ShotgunProjectileSpeed,
-    RailgunDamage,
-    RailgunFireRate,
-    RailgunProjectileSpeed,
+    SniperRifleDamage,
+    SniperRifleFireRate,
+    SniperRifleProjectileSpeed,
     GrenadeLauncherDamage,
     GrenadeLauncherFireRate,
     GrenadeLauncherProjectileSpeed,
@@ -35,7 +35,7 @@ public enum ModifierKind
     HealthCapacity,
     WallKickResetWindow,
     DoubleJumpHeight,
-    UnlockRailgun,
+    UnlockSniperRifle,
 }
 
 /// <summary>Metadata and group mapping for all Upgrade Draft modifiers.</summary>
@@ -109,7 +109,7 @@ public static class ModifierCatalog
             ModifierKind.HealthCapacity => ("VITALITY CORE", "9 MAX HEALTH"),
             ModifierKind.WallKickResetWindow => ("GRIP PADS", "WALL GRACE WINDOW"),
             ModifierKind.DoubleJumpHeight => ("JET BOOTS", "6% DOUBLE JUMP"),
-            ModifierKind.UnlockRailgun => ("RAILGUN", "PIERCING SLUG"),
+            ModifierKind.UnlockSniperRifle => ("SNIPER RIFLE", "PIERCING SLUG"),
             _ => ("MODIFIER", "STACKABLE BONUS"),
         };
     }

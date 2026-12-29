@@ -47,7 +47,7 @@
     }
   },
   "weapons": {
-    "PulseRifle": {
+    "AssaultRifle": {
       "path": "SourceAssets/Weapons/AssaultRifle-AKM.png",
       "pivot": { "x": 8, "y": 4 },
       "muzzlePoint": { "x": 31, "y": 2.5 }
@@ -57,7 +57,7 @@
       "pivot": { "x": 8, "y": 2 },
       "muzzlePoint": { "x": 30, "y": 0.5 }
     },
-    "Railgun": {
+    "SniperRifle": {
       "path": "SourceAssets/Weapons/SniperRifle-K98.png",
       "pivot": { "x": 8, "y": 6 },
       "muzzlePoint": { "x": 31, "y": 4.5 }

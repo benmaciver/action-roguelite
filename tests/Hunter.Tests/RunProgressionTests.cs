@@ -177,7 +177,7 @@ public class RunProgressionTests
         Assert.Equal(Tuning.MaxHealth + Tuning.HealthCapacityPerStack, hunter.Health);
 
         Assert.Equal(WeaponKind.Shotgun, progression.ApplyModifier(hunter, ModifierKind.UnlockShotgun));
-        Assert.Equal(WeaponKind.Railgun, progression.ApplyModifier(hunter, ModifierKind.UnlockRailgun));
+        Assert.Equal(WeaponKind.SniperRifle, progression.ApplyModifier(hunter, ModifierKind.UnlockSniperRifle));
         Assert.Equal(WeaponKind.GrenadeLauncher, progression.ApplyModifier(hunter, ModifierKind.UnlockGrenadeLauncher));
         Assert.Equal(Tuning.MaxFlow, progression.MaxFlow);
     }
@@ -191,7 +191,7 @@ public class RunProgressionTests
         Assert.Throws<InvalidOperationException>(() => progression.SelectDraftChoice(hunter, 0));
 
         progression.ApplyModifier(hunter, ModifierKind.HealthRestoreOnWaveClear);
-        var unlockedFlags = UnlockedFlags(WeaponKind.PulseRifle, WeaponKind.Shotgun);
+        var unlockedFlags = UnlockedFlags(WeaponKind.AssaultRifle, WeaponKind.Shotgun);
 
         for (var i = 0; i < 20; i++)
         {
@@ -212,7 +212,7 @@ public class RunProgressionTests
             Assert.Equal(3, choices.Count);
             Assert.Equal(3, choices.Distinct().Count());
             Assert.DoesNotContain(choices, c => c == ModifierKind.UnlockShotgun);
-            Assert.DoesNotContain(choices, c => c == ModifierKind.RailgunDamage || c == ModifierKind.RailgunFireRate || c == ModifierKind.RailgunProjectileSpeed);
+            Assert.DoesNotContain(choices, c => c == ModifierKind.SniperRifleDamage || c == ModifierKind.SniperRifleFireRate || c == ModifierKind.SniperRifleProjectileSpeed);
             Assert.DoesNotContain(choices, c => c == ModifierKind.GrenadeLauncherDamage || c == ModifierKind.GrenadeLauncherFireRate || c == ModifierKind.GrenadeLauncherProjectileSpeed);
         }
 
@@ -237,7 +237,7 @@ public class RunProgressionTests
     {
         var progression = new RunProgression(seed: 12, DefaultSpawn, DefaultPortal);
         var hunter = NewHunter(x: DefaultPortal.X, y: DefaultPortal.Y);
-        var unlockedFlags = UnlockedFlags(WeaponKind.PulseRifle);
+        var unlockedFlags = UnlockedFlags(WeaponKind.AssaultRifle);
 
         Assert.Null(progression.TryEnterPortal(hunter));
 

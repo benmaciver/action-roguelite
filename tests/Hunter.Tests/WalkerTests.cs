@@ -53,13 +53,13 @@ public class WalkerTests
         w.Tick(shootRight);
         w.Run(15, new InputSnapshot { AimX = 1 });
 
-        Assert.Equal(Tuning.WalkerHealth - Tuning.PulseDamage, walker.Health, 0.001);
+        Assert.Equal(Tuning.WalkerHealth - Tuning.AssaultRifleDamage, walker.Health, 0.001);
         Assert.True(walker.Alive);
         Assert.Single(w.Enemies);
         Assert.Equal(0, w.Projectiles.Count(p => p.Active));
 
         // Keep firing until the walker dies
-        w.Run(Tuning.PulseFireInterval * 3 + 20, shootRight);
+        w.Run(Tuning.AssaultRifleFireInterval * 3 + 20, shootRight);
 
         Assert.False(walker.Alive);
         Assert.Empty(w.Enemies);
@@ -92,7 +92,7 @@ public class WalkerTests
         Assert.True(walker.HitFlashTicks > 0);
 
         // Finish killing the walker
-        w.Run(Tuning.PulseFireInterval * 3 + 20, shootRight);
+        w.Run(Tuning.AssaultRifleFireInterval * 3 + 20, shootRight);
 
         Assert.Equal(3, hits.Count);
         Assert.Single(kills);
@@ -111,7 +111,7 @@ public class WalkerTests
         w.Run(20, Idle);
         var walker = w.SpawnWalker(12 * Tuning.TileSize, 3 * Tuning.TileSize);
 
-        w.Run(Tuning.PulseFireInterval * 3, new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
+        w.Run(Tuning.AssaultRifleFireInterval * 3, new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
 
         Assert.Equal(Tuning.WalkerHealth, walker.Health);
     }

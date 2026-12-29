@@ -31,7 +31,7 @@ public class ShotgunTests
         {
             Assert.Equal(WeaponKind.Shotgun, p.WeaponKind);
             Assert.True(p.VX > 0);
-            Assert.True(p.Damage < Tuning.PulseDamage);
+            Assert.True(p.Damage < Tuning.AssaultRifleDamage);
             var angle = MathF.Abs(MathF.Atan2(p.VY, p.VX));
             Assert.True(angle <= Tuning.ShotgunSpreadRad / 2f + 0.001f, $"Pellet angle {angle} exceeded spread cone.");
         });
@@ -92,14 +92,14 @@ public class ShotgunTests
     }
 
     [Fact]
-    public void Shotgun_fires_at_a_slower_interval_than_pulse_rifle()
+    public void Shotgun_fires_at_a_slower_interval_than_assault_rifle()
     {
-        Assert.True(Tuning.ShotgunFireInterval > Tuning.PulseFireInterval);
+        Assert.True(Tuning.ShotgunFireInterval > Tuning.AssaultRifleFireInterval);
 
         var w = Build(Corridor);
         w.UnlockWeapon(WeaponKind.Shotgun);
 
-        w.Run(Tuning.PulseFireInterval * 4, Shoot(1, 0));
+        w.Run(Tuning.AssaultRifleFireInterval * 4, Shoot(1, 0));
         Assert.Equal(1, w.ShotsFired);
 
         var w2 = Build(Corridor);

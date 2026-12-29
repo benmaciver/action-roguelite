@@ -42,7 +42,7 @@ public sealed class Weapons
     /// <summary>Total number of shots fired during this Run.</summary>
     public int ShotsFired { get; private set; }
     /// <summary>Currently equipped Weapon.</summary>
-    public WeaponKind ActiveWeapon { get; private set; } = WeaponKind.PulseRifle;
+    public WeaponKind ActiveWeapon { get; private set; } = WeaponKind.AssaultRifle;
     /// <summary>Display name of the currently equipped Weapon.</summary>
     public string ActiveWeaponName => WeaponCatalog.GetName(ActiveWeapon);
     /// <summary>Ordered 1..4 Weapon slot states for HUD rendering.</summary>
@@ -57,7 +57,7 @@ public sealed class Weapons
     public Weapons(HunterSpriteSheetMetadata? spriteMetadata = null)
     {
         _spriteMetadata = spriteMetadata ?? HunterSheetMetadata.Default;
-        _unlockedWeapons[(int)WeaponKind.PulseRifle] = true;
+        _unlockedWeapons[(int)WeaponKind.AssaultRifle] = true;
         RefreshWeaponSlots();
     }
 

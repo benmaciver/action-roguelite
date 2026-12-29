@@ -5,7 +5,7 @@ public static class SynthWave
 {
     public const int SampleRate = 22050;
 
-    public static byte[] CreatePulseShot()
+    public static byte[] CreateAssaultRifleShot()
     {
         var samples = SampleRate / 16; // ~62 ms
         return Render(samples, i =>

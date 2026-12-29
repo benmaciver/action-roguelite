@@ -63,9 +63,9 @@ public class ProjectilesTests
         var projectiles = new Projectiles(Difficulty.Normal);
 
         for (var i = 0; i < Tuning.ProjectilePoolSize; i++)
-            Assert.True(projectiles.SpawnPlayerProjectile(10, 10, 1, 0, Tuning.PulseSpeed, Tuning.PulseDamage, WeaponKind.PulseRifle));
+            Assert.True(projectiles.SpawnPlayerProjectile(10, 10, 1, 0, Tuning.AssaultRifleSpeed, Tuning.AssaultRifleDamage, WeaponKind.AssaultRifle));
 
-        Assert.False(projectiles.SpawnPlayerProjectile(10, 10, 1, 0, Tuning.PulseSpeed, Tuning.PulseDamage, WeaponKind.PulseRifle));
+        Assert.False(projectiles.SpawnPlayerProjectile(10, 10, 1, 0, Tuning.AssaultRifleSpeed, Tuning.AssaultRifleDamage, WeaponKind.AssaultRifle));
         Assert.Equal(Tuning.ProjectilePoolSize, projectiles.PlayerItems.Count(p => p.Active));
 
         for (var i = 0; i < Tuning.EnemyProjectilePoolSize + 5; i++)
@@ -80,14 +80,14 @@ public class ProjectilesTests
         var map = OpenMap(10, 4);
         var projectiles = new Projectiles(Difficulty.Normal);
 
-        Assert.True(projectiles.SpawnPlayerProjectile(60, 100, 1, 0, 600, 10, WeaponKind.PulseRifle));
+        Assert.True(projectiles.SpawnPlayerProjectile(60, 100, 1, 0, 600, 10, WeaponKind.AssaultRifle));
         var result = projectiles.UpdatePlayerProjectiles(map, Array.Empty<Enemy>());
         var active = Assert.Single(projectiles.PlayerItems, p => p.Active);
         Assert.Equal(60, active.PrevX, 0.01f);
         Assert.Equal(70, active.X, 0.01f);
         Assert.Empty(result);
 
-        Assert.True(projectiles.SpawnPlayerProjectile(60, (map.Height + 1) * Tuning.TileSize - 5, 0, 1, 600, 10, WeaponKind.PulseRifle));
+        Assert.True(projectiles.SpawnPlayerProjectile(60, (map.Height + 1) * Tuning.TileSize - 5, 0, 1, 600, 10, WeaponKind.AssaultRifle));
         projectiles.UpdatePlayerProjectiles(map, Array.Empty<Enemy>());
         Assert.Single(projectiles.PlayerItems, p => p.Active);
     }
@@ -122,10 +122,10 @@ public class ProjectilesTests
         var projectiles = new Projectiles(Difficulty.Normal);
 
         // One-way platform at row 1 (y = 60..120), col 2 (x = 120..180)
-        projectiles.SpawnPlayerProjectile(150, 55, 0, 1, 600, 10, WeaponKind.PulseRifle);
+        projectiles.SpawnPlayerProjectile(150, 55, 0, 1, 600, 10, WeaponKind.AssaultRifle);
         projectiles.SpawnEnemyProjectile(150, 55, 0, 1, 15);
         // Solid wall at col 4 (x = 240..300), row 0 (y = 0..60)
-        projectiles.SpawnPlayerProjectile(235, 30, 1, 0, 600, 10, WeaponKind.PulseRifle);
+        projectiles.SpawnPlayerProjectile(235, 30, 1, 0, 600, 10, WeaponKind.AssaultRifle);
         projectiles.SpawnEnemyProjectile(235, 30, 1, 0, 15);
 
         projectiles.UpdatePlayerProjectiles(map, Array.Empty<Enemy>());
@@ -162,7 +162,7 @@ public class ProjectilesTests
     }
 
     [Fact]
-    public void Railgun_pierces_nearest_first_without_double_hit_and_stops_at_wall()
+    public void SniperRifle_pierces_nearest_first_without_double_hit_and_stops_at_wall()
     {
         var map = ParseMap(
             "..........",
@@ -175,7 +175,7 @@ public class ProjectilesTests
         var behindWall = MakeEnemy(EnemyKind.Walker, 360, 180, health: 20);
         var enemies = new[] { far, near, behindWall };
 
-        projectiles.SpawnPlayerProjectile(100, 150, 1, 0, 12000, Tuning.RailgunDamage, WeaponKind.Railgun);
+        projectiles.SpawnPlayerProjectile(100, 150, 1, 0, 12000, Tuning.SniperRifleDamage, WeaponKind.SniperRifle);
         var first = projectiles.UpdatePlayerProjectiles(map, enemies);
 
         Assert.Equal(2, first.Count);
@@ -190,13 +190,13 @@ public class ProjectilesTests
         // Multi-tick non-double-hit on surviving Brute
         var openMap = OpenMap(20, 6);
         var brute = MakeEnemy(EnemyKind.Brute, 180, 180);
-        projectiles.SpawnPlayerProjectile(100, 150, 1, 0, Tuning.RailgunSpeed, Tuning.RailgunDamage, WeaponKind.Railgun);
+        projectiles.SpawnPlayerProjectile(100, 150, 1, 0, Tuning.SniperRifleSpeed, Tuning.SniperRifleDamage, WeaponKind.SniperRifle);
         var totalHits = 0;
         for (var i = 0; i < 6; i++)
             totalHits += projectiles.UpdatePlayerProjectiles(openMap, new[] { brute }).Count;
 
         Assert.Equal(1, totalHits);
-        Assert.Equal(Tuning.BruteHealth - Tuning.RailgunDamage, brute.Health, 0.01f);
+        Assert.Equal(Tuning.BruteHealth - Tuning.SniperRifleDamage, brute.Health, 0.01f);
     }
 
     [Fact]
@@ -283,7 +283,7 @@ public class ProjectilesTests
             dirY,
             2400,
             10,
-            WeaponKind.PulseRifle);
+            WeaponKind.AssaultRifle);
 
         var result = projectiles.UpdatePlayerProjectiles(map, new[] { enemy });
 
@@ -342,7 +342,7 @@ public class ProjectilesTests
 
         projectiles.SpawnPlayerProjectile(90, 50, 0, 1, 1200, Tuning.GrenadeDamage, WeaponKind.GrenadeLauncher);
         projectiles.UpdatePlayerProjectiles(map, Array.Empty<Enemy>());
-        projectiles.SpawnPlayerProjectile(10, 10, 1, 0, 600, 10, WeaponKind.PulseRifle);
+        projectiles.SpawnPlayerProjectile(10, 10, 1, 0, 600, 10, WeaponKind.AssaultRifle);
         projectiles.SpawnEnemyProjectile(10, 10, 1, 0, 10);
 
         Assert.NotEmpty(projectiles.BlastEffects);
@@ -357,7 +357,7 @@ public class ProjectilesTests
     }
 
     [Fact]
-    public void Railgun_piercing_multiple_kills_in_one_tick_interleaves_EnemyHit_and_EnemyKilled_events()
+    public void SniperRifle_piercing_multiple_kills_in_one_tick_interleaves_EnemyHit_and_EnemyKilled_events()
     {
         var map = TileMap.Parse(
         [
@@ -367,13 +367,13 @@ public class ProjectilesTests
             "############",
         ], out var spawn);
         var world = new SimulationWorld(map, spawn);
-        world.UnlockWeapon(WeaponKind.Railgun);
+        world.UnlockWeapon(WeaponKind.SniperRifle);
 
         var muzzleX = WeaponSpriteTransform.ComputeForWeapon(
             world.Hunter.X,
             world.Hunter.Y,
             HunterPose.Compute(world.Hunter.Grounded, world.Hunter.VX, world.Hunter.VY, 1f, 0f, 0f),
-            WeaponKind.Railgun,
+            WeaponKind.SniperRifle,
             HunterSheetMetadata.Default).MuzzleWorldX;
         var floorY = 3 * Tuning.TileSize;
         var far = world.SpawnWalker(muzzleX + 55f, floorY);

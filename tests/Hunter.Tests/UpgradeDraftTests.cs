@@ -227,7 +227,7 @@ public class UpgradeDraftTests
             "####################");
 
         Assert.False(w.IsWeaponUnlocked(WeaponKind.Shotgun));
-        Assert.Equal(WeaponKind.PulseRifle, w.ActiveWeapon);
+        Assert.Equal(WeaponKind.AssaultRifle, w.ActiveWeapon);
 
         w.ApplyModifier(ModifierKind.UnlockShotgun);
 
@@ -292,15 +292,15 @@ public class UpgradeDraftTests
             ModifierKind.ShotgunDamage,
             ModifierKind.ShotgunFireRate,
             ModifierKind.ShotgunProjectileSpeed,
-            ModifierKind.RailgunDamage,
-            ModifierKind.RailgunFireRate,
-            ModifierKind.RailgunProjectileSpeed,
+            ModifierKind.SniperRifleDamage,
+            ModifierKind.SniperRifleFireRate,
+            ModifierKind.SniperRifleProjectileSpeed,
             ModifierKind.GrenadeLauncherDamage,
             ModifierKind.GrenadeLauncherFireRate,
             ModifierKind.GrenadeLauncherProjectileSpeed,
         };
 
-        var sawPulseStat = false;
+        var sawAssaultStat = false;
         for (var seed = 1; seed <= 40; seed++)
         {
             var w = new SimulationWorld(map, spawn, seed: seed);
@@ -311,22 +311,22 @@ public class UpgradeDraftTests
             foreach (var choice in w.DraftChoices)
             {
                 Assert.DoesNotContain(choice, lockedWeaponStats);
-                if (choice is ModifierKind.PulseRifleDamage
-                    or ModifierKind.PulseRifleFireRate
-                    or ModifierKind.PulseRifleProjectileSpeed)
-                    sawPulseStat = true;
+                if (choice is ModifierKind.AssaultRifleDamage
+                    or ModifierKind.AssaultRifleFireRate
+                    or ModifierKind.AssaultRifleProjectileSpeed)
+                    sawAssaultStat = true;
             }
         }
-        Assert.True(sawPulseStat, "Expected PulseRifle stat modifiers to be offered at run start.");
+        Assert.True(sawAssaultStat, "Expected AssaultRifle stat modifiers to be offered at run start.");
 
         var sawShotgunStat = false;
-        var sawRailgunStat = false;
+        var sawSniperRifleStat = false;
         var sawGrenadeStat = false;
         for (var seed = 1; seed <= 60; seed++)
         {
             var w = new SimulationWorld(map, spawn, seed: seed);
             w.ApplyModifier(ModifierKind.UnlockShotgun);
-            w.ApplyModifier(ModifierKind.UnlockRailgun);
+            w.ApplyModifier(ModifierKind.UnlockSniperRifle);
             w.ApplyModifier(ModifierKind.UnlockGrenadeLauncher);
             w.StartWave();
             ClearActiveWave(w);
@@ -335,15 +335,15 @@ public class UpgradeDraftTests
             {
                 if (choice is ModifierKind.ShotgunDamage or ModifierKind.ShotgunFireRate or ModifierKind.ShotgunProjectileSpeed)
                     sawShotgunStat = true;
-                if (choice is ModifierKind.RailgunDamage or ModifierKind.RailgunFireRate or ModifierKind.RailgunProjectileSpeed)
-                    sawRailgunStat = true;
+                if (choice is ModifierKind.SniperRifleDamage or ModifierKind.SniperRifleFireRate or ModifierKind.SniperRifleProjectileSpeed)
+                    sawSniperRifleStat = true;
                 if (choice is ModifierKind.GrenadeLauncherDamage or ModifierKind.GrenadeLauncherFireRate or ModifierKind.GrenadeLauncherProjectileSpeed)
                     sawGrenadeStat = true;
             }
         }
 
         Assert.True(sawShotgunStat, "Expected Shotgun stat modifiers to be offered once Shotgun is unlocked.");
-        Assert.True(sawRailgunStat, "Expected Railgun stat modifiers to be offered once Railgun is unlocked.");
+        Assert.True(sawSniperRifleStat, "Expected SniperRifle stat modifiers to be offered once SniperRifle is unlocked.");
         Assert.True(sawGrenadeStat, "Expected GrenadeLauncher stat modifiers to be offered once GrenadeLauncher is unlocked.");
     }
 
@@ -421,7 +421,7 @@ public class UpgradeDraftTests
         Assert.True(w.IsPortalOpen);
 
         w.UnlockWeapon(WeaponKind.GrenadeLauncher);
-        w.Run(Tuning.PulseFireInterval, Idle);
+        w.Run(Tuning.AssaultRifleFireInterval, Idle);
         w.Tick(new InputSnapshot { Fire = true, AimX = 1f, AimY = 0.5f });
         for (var tick = 0; tick < 30 && w.BlastEffects.Count == 0; tick++)
             w.Tick(Idle);

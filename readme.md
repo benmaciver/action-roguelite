@@ -52,7 +52,7 @@ flowchart TB
 1. You control the **Hunter** in a **Run** from spawn until **Health** reaches `0`.
 2. Moving fast, wall-kicking, and staying airborne fill the **Flow** meter from `0%` to `100%`.
 3. Stopping causes **Flow** to decay, and taking damage reduces **Flow**.
-4. Higher **Flow** increases pulse rifle damage and reload speed.
+4. Higher **Flow** increases assault rifle damage and reload speed.
 5. **Shield** absorbs incoming damage first and regenerates after a short hit-free delay.
 6. **Health** sits beneath **Shield**, and its depletion ends the **Run**.
 7. Each **Wave** spawns **Walker**, **Drone**, **Turret**, and **Brute** enemies around the **Hunter**.
@@ -69,7 +69,7 @@ Every room contains at least one `Arena` **Chunk** and places the **Hunter** spa
 
 ## Weapons and Modifiers
 
-The **Hunter** fires a 360-degree pulse rifle that applies ground recoil or air recoil.
+The **Hunter** fires a 360-degree assault rifle that applies ground recoil or air recoil.
 `ModifierCatalog` in `src/Hunter.Sim/Modifier.cs` defines 12 stackable **Modifier** types across four groups:
 
 - `Weapon`: `WeaponDamage`, `WeaponFireRate`, `WeaponProjectileSpeed`.
@@ -89,7 +89,7 @@ The **Hunter** fires a 360-degree pulse rifle that applies ground recoil or air 
 | Drop or Down | `S` or `Down` | Left Stick Down or D-Pad `Down` |
 | Jump, Double Jump, or Wall-Kick | `Space`, `W`, or `Up` | `A` or `LB` (`LeftShoulder`) |
 | Aim (360-degree) | Mouse cursor | Right Stick |
-| Fire Pulse Rifle | `Left Click` | `RT` (`RightTrigger`), `RB` (`RightShoulder`), or `X` |
+| Fire Assault Rifle | `Left Click` | `RT` (`RightTrigger`), `RB` (`RightShoulder`), or `X` |
 
 ### Menus and Settings
 
@@ -114,7 +114,7 @@ The game generates all sound effects and music in code at runtime without extern
 `AudioBank` in `src/Hunter.Game/AudioBank.cs` converts each generated buffer into a MonoGame `SoundEffect` at startup.
 `SynthWave` provides five generators:
 
-- `CreatePulseShot`: square wave sweep from `660` Hz to `220` Hz.
+- `CreateAssaultRifleShot`: square wave sweep from `660` Hz to `220` Hz.
 - `CreateHunterHit`: triangle wave sweep from `190` Hz to `52` Hz with `HashNoise`.
 - `CreateEnemyHit`: sine wave sweep from `940` Hz to `520` Hz.
 - `CreateEnemyKill`: sawtooth wave sweep from `480` Hz to `70` Hz with `HashNoise`.

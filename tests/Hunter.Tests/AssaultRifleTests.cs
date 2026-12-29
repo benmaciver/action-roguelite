@@ -3,7 +3,7 @@ using static Hunter.Tests.TestRoom;
 
 namespace Hunter.Tests;
 
-public class PulseRifleTests
+public class AssaultRifleTests
 {
     static readonly string[] Corridor =
     {
@@ -23,8 +23,8 @@ public class PulseRifleTests
         w.Tick(Shoot(0, -1));
         var p = Assert.Single(w.Projectiles, p => p.Active);
         Assert.Equal(0, p.VX, 0.01);
-        Assert.Equal(-Tuning.PulseSpeed, p.VY, 0.01);
-        Assert.True(Tuning.PulseSpeed >= 1500, "pulse projectiles are fast");
+        Assert.Equal(-Tuning.AssaultRifleSpeed, p.VY, 0.01);
+        Assert.True(Tuning.AssaultRifleSpeed >= 1500, "assault rifle projectiles are fast");
         Assert.True(p.Y < w.Hunter.Y - Tuning.HunterHeight / 2, "spawned above the hunter's center, at the muzzle");
         Assert.Equal(w.MuzzleX, p.X, 0.01);
         Assert.Equal(w.MuzzleY, p.Y, 0.01);
@@ -34,7 +34,7 @@ public class PulseRifleTests
     public void Holding_fire_shoots_rapidly_at_the_fire_interval_and_releasing_stops_it()
     {
         var w = Build(Corridor);
-        w.Run(Tuning.PulseFireInterval * 5, Shoot(1, 0));
+        w.Run(Tuning.AssaultRifleFireInterval * 5, Shoot(1, 0));
         Assert.Equal(5, w.ShotsFired);
         w.Run(30, new InputSnapshot { AimX = 1 });
         Assert.Equal(5, w.ShotsFired);
@@ -118,7 +118,7 @@ public class PulseRifleTests
             "..@...................................",
             "######################################");
         var size = w.Projectiles.Count;
-        w.Run(Tuning.PulseFireInterval * (size + 20), Shoot(0, 1)); // aimed into the floor: dies immediately
+        w.Run(Tuning.AssaultRifleFireInterval * (size + 20), Shoot(0, 1)); // aimed into the floor: dies immediately
         Assert.Equal(size, w.Projectiles.Count);
     }
 
@@ -141,7 +141,7 @@ public class PulseRifleTests
     {
         var w = Build(Corridor);
         w.Tick(Shoot(1, 0));
-        Assert.Equal(Tuning.PulseDamage, w.Projectiles.Single(p => p.Active).Damage);
+        Assert.Equal(Tuning.AssaultRifleDamage, w.Projectiles.Single(p => p.Active).Damage);
     }
 
     [Fact]
@@ -307,7 +307,7 @@ public class PulseRifleTests
         w.Run(2, Right);
         w.Run(10, Idle); // Hunter.X ~ 96.7, muzzleX ~ 146.7
         for (var i = 0; i < 8; i++)
-            w.ApplyModifier(ModifierKind.PulseRifleProjectileSpeed); // 80 px/tick: tick 2 -> ~226.7, tick 3 -> ~306.7 (crosses wall at 240..300)
+            w.ApplyModifier(ModifierKind.AssaultRifleProjectileSpeed); // 80 px/tick: tick 2 -> ~226.7, tick 3 -> ~306.7 (crosses wall at 240..300)
 
         var turret = w.SpawnTurret(322f, 3 * Tuning.TileSize); // left edge at 300, right behind wall [240..300]
         w.Tick(Shoot(1, 0));
@@ -367,9 +367,9 @@ public class PulseRifleTests
         var w = Build(openRow, openRow, spawnRow, floorRow);
         w.UnlockWeapon(WeaponKind.Shotgun);
         for (var i = 0; i < 80; i++)
-            w.ApplyModifier(ModifierKind.PulseRifleFireRate);
+            w.ApplyModifier(ModifierKind.AssaultRifleFireRate);
 
-        // Switch to PulseRifle and fill pool to ProjectilePoolSize - 2
+        // Switch to AssaultRifle and fill pool to ProjectilePoolSize - 2
         w.Tick(new InputSnapshot { WeaponSlot = 1, AimX = 1 });
         for (var i = 0; i < Tuning.ProjectilePoolSize - 2; i++)
             w.Tick(Shoot(1, 0));
