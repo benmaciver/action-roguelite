@@ -16,4 +16,17 @@ public readonly record struct CanvasViewport(double Scale, double OffsetX, doubl
 
     public (double X, double Y) WindowToCanvas(double wx, double wy) =>
         ((wx - OffsetX) / Scale, (wy - OffsetY) / Scale);
+
+    public bool TryWindowToCanvas(double wx, double wy, out double cx, out double cy)
+    {
+        if (Scale <= 0)
+        {
+            cx = 0;
+            cy = 0;
+            return false;
+        }
+
+        (cx, cy) = WindowToCanvas(wx, wy);
+        return cx >= 0 && cx <= CanvasWidth && cy >= 0 && cy <= CanvasHeight;
+    }
 }
