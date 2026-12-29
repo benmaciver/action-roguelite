@@ -110,6 +110,11 @@ public sealed class RunProgression
         hunter.VX = hunter.VY = 0f;
         hunter.Grounded = false;
         _safe = nextRoom.Spawn;
+
+        var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
+        if (healStacks > 0)
+            hunter.Health = Math.Min(MaxHealth, hunter.Health + healStacks * Tuning.HealthRestorePerStack);
+
         return new DraftSelectionResult(unlocked, nextRoom);
     }
 
@@ -161,13 +166,10 @@ public sealed class RunProgression
         hunter.Flow = Math.Min(Tuning.MaxFlow, hunter.Flow + Tuning.FlowWallKickBonus * gainMult);
     }
 
-    /// <summary>Records a cleared wave and restores Health if applicable.</summary>
+    /// <summary>Records a cleared wave.</summary>
     public void RecordWaveCleared(HunterState hunter)
     {
         WavesCleared++;
-        var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
-        if (healStacks > 0)
-            hunter.Health = Math.Min(MaxHealth, hunter.Health + healStacks * Tuning.HealthRestorePerStack);
     }
 
     /// <summary>Opens the exit portal at <see cref="PortalPosition"/> and freezes Flow for the room transition.</summary>
