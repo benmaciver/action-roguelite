@@ -1,5 +1,4 @@
 - Set `export DOTNET_ROOT="$HOME/.dotnet"` and `export PATH="$HOME/.dotnet:$PATH"` for .NET 8.
-- Run `./scripts/check.sh` before finishing any code change.
 - Keep pure simulation in `src/Hunter.Sim/` separate from the MonoGame shell in `src/Hunter.Game/`.
 - Verify `src/Hunter.Game/` via build and manual smoke test; extract testable logic into `src/Hunter.Sim/`.
 - Use domain terms in `GLOSSARY.md` for code, docs, and UI.
