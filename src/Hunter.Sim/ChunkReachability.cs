@@ -10,16 +10,16 @@ public static class ChunkReachability
     const int MacroTicks = 8;
     const int MaxVisitedStates = 2500;
 
-    readonly record struct MacroAction(int MoveX, bool JumpFirstTick, bool HoldJump, bool Down);
+    readonly record struct MacroAction(int MoveX, bool JumpFirstTick, bool Down);
 
     static readonly MacroAction[] Actions =
     {
-        new(1, false, false, false),  // run right
-        new(1, true, true, false),    // jump + right
-        new(-1, true, true, false),   // jump + left (wall-kick)
-        new(-1, false, false, false), // run left
-        new(0, true, true, false),    // jump straight up
-        new(1, true, false, true),    // drop through one-way + right
+        new(1, false, false),  // run right
+        new(1, true, false),   // jump + right
+        new(-1, true, false),  // jump + left (wall-kick)
+        new(-1, false, false), // run left
+        new(0, true, false),   // jump straight up
+        new(1, true, true),    // drop through one-way + right
     };
 
     readonly record struct StateKey(int Col, int Row, bool Grounded, bool CanDoubleJump, int VxDir);
@@ -65,7 +65,7 @@ public static class ChunkReachability
 
                 for (var t = 0; t < MacroTicks; t++)
                 {
-                    var jumpHeld = t == 0 ? action.JumpFirstTick : action.HoldJump;
+                    var jumpHeld = t == 0 && action.JumpFirstTick;
                     nextMovement.Step(
                         nextHunter,
                         new InputSnapshot

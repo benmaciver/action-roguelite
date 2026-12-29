@@ -120,12 +120,59 @@ public class JumpTests
     }
 
     [Fact]
-    public void Releasing_jump_early_cuts_the_jump_short()
+    public void Tapping_jump_once_reaches_same_max_height_as_holding_jump()
     {
-        var a = Landed(); var b = Landed();
-        a.Run(1, Jump); a.Run(40, Jump);
-        b.Run(1, Jump); b.Run(40, Idle);
-        Assert.True(a.Hunter.Y < b.Hunter.Y, "held jump goes higher");
+        var held = Landed();
+        var tapped = Landed();
+
+        held.Run(1, Jump);
+        tapped.Run(1, Jump);
+
+        var minHeldY = held.Hunter.Y;
+        var minTappedY = tapped.Hunter.Y;
+        for (var i = 0; i < 40; i++)
+        {
+            held.Tick(Jump);
+            tapped.Tick(Idle);
+            minHeldY = Math.Min(minHeldY, held.Hunter.Y);
+            minTappedY = Math.Min(minTappedY, tapped.Hunter.Y);
+        }
+
+        Assert.Equal(minHeldY, minTappedY, 0.01f);
+    }
+
+    [Fact]
+    public void Double_jump_before_apex_replaces_initial_jump_and_tapping_reaches_full_height()
+    {
+        var tappedDouble = Landed();
+        var heldDouble = Landed();
+
+        // Initial jump tap
+        tappedDouble.Run(1, Jump);
+        heldDouble.Run(1, Jump);
+
+        // Release for a few ticks while still rising well below apex
+        tappedDouble.Run(5, Idle);
+        heldDouble.Run(5, Idle);
+        Assert.True(tappedDouble.Hunter.VY < -Tuning.DoubleJumpSpeed * 0.5f);
+
+        // Trigger double jump before max jump height is reached: one tap vs held
+        tappedDouble.Tick(Jump);
+        heldDouble.Tick(Jump);
+        Assert.False(tappedDouble.Hunter.CanDoubleJump);
+        Assert.Equal(-Tuning.DoubleJumpSpeed + Tuning.Gravity * Tuning.Dt, tappedDouble.Hunter.VY, 0.01f);
+
+        var minTappedY = tappedDouble.Hunter.Y;
+        var minHeldY = heldDouble.Hunter.Y;
+        for (var i = 0; i < 40; i++)
+        {
+            tappedDouble.Tick(Idle);
+            heldDouble.Tick(Jump);
+            minTappedY = Math.Min(minTappedY, tappedDouble.Hunter.Y);
+            minHeldY = Math.Min(minHeldY, heldDouble.Hunter.Y);
+        }
+
+        Assert.Equal(minHeldY, minTappedY, 0.01f);
     }
 
     [Fact]

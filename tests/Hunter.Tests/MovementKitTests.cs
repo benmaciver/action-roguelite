@@ -139,6 +139,9 @@ public class MovementKitTests
             "#.........",
             "#.........",
             "#.........",
+            "#.........",
+            "#.........",
+            "#.........",
             "#.@.......",
             "##########");
 
@@ -316,11 +319,13 @@ public class MovementKitTests
             "....@.....",
             "##########");
 
-        // Jump left toward single-tile wall at col 1, row 3, spend double jump first
-        w.Run(1, new InputSnapshot { MoveX = -1, JumpHeld = true });
-        w.Run(Tuning.CoyoteTicks + 1, Left);
-        w.Tick(new InputSnapshot { MoveX = -1, JumpHeld = true }); // spend double jump
-        while (w.Hunter.X > 2 * Tuning.TileSize + Tuning.HunterWidth / 2f + 1f && !w.Hunter.Grounded)
+        // Jump left toward single-tile wall at col 1, row 3, with double jump spent
+        w.Run(1, Jump);
+        w.Run(Tuning.CoyoteTicks + 1, Idle);
+        w.Hunter.CanDoubleJump = false;
+        while (w.Hunter.VY < 0)
+            w.Tick(Idle);
+        while ((w.Hunter.Y < 3 * Tuning.TileSize + 10f || w.Hunter.X > 2 * Tuning.TileSize + Tuning.HunterWidth / 2f + 1f) && !w.Hunter.Grounded)
             w.Tick(Left);
         w.Run(3, Left);
         Assert.False(w.Hunter.Grounded);
@@ -330,10 +335,12 @@ public class MovementKitTests
         // Now test single-tile right wall at col 8, row 3
         w.Run(120, Idle);
         Assert.True(w.Hunter.Grounded);
-        w.Run(1, new InputSnapshot { MoveX = 1, JumpHeld = true });
-        w.Run(Tuning.CoyoteTicks + 1, Right);
-        w.Tick(new InputSnapshot { MoveX = 1, JumpHeld = true }); // spend double jump
-        while (w.Hunter.X < 8 * Tuning.TileSize - Tuning.HunterWidth / 2f - 1f && !w.Hunter.Grounded)
+        w.Run(1, Jump);
+        w.Run(Tuning.CoyoteTicks + 1, Idle);
+        w.Hunter.CanDoubleJump = false;
+        while (w.Hunter.VY < 0)
+            w.Tick(Idle);
+        while ((w.Hunter.Y < 3 * Tuning.TileSize + 10f || w.Hunter.X < 8 * Tuning.TileSize - Tuning.HunterWidth / 2f - 1f) && !w.Hunter.Grounded)
             w.Tick(Right);
         w.Run(3, Right);
         Assert.False(w.Hunter.Grounded);
@@ -494,8 +501,8 @@ public class MovementKitTests
 
         w.Run(1, new InputSnapshot { MoveX = -1, JumpHeld = true });
         w.Run(Tuning.CoyoteTicks + 1, Left);
-        w.Tick(new InputSnapshot { MoveX = -1, JumpHeld = true }); // spend double jump
-        while (w.Hunter.X > 2 * Tuning.TileSize + Tuning.HunterWidth / 2f + 0.5f && !w.Hunter.Grounded)
+        w.Hunter.CanDoubleJump = false;
+        while ((w.Hunter.Y < 4 * Tuning.TileSize + 10f || w.Hunter.X > 2 * Tuning.TileSize + Tuning.HunterWidth / 2f + 0.5f) && !w.Hunter.Grounded)
             w.Tick(Left);
         w.Run(3, Left);
         Assert.False(w.Hunter.Grounded);
