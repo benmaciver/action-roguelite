@@ -70,7 +70,7 @@ internal static partial class GameRenderer
         DrawHunterTrail(batch, pixel, hunter, trail);
         DrawHunterBody(batch, pixel, hunter, world.TickCount, hitFxTicks, aimX, aimY, stridePhase, interpX, interpY);
 
-        if (input.ActiveDevice == InputDeviceKind.Gamepad)
+        if (input.ActiveDevice is InputDeviceKind.Gamepad or InputDeviceKind.Touch)
             DrawGamepadReticle(batch, pixel, input.RingRadius, aimX, aimY, interpX, interpY);
 
         DrawEnemies(batch, pixel, world.Enemies, alpha);

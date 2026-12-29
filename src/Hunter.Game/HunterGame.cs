@@ -198,6 +198,10 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         GraphicsDevice.PresentationParameters.BackBufferWidth,
         GraphicsDevice.PresentationParameters.BackBufferHeight);
 
+    VirtualTouchLayout TouchLayout => VirtualTouchLayout.Compute(
+        GraphicsDevice.PresentationParameters.BackBufferWidth,
+        GraphicsDevice.PresentationParameters.BackBufferHeight);
+
     protected override void Update(GameTime gameTime)
     {
         var keys = Keyboard.GetState();
@@ -224,7 +228,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _trail.Add((hunter.X, hunter.Y));
         if (_trail.Count > MaxTrail) _trail.RemoveAt(0);
 
-        var snap = _input.Sample(new Vector2(hunter.X, hunter.Y - Tuning.HunterHeight / 2f), View, _camera);
+        var snap = _input.Sample(new Vector2(hunter.X, hunter.Y - Tuning.HunterHeight / 2f), View, _camera, TouchLayout);
 
         _world.Tick(snap);
         _stridePhase = HunterPose.StepStridePhase(_stridePhase, _world.Hunter.VX, _world.Hunter.Grounded, Tuning.Dt);
@@ -273,6 +277,16 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
             (int)Math.Round(CanvasViewport.CanvasWidth * viewport.Scale),
             (int)Math.Round(CanvasViewport.CanvasHeight * viewport.Scale)), Color.White);
         _batch.End();
+
+        if (OperatingSystem.IsAndroid() &&
+            _input.ActiveDevice != InputDeviceKind.Gamepad &&
+            _overlay.GetActiveOverlay(_world.IsDraftOpen, _world.IsRunOver) == ActiveOverlay.None)
+        {
+            _batch.Begin(samplerState: SamplerState.PointClamp);
+            GameOverlays.DrawVirtualTouchControls(_batch, _pixel, TouchLayout, _input.TouchState);
+            _batch.End();
+        }
+
         base.Draw(gameTime);
     }
 }
