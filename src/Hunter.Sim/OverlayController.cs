@@ -8,6 +8,7 @@ public sealed class OverlayController
 {
     public const int SettingsRowCount = 9;
     public const float VolumeStep = 0.05f;
+    public const float CameraZoomStep = 0.05f;
 
     readonly OverlaySettings _settings = new();
     OverlayRawInput _prevInput;

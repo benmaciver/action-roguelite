@@ -208,6 +208,7 @@ public sealed class OverlayControllerTests
         controller.Update(down, settings, false, 0, false);
         res = controller.Update(left, settings, false, 0, false);
         Assert.Equal(0.95f, settings.CameraZoom, precision: 3);
+        Assert.False(res.ApplyAudio);
         Assert.True(res.ApplyCamera);
         Assert.False(res.ApplyDisplay);
         Assert.True(res.SaveSettings);
@@ -221,14 +222,14 @@ public sealed class OverlayControllerTests
             controller.Update(default, settings, false, 0, false);
             controller.Update(left, settings, false, 0, false);
         }
-        Assert.Equal(GameSettings.MinCameraZoom, settings.CameraZoom, precision: 3);
+        Assert.Equal(Camera2D.MinZoomScale, settings.CameraZoom, precision: 3);
 
         for (var i = 0; i < 12; i++)
         {
             controller.Update(default, settings, false, 0, false);
             controller.Update(right, settings, false, 0, false);
         }
-        Assert.Equal(GameSettings.MaxCameraZoom, settings.CameraZoom, precision: 3);
+        Assert.Equal(Camera2D.MaxZoomScale, settings.CameraZoom, precision: 3);
 
         // Difficulty cycles: Normal -> Hard -> Brutal -> Normal, and Normal -1 -> Brutal.
         controller.Update(down, settings, false, 0, false);

@@ -61,11 +61,13 @@ internal sealed class OverlaySettings
             out var displayChanged,
             out var cameraChanged);
 
+        var audioChanged = changed && row is SettingsRow.MasterVolume or SettingsRow.SfxVolume or SettingsRow.MusicVolume or SettingsRow.MusicEnabled;
+
         return new OverlayStepResult(
             ActiveOverlay: active,
             IsSimulationPaused: true,
             SelectedDraftIndex: null,
-            ApplyAudio: changed,
+            ApplyAudio: audioChanged,
             ApplyDisplay: displayChanged,
             ApplyCamera: cameraChanged,
             SaveSettings: changed,
@@ -114,20 +116,21 @@ internal sealed class OverlaySettings
         switch (row)
         {
             case SettingsRow.MasterVolume:
-                settings.MasterVolume = AdjustClamped(settings.MasterVolume, clampedDelta, 0f, 1f);
+                settings.MasterVolume = AdjustClamped(settings.MasterVolume, clampedDelta, OverlayController.VolumeStep, 0f, 1f);
                 return true;
             case SettingsRow.SfxVolume:
-                settings.SfxVolume = AdjustClamped(settings.SfxVolume, clampedDelta, 0f, 1f);
+                settings.SfxVolume = AdjustClamped(settings.SfxVolume, clampedDelta, OverlayController.VolumeStep, 0f, 1f);
                 return true;
             case SettingsRow.MusicVolume:
-                settings.MusicVolume = AdjustClamped(settings.MusicVolume, clampedDelta, 0f, 1f);
+                settings.MusicVolume = AdjustClamped(settings.MusicVolume, clampedDelta, OverlayController.VolumeStep, 0f, 1f);
                 return true;
             case SettingsRow.CameraZoom:
                 settings.CameraZoom = AdjustClamped(
                     settings.CameraZoom,
                     clampedDelta,
-                    GameSettings.MinCameraZoom,
-                    GameSettings.MaxCameraZoom);
+                    OverlayController.CameraZoomStep,
+                    Camera2D.MinZoomScale,
+                    Camera2D.MaxZoomScale);
                 cameraChanged = true;
                 return true;
             default:
@@ -196,6 +199,6 @@ internal sealed class OverlaySettings
         return OverlayController.NoEffect(active);
     }
 
-    static float AdjustClamped(float current, int delta, float min, float max)
-        => Math.Clamp(current + delta * OverlayController.VolumeStep, min, max);
+    static float AdjustClamped(float current, int delta, float step, float min, float max)
+        => Math.Clamp(current + delta * step, min, max);
 }

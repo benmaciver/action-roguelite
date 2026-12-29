@@ -6,6 +6,9 @@ namespace Hunter.Sim;
 /// </summary>
 public sealed class Camera2D
 {
+    public const float MinZoomScale = 0.75f;
+    public const float MaxZoomScale = 1.25f;
+
     const float PosSmoothTime = 0.16f;
     const float ZoomSmoothTime = 0.35f;
     const float BaseZoom = 1.5f;
@@ -96,7 +99,7 @@ public sealed class Camera2D
     }
 
     static float ClampZoomScale(float zoomScale)
-        => Math.Clamp(zoomScale, GameSettings.MinCameraZoom, GameSettings.MaxCameraZoom);
+        => Math.Clamp(zoomScale, MinZoomScale, MaxZoomScale);
 
     static float SmoothDamp(float current, float target, ref float velocity, float smoothTime, float dt)
     {
