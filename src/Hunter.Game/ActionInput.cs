@@ -72,11 +72,13 @@ public sealed class ActionInput
             IsAnyGamepadActive(gamepad));
     }
 
-    public void UpdateActiveDeviceFromButtons(KeyboardState keyboard, MouseState mouse, GamePadState gamepad)
+    public void UpdateActiveDevice(KeyboardState keyboard, MouseState mouse, GamePadState gamepad)
     {
-        _router.UpdateActiveDevice(
-            keyboard.GetPressedKeyCount() > 0 || IsAnyMouseButtonDown(mouse),
-            IsAnyGamepadActive(gamepad));
+        var kbMouseActive =
+            keyboard.GetPressedKeyCount() > 0 ||
+            IsAnyMouseButtonDown(mouse) ||
+            _router.HasMouseMovedOrScrolled(mouse.X, mouse.Y, mouse.ScrollWheelValue);
+        _router.ResolveActiveDevice(kbMouseActive, IsAnyGamepadActive(gamepad));
     }
 
     static bool IsAnyMouseButtonDown(MouseState mouse) =>

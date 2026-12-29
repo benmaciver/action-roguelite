@@ -230,4 +230,34 @@ public class InputRouterTests
         router.UpdateMenuDevice(anyKeyDown: true, anyMouseButtonDown: false, mouseScreenX: 105, mouseScreenY: 100, mouseScrollWheel: 0, anyGamepadActive: false);
         Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
     }
+
+    [Fact]
+    public void HasMouseMovedOrScrolled_peeks_without_consuming_scroll_delta()
+    {
+        var router = new InputRouter();
+
+        Assert.False(router.HasMouseMovedOrScrolled(500, 300, 120));
+
+        // Establish initial mouse sample
+        router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 500,
+            MouseScreenY = 300,
+            MouseScrollWheel = 120,
+        });
+
+        Assert.False(router.HasMouseMovedOrScrolled(500, 300, 120));
+        Assert.True(router.HasMouseMovedOrScrolled(505, 300, 120));
+        Assert.True(router.HasMouseMovedOrScrolled(500, 305, 120));
+        Assert.True(router.HasMouseMovedOrScrolled(500, 300, 0));
+
+        // Peeking scroll must not consume the scroll delta for the subsequent Update
+        var snap = router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 500,
+            MouseScreenY = 300,
+            MouseScrollWheel = 0,
+        });
+        Assert.Equal(1, snap.WeaponScrollDelta);
+    }
 }

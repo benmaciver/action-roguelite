@@ -199,7 +199,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
             base.Update(gameTime);
             return;
         }
-        _input.UpdateActiveDeviceFromButtons(keys, mouse, pad);
+        _input.UpdateActiveDevice(keys, mouse, pad);
 
         // Cap the frame delta so a stall cannot cause a spiral of death.
         _accumulator += Math.Min(gameTime.ElapsedGameTime.TotalSeconds, MaxFrameDeltaSeconds);

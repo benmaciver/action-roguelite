@@ -84,8 +84,8 @@ public sealed class InputRouter
         };
     }
 
-    public void UpdateActiveDevice(bool kbMouseActive, bool gamepadActive) =>
-        ResolveActiveDevice(kbMouseActive, gamepadActive);
+    public bool HasMouseMovedOrScrolled(int mouseScreenX, int mouseScreenY, int mouseScrollWheel) =>
+        _hasMouseSample && (mouseScreenX != _prevMouseX || mouseScreenY != _prevMouseY || mouseScrollWheel != _prevScrollWheel);
 
     public void UpdateMenuDevice(
         bool anyKeyDown,
@@ -130,7 +130,7 @@ public sealed class InputRouter
         return (moveX, down, fire, rightStickActive, anyActive);
     }
 
-    void ResolveActiveDevice(bool kbMouseActive, bool gamepadActive)
+    public void ResolveActiveDevice(bool kbMouseActive, bool gamepadActive)
     {
         if (gamepadActive && !kbMouseActive)
             ActiveDevice = InputDeviceKind.Gamepad;
