@@ -14,7 +14,7 @@ public static class ProjectileVisuals
     {
         WeaponKind.Shotgun => new(22f, 14f, 14f, 8f),
         WeaponKind.SniperRifle => new(66f, 13.5f, 57f, 4.5f),
-        WeaponKind.GrenadeLauncher => new(26f, 26f, 16f, 14f),
+        WeaponKind.GrenadeLauncher => new(13f, 13f, 8f, 7f),
         _ => new(33f, 12f, 27f, 6f),
     };
 }
