@@ -69,13 +69,13 @@ public static class HunterSheetMetadata
             FrontArm: new ArmAssetMetadata(new SpriteFrameRect(12, 130, 12, 6), new SpritePivotPoint(3f, 3f))),
         Weapons: new Dictionary<string, WeaponAssetMetadata>
         {
-            [nameof(WeaponKind.PulseRifle)] = new(new(12, 44, 21, 9), new(6f, 5f), new(20f, 4.5f)),
-            [nameof(WeaponKind.Shotgun)] = new(new(34, 44, 24, 9), new(6f, 5f), new(22.5f, 3.5f)),
-            [nameof(WeaponKind.Railgun)] = new(new(59, 44, 27, 10), new(7f, 5.5f), new(25.5f, 5f)),
-            [nameof(WeaponKind.GrenadeLauncher)] = new(new(87, 44, 20, 10), new(6f, 5f), new(18.5f, 4.5f))
+            [nameof(WeaponKind.PulseRifle)] = new(new(25, 130, 21, 9), new(6f, 5f), new(20f, 4.5f)),
+            [nameof(WeaponKind.Shotgun)] = new(new(47, 130, 24, 9), new(6f, 5f), new(22.5f, 3.5f)),
+            [nameof(WeaponKind.Railgun)] = new(new(72, 130, 27, 10), new(7f, 5.5f), new(25.5f, 5f)),
+            [nameof(WeaponKind.GrenadeLauncher)] = new(new(100, 130, 20, 10), new(6f, 5f), new(18.5f, 4.5f))
         },
         MuzzleFlash: new MuzzleFlashAssetMetadata(
-            Frames: [new(108, 44, 10, 8), new(119, 44, 10, 8)],
+            Frames: [new(121, 130, 10, 8), new(132, 130, 10, 8)],
             Pivot: new SpritePivotPoint(1f, 4f)));
 
     static readonly JsonSerializerOptions JsonOptions = new()

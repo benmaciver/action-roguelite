@@ -271,10 +271,8 @@
         ctx.restore();
       }
 
-      // 1. Back arm
       drawArm(metadata.hunter.backArm);
 
-      // 2. Hunter body (flipped horizontally when facing left)
       ctx.save();
       if (facing < 0) {
         ctx.translate(bodyOriginX + bodyFrame.width * zoom, bodyOriginY);
@@ -291,7 +289,6 @@
       }
       ctx.restore();
 
-      // 3. Weapon + muzzle flash
       const weaponKey = weaponSelect.value;
       const weapon = metadata.weapons[weaponKey];
       if (weapon) {
@@ -317,7 +314,6 @@
         ctx.restore();
       }
 
-      // 4. Front arm
       drawArm(metadata.hunter.frontArm);
 
       drawPixelGrid(w, h, zoom);

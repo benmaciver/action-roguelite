@@ -134,11 +134,16 @@ public static class PngCodec
 
     static PixelBuffer UnfilterScanlines(byte[] raw, int width, int height)
     {
-        const int bpp = 4;
-        var rowBytes = width * bpp;
+        const int bytesPerPixel = 4;
+        var rowBytes = width * bytesPerPixel;
+        var reconstructed = UnfilterBytes(raw, height, rowBytes, bytesPerPixel);
+        return PopulateBuffer(reconstructed, width, height, rowBytes, bytesPerPixel);
+    }
+
+    static byte[] UnfilterBytes(byte[] raw, int height, int rowBytes, int bytesPerPixel)
+    {
         var stride = 1 + rowBytes;
-        var recon = new byte[height * rowBytes];
-        var result = new PixelBuffer(width, height);
+        var reconstructed = new byte[height * rowBytes];
 
         for (var y = 0; y < height; y++)
         {
@@ -148,9 +153,9 @@ public static class PngCodec
 
             for (var x = 0; x < rowBytes; x++)
             {
-                var left = x >= bpp ? recon[reconRowOffset + x - bpp] : 0;
-                var up = y > 0 ? recon[reconRowOffset - rowBytes + x] : 0;
-                var upLeft = x >= bpp && y > 0 ? recon[reconRowOffset - rowBytes + x - bpp] : 0;
+                var left = x >= bytesPerPixel ? reconstructed[reconRowOffset + x - bytesPerPixel] : 0;
+                var up = y > 0 ? reconstructed[reconRowOffset - rowBytes + x] : 0;
+                var upLeft = x >= bytesPerPixel && y > 0 ? reconstructed[reconRowOffset - rowBytes + x - bytesPerPixel] : 0;
                 var predicted = filter switch
                 {
                     0 => 0,
@@ -161,31 +166,41 @@ public static class PngCodec
                     _ => throw new NotSupportedException($"Unsupported PNG scanline filter {filter}.")
                 };
 
-                recon[reconRowOffset + x] = (byte)(raw[rawRowOffset + 1 + x] + predicted);
+                reconstructed[reconRowOffset + x] = (byte)(raw[rawRowOffset + 1 + x] + predicted);
             }
+        }
 
+        return reconstructed;
+    }
+
+    static PixelBuffer PopulateBuffer(byte[] reconstructed, int width, int height, int rowBytes, int bytesPerPixel)
+    {
+        var result = new PixelBuffer(width, height);
+        for (var y = 0; y < height; y++)
+        {
+            var reconRowOffset = y * rowBytes;
             for (var x = 0; x < width; x++)
             {
-                var pxOffset = reconRowOffset + x * bpp;
+                var pxOffset = reconRowOffset + x * bytesPerPixel;
                 result.SetPixel(x, y, new RgbaColor(
-                    recon[pxOffset],
-                    recon[pxOffset + 1],
-                    recon[pxOffset + 2],
-                    recon[pxOffset + 3]));
+                    reconstructed[pxOffset],
+                    reconstructed[pxOffset + 1],
+                    reconstructed[pxOffset + 2],
+                    reconstructed[pxOffset + 3]));
             }
         }
 
         return result;
     }
 
-    static int PaethPredictor(int a, int b, int c)
+    static int PaethPredictor(int left, int up, int upLeft)
     {
-        var p = a + b - c;
-        var pa = Math.Abs(p - a);
-        var pb = Math.Abs(p - b);
-        var pc = Math.Abs(p - c);
-        if (pa <= pb && pa <= pc) return a;
-        return pb <= pc ? b : c;
+        var estimate = left + up - upLeft;
+        var distLeft = Math.Abs(estimate - left);
+        var distUp = Math.Abs(estimate - up);
+        var distUpLeft = Math.Abs(estimate - upLeft);
+        if (distLeft <= distUp && distLeft <= distUpLeft) return left;
+        return distUp <= distUpLeft ? up : upLeft;
     }
 
     static void WriteChunk(Stream stream, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)

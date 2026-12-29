@@ -51,41 +51,64 @@ public static class AssetExporter
 
     static LoadedSprites LoadAllSprites(RecipeConfig recipe, string baseDir)
     {
-        var rawBodyFrames = new Dictionary<string, List<(string Path, PixelBuffer Buffer)>>();
+        var items = new List<(string Key, PixelBuffer Buffer)>();
+        var (frameWidth, frameHeight, hunterAnims) = LoadAndCropBodyAnimations(recipe, baseDir, items);
+        LoadArmsAndWeapons(recipe, baseDir, items);
+        var muzzleCount = LoadMuzzleFlash(recipe, baseDir, items);
+
+        return new LoadedSprites(
+            frameWidth,
+            frameHeight,
+            hunterAnims,
+            muzzleCount,
+            items);
+    }
+
+    static (int FrameWidth, int FrameHeight, Dictionary<string, List<PixelBuffer>> Animations) LoadAndCropBodyAnimations(
+        RecipeConfig recipe,
+        string baseDir,
+        List<(string Key, PixelBuffer Buffer)> items)
+    {
+        var rawBodyFrames = new Dictionary<string, List<PixelBuffer>>();
         var allBodyBounds = new List<SpriteCropper.PixelBounds>();
 
         foreach (var (tag, paths) in recipe.Hunter.Animations)
         {
-            var list = new List<(string Path, PixelBuffer Buffer)>(paths.Count);
+            var list = new List<PixelBuffer>(paths.Count);
             foreach (var relPath in paths)
             {
                 var buffer = LoadPng(baseDir, relPath);
                 allBodyBounds.Add(SpriteCropper.FindOpaqueBounds(buffer, relPath));
-                list.Add((relPath, buffer));
+                list.Add(buffer);
             }
             rawBodyFrames[tag] = list;
         }
 
         var unionBodyBounds = SpriteCropper.Union(allBodyBounds);
         var hunterAnims = new Dictionary<string, List<PixelBuffer>>();
-        var items = new List<(string Key, PixelBuffer Buffer)>();
 
         foreach (var (tag, frames) in rawBodyFrames)
         {
             var croppedFrames = new List<PixelBuffer>(frames.Count);
             for (var i = 0; i < frames.Count; i++)
             {
-                var cropped = SpriteCropper.Crop(frames[i].Buffer, unionBodyBounds);
+                var cropped = SpriteCropper.Crop(frames[i], unionBodyBounds);
                 croppedFrames.Add(cropped);
                 items.Add(($"hunter:{tag}:{i}", cropped));
             }
             hunterAnims[tag] = croppedFrames;
         }
 
-        var backArmBuffer = LoadCroppedPng(baseDir, recipe.Hunter.BackArm.Path);
-        var frontArmBuffer = LoadCroppedPng(baseDir, recipe.Hunter.FrontArm.Path);
-        items.Add(("hunter:backArm", backArmBuffer));
-        items.Add(("hunter:frontArm", frontArmBuffer));
+        return (unionBodyBounds.Width, unionBodyBounds.Height, hunterAnims);
+    }
+
+    static void LoadArmsAndWeapons(
+        RecipeConfig recipe,
+        string baseDir,
+        List<(string Key, PixelBuffer Buffer)> items)
+    {
+        items.Add(("hunter:backArm", LoadCroppedPng(baseDir, recipe.Hunter.BackArm.Path)));
+        items.Add(("hunter:frontArm", LoadCroppedPng(baseDir, recipe.Hunter.FrontArm.Path)));
 
         foreach (var kind in Enum.GetValues<WeaponKind>())
         {
@@ -95,7 +118,13 @@ public static class AssetExporter
 
             items.Add(($"weapon:{key}", LoadCroppedPng(baseDir, weaponRecipe.Path)));
         }
+    }
 
+    static int LoadMuzzleFlash(
+        RecipeConfig recipe,
+        string baseDir,
+        List<(string Key, PixelBuffer Buffer)> items)
+    {
         var muzzleCount = recipe.MuzzleFlash.Frames.Count;
         if (muzzleCount == 0)
             throw new InvalidDataException("MuzzleFlash recipe must specify at least one frame.");
@@ -105,12 +134,7 @@ public static class AssetExporter
             items.Add(($"muzzle:{i}", LoadCroppedPng(baseDir, recipe.MuzzleFlash.Frames[i])));
         }
 
-        return new LoadedSprites(
-            unionBodyBounds.Width,
-            unionBodyBounds.Height,
-            hunterAnims,
-            muzzleCount,
-            items);
+        return muzzleCount;
     }
 
     static PixelBuffer LoadPng(string baseDir, string relativePath)

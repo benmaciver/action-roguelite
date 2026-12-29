@@ -116,6 +116,29 @@ public class ExportPipelineTests
         }
     }
 
+    [Fact]
+    public void Cli_ExportCommand_AcceptsScaleAndOutFlags()
+    {
+        var outDir = Path.Combine(Path.GetTempPath(), "hunter-assetgen-cli-export-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var exitCode = Program.Run(["export", "--scale", "2.5", "--out", outDir]);
+            Assert.Equal(0, exitCode);
+
+            var jsonPath = Path.Combine(outDir, "hunter-sheet.json");
+            Assert.True(File.Exists(jsonPath));
+            var metadata = JsonSerializer.Deserialize<SpriteSheetMetadata>(
+                File.ReadAllText(jsonPath),
+                SpriteSheetMetadata.JsonOptions)!;
+
+            Assert.Equal(2.5f, metadata.DrawScale);
+        }
+        finally
+        {
+            if (Directory.Exists(outDir)) Directory.Delete(outDir, recursive: true);
+        }
+    }
+
     static void AssertFrameWithinSheetAndNonEmpty(Rasterization.PixelBuffer sheet, FrameRect frame, string label)
     {
         Assert.True(frame.X >= 0 && frame.Y >= 0, $"{label} origin must be non-negative.");

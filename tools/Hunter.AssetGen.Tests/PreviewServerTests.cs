@@ -59,13 +59,7 @@ public class PreviewServerTests
     [Fact]
     public async Task PreviewServer_ReloadsRenderedSpritesWhenRecipeFileChanges()
     {
-        var tempDir = Path.Combine(Path.GetTempPath(), "hunter-preview-reload-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDir);
-        var tempRecipe = Path.Combine(tempDir, "recipes.json");
-        File.Copy(FindRecipePath(), tempRecipe);
-        var sourceAssetsLink = Path.Combine(tempDir, "SourceAssets");
-        var realSourceAssets = Path.Combine(Path.GetDirectoryName(FindRecipePath())!, "SourceAssets");
-        Directory.CreateSymbolicLink(sourceAssetsLink, realSourceAssets);
+        var (tempDir, tempRecipe) = CreateTempRecipeWorkspace("hunter-preview-reload-");
 
         try
         {
@@ -80,7 +74,6 @@ public class PreviewServerTests
             Assert.Equal(1.7f, initialMeta.DrawScale);
             Assert.Equal(34, initialMeta.Hunter.FrameWidth);
 
-            // Modify drawScale from 1.7 to 2.5
             var updatedJson = (await File.ReadAllTextAsync(tempRecipe))
                 .Replace("\"drawScale\": 1.7", "\"drawScale\": 2.5");
             await File.WriteAllTextAsync(tempRecipe, updatedJson);
@@ -107,13 +100,7 @@ public class PreviewServerTests
     [Fact]
     public async Task PreviewServer_ReportsRecipeErrorAndRecoversOnValidSave()
     {
-        var tempDir = Path.Combine(Path.GetTempPath(), "hunter-preview-err-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDir);
-        var tempRecipe = Path.Combine(tempDir, "recipes.json");
-        File.Copy(FindRecipePath(), tempRecipe);
-        var sourceAssetsLink = Path.Combine(tempDir, "SourceAssets");
-        var realSourceAssets = Path.Combine(Path.GetDirectoryName(FindRecipePath())!, "SourceAssets");
-        Directory.CreateSymbolicLink(sourceAssetsLink, realSourceAssets);
+        var (tempDir, tempRecipe) = CreateTempRecipeWorkspace("hunter-preview-err-");
 
         try
         {
@@ -171,6 +158,19 @@ public class PreviewServerTests
         Assert.Equal("/tmp/assets", options.OutDir);
         Assert.Equal("custom.json", options.RecipePath);
         Assert.Equal(5174, options.Port);
+    }
+
+    static (string TempDir, string TempRecipePath) CreateTempRecipeWorkspace(string prefix)
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), prefix + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        var recipePath = FindRecipePath();
+        var tempRecipe = Path.Combine(tempDir, "recipes.json");
+        File.Copy(recipePath, tempRecipe);
+        var sourceAssetsLink = Path.Combine(tempDir, "SourceAssets");
+        var realSourceAssets = Path.Combine(Path.GetDirectoryName(recipePath)!, "SourceAssets");
+        Directory.CreateSymbolicLink(sourceAssetsLink, realSourceAssets);
+        return (tempDir, tempRecipe);
     }
 
     static async Task<VersionPayload> GetVersionAsync(HttpClient client)
