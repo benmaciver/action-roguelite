@@ -380,11 +380,11 @@ public class MovementKitTests
     }
 
     [Fact]
-    public void Ground_shot_gives_only_minimal_push_and_does_not_lift_hunter()
+    public void Ground_shot_does_not_push_or_lift_hunter()
     {
         var w = Landed(Flat);
         w.Tick(new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
-        Assert.True(w.Hunter.VX < 0 && w.Hunter.VX > -50, $"expected minimal ground push, got VX={w.Hunter.VX}");
+        Assert.Equal(0, w.Hunter.VX, 0.01);
 
         w.Run(Tuning.AssaultRifleFireInterval + 5, Idle);
         w.Tick(new InputSnapshot { Fire = true, AimX = 0, AimY = 1 });

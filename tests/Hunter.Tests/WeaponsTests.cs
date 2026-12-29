@@ -178,7 +178,7 @@ public class WeaponsTests
         Assert.Empty(result.Projectiles);
         Assert.Equal(1, weapons.ShotsFired);
         Assert.Equal(Tuning.MuzzleFlashTicks, weapons.MuzzleFlashTicks);
-        Assert.Equal(-Tuning.ShotRecoil, hunter.VX, 0.001f);
+        Assert.Equal(0f, hunter.VX, 0.001f);
     }
 
     [Theory]
@@ -213,7 +213,7 @@ public class WeaponsTests
     }
 
     [Fact]
-    public void Recoil_applies_horizontally_when_grounded_and_clamps_vertical_recoil_in_air()
+    public void Recoil_applies_only_when_airborne_and_clamps_vertical_recoil()
     {
         var map = OpenMap();
         var weapons = new Weapons();
@@ -221,7 +221,7 @@ public class WeaponsTests
         var grounded = HunterAt(5f * Tuning.TileSize, 3f * Tuning.TileSize, grounded: true);
         grounded.VY = 10f;
         weapons.UpdateWeapon(new InputSnapshot { Fire = true }, grounded, (0.6f, -0.8f), map, NoModifiers);
-        Assert.Equal(-0.6f * Tuning.ShotRecoil, grounded.VX, 0.001f);
+        Assert.Equal(0f, grounded.VX, 0.001f);
         Assert.Equal(10f, grounded.VY, 0.001f);
 
         var airUp = HunterAt(5f * Tuning.TileSize, 2f * Tuning.TileSize, grounded: false);
