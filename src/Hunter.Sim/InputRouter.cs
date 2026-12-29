@@ -41,6 +41,7 @@ public record struct RawGameplayInput
     public float TouchLeftStickY;
     public bool TouchJumpHeld;
     public bool TouchCycleWeaponHeld;
+    public bool TouchAnyActive;
     public float TouchRightStickX;
     /// <summary>Right stick Y in world/screen space (+Y is down).</summary>
     public float TouchRightStickY;
@@ -130,7 +131,7 @@ public sealed class InputRouter
         var moveX = MathF.Abs(raw.TouchLeftStickX) >= StickDeadzone ? raw.TouchLeftStickX : 0f;
         var down = raw.TouchLeftStickY > DownStickThreshold;
         var rightStickActive = IsStickActive(raw.TouchRightStickX, raw.TouchRightStickY);
-        var anyActive = moveX != 0f || down || raw.TouchJumpHeld || raw.TouchCycleWeaponHeld || rightStickActive;
+        var anyActive = raw.TouchAnyActive || moveX != 0f || down || raw.TouchJumpHeld || raw.TouchCycleWeaponHeld || rightStickActive;
         return (moveX, down, rightStickActive, rightStickActive, anyActive);
     }
 
@@ -156,9 +157,12 @@ public sealed class InputRouter
 
         return ActiveDevice switch
         {
-            InputDeviceKind.Gamepad => (MathF.Cos(GamepadAimAngle) * RingRadius, MathF.Sin(GamepadAimAngle) * RingRadius),
-            InputDeviceKind.Touch => (MathF.Cos(TouchAimAngle) * RingRadius, MathF.Sin(TouchAimAngle) * RingRadius),
+            InputDeviceKind.Gamepad => AimOnRing(GamepadAimAngle),
+            InputDeviceKind.Touch => AimOnRing(TouchAimAngle),
             _ => (raw.MouseWorldDeltaX, raw.MouseWorldDeltaY),
         };
     }
+
+    (float AimX, float AimY) AimOnRing(float angle) =>
+        (MathF.Cos(angle) * RingRadius, MathF.Sin(angle) * RingRadius);
 }

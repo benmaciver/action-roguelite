@@ -283,13 +283,18 @@ public sealed class OverlayControllerTests
         Assert.Equal("> MASTER VOLUME: 80%", view.Rows[0].Text);
         Assert.True(view.Rows[0].IsCursor);
         Assert.True(view.Rows[0].IsHighlighted);
+        Assert.Equal(0.80f, view.Rows[0].SliderValue!.Value, 3);
         Assert.Equal("  SFX VOLUME:    60%", view.Rows[1].Text);
+        Assert.Equal(0.60f, view.Rows[1].SliderValue!.Value, 3);
         Assert.Equal("  MUSIC VOLUME:  40%", view.Rows[2].Text);
+        Assert.Equal(0.40f, view.Rows[2].SliderValue!.Value, 3);
         Assert.Equal("  MUSIC:         OFF", view.Rows[3].Text);
+        Assert.Null(view.Rows[3].SliderValue);
         Assert.Equal("  DISPLAY:       BORDERLESS", view.Rows[4].Text);
         Assert.Equal("  VSYNC:         OFF", view.Rows[5].Text);
         Assert.Equal("  DIFFICULTY:    BRUTAL", view.Rows[6].Text);
         Assert.Equal("  START NEW RUN", view.Rows[7].Text);
+        Assert.Null(view.Rows[7].SliderValue);
         Assert.False(view.NewRunConfirm.IsOpen);
         Assert.Contains("[UP/DOWN] SELECT", view.HintText);
 
@@ -491,29 +496,34 @@ public sealed class OverlayControllerTests
         Assert.False(settingsRes.StartNewRun);
     }
 
-    [Fact]
-    public void Upgrade_draft_touch_lockout_ignores_taps_until_expired_then_first_tap_selects_card()
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(120)]
+    public void Upgrade_draft_touch_lockout_ignores_taps_for_fixed_duration_across_refresh_rates(int hz)
     {
         var controller = new OverlayController(supportsDisplaySettings: false);
         var settings = new GameSettings();
+        var dt = 1f / hz;
+        var lockoutFrames = (int)MathF.Ceiling(OverlayController.DraftTouchLockoutSeconds * hz);
         var card1 = OverlayLayout.DraftCardRect(1);
         var tapCard1 = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
             TouchDown: true,
             TouchCanvasX: card1.X + card1.Width * 0.5f,
             TouchCanvasY: card1.Y + card1.Height * 0.5f);
 
-        // Open draft: lockout ignores taps for DraftTouchLockoutTicks updates.
-        for (var i = 0; i < OverlayController.DraftTouchLockoutTicks; i++)
+        // Open draft: lockout ignores taps until DraftTouchLockoutSeconds has elapsed.
+        for (var i = 0; i < lockoutFrames; i++)
         {
             var input = i % 2 == 0 ? tapCard1 : default;
-            var lockedRes = controller.Update(input, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+            var lockedRes = controller.Update(input, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false, dt: dt);
             Assert.Null(lockedRes.SelectedDraftIndex);
             Assert.Equal(0, controller.DraftIndex);
             Assert.False(controller.HasDraftTouchSelection);
         }
 
         // After lockout expires, first tap on card 1 selects it without confirming.
-        var selectRes = controller.Update(tapCard1, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        var selectRes = controller.Update(tapCard1, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false, dt: dt);
         Assert.Null(selectRes.SelectedDraftIndex);
         Assert.Equal(1, controller.DraftIndex);
         Assert.True(controller.HasDraftTouchSelection);
@@ -535,9 +545,9 @@ public sealed class OverlayControllerTests
         var tapConfirm = Tap(OverlayLayout.DraftConfirmRect);
 
         // Expire lockout while holding a finger down (should not trigger on release/expire).
-        for (var i = 0; i < OverlayController.DraftTouchLockoutTicks; i++)
-            controller.Update(tapCard0, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
-        var heldAfterLockout = controller.Update(tapCard0, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        for (var i = 0; i < 4; i++)
+            controller.Update(tapCard0, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false, dt: 0.1f);
+        var heldAfterLockout = controller.Update(tapCard0, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false, dt: 0.1f);
         Assert.Null(heldAfterLockout.SelectedDraftIndex);
         Assert.False(controller.HasDraftTouchSelection);
 
@@ -565,8 +575,8 @@ public sealed class OverlayControllerTests
 
         // Re-open draft, expire lockout, tap card 0 once, then tap Confirm button.
         controller.Update(default, settings, isDraftOpen: false, draftChoiceCount: 0, isRunOver: false);
-        for (var i = 0; i <= OverlayController.DraftTouchLockoutTicks; i++)
-            controller.Update(default, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        for (var i = 0; i <= 4; i++)
+            controller.Update(default, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false, dt: 0.1f);
 
         controller.Update(tapCard0, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
         Assert.Equal(0, controller.DraftIndex);

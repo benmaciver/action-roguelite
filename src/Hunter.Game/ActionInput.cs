@@ -21,32 +21,33 @@ public sealed class ActionInput
         Camera2D camera,
         VirtualTouchLayout? touchLayout = null)
     {
-        var keyboard = Keyboard.GetState();
-        var mouse = Mouse.GetState();
-        var gamepad = GamePad.GetState(PlayerIndex.One);
-
-        var kbMove = 0f;
-        if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) kbMove -= 1f;
-        if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) kbMove += 1f;
-
-        var (canvasX, canvasY) = view.WindowToCanvas(mouse.X, mouse.Y);
-        var (worldMouseX, worldMouseY) = camera.ScreenToWorld((float)canvasX, (float)canvasY);
-
-        var raw = new RawGameplayInput
+        var raw = new RawGameplayInput();
+        if (!OperatingSystem.IsAndroid())
         {
-            KbMoveX = kbMove,
-            KbDown = keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down),
-            KbJumpHeld = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up),
-            MouseFireHeld = mouse.LeftButton == ButtonState.Pressed,
-            MouseSecondaryHeld = mouse.RightButton == ButtonState.Pressed,
-            MouseScreenX = mouse.X,
-            MouseScreenY = mouse.Y,
-            MouseScrollWheel = mouse.ScrollWheelValue,
-            MouseWorldDeltaX = worldMouseX - hunterWorldCenter.X,
-            MouseWorldDeltaY = worldMouseY - hunterWorldCenter.Y,
-            WeaponSlot = SampleWeaponSlot(keyboard),
-        };
+            var keyboard = Keyboard.GetState();
+            var mouse = Mouse.GetState();
 
+            var kbMove = 0f;
+            if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) kbMove -= 1f;
+            if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) kbMove += 1f;
+
+            var (canvasX, canvasY) = view.WindowToCanvas(mouse.X, mouse.Y);
+            var (worldMouseX, worldMouseY) = camera.ScreenToWorld((float)canvasX, (float)canvasY);
+
+            raw.KbMoveX = kbMove;
+            raw.KbDown = keyboard.IsKeyDown(Keys.S) || keyboard.IsKeyDown(Keys.Down);
+            raw.KbJumpHeld = keyboard.IsKeyDown(Keys.Space) || keyboard.IsKeyDown(Keys.W) || keyboard.IsKeyDown(Keys.Up);
+            raw.MouseFireHeld = mouse.LeftButton == ButtonState.Pressed;
+            raw.MouseSecondaryHeld = mouse.RightButton == ButtonState.Pressed;
+            raw.MouseScreenX = mouse.X;
+            raw.MouseScreenY = mouse.Y;
+            raw.MouseScrollWheel = mouse.ScrollWheelValue;
+            raw.MouseWorldDeltaX = worldMouseX - hunterWorldCenter.X;
+            raw.MouseWorldDeltaY = worldMouseY - hunterWorldCenter.Y;
+            raw.WeaponSlot = SampleWeaponSlot(keyboard);
+        }
+
+        var gamepad = GamePad.GetState(PlayerIndex.One);
         if (gamepad.IsConnected)
         {
             var leftStick = gamepad.ThumbSticks.Left;
@@ -85,6 +86,7 @@ public sealed class ActionInput
             raw.TouchRightStickY = touchState.RightStickY;
             raw.TouchJumpHeld = touchState.JumpHeld;
             raw.TouchCycleWeaponHeld = touchState.CycleWeaponHeld;
+            raw.TouchAnyActive = count > 0;
         }
         else
         {

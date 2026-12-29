@@ -85,8 +85,11 @@ public readonly record struct OverlayStepResult(
     bool SaveSettings,
     bool StartNewRun);
 
+/// <summary>Touch state for one overlay update step in 1920x1080 canvas coordinates.</summary>
+internal readonly record struct OverlayTouchInput(bool IsDown, bool JustPressed, float CanvasX, float CanvasY);
+
 /// <summary>Projected row in the Settings overlay.</summary>
-public readonly record struct SettingsRowView(string Text, bool IsCursor, bool IsHighlighted);
+public readonly record struct SettingsRowView(string Text, bool IsCursor, bool IsHighlighted, float? SliderValue = null);
 
 /// <summary>Projected inline Start New Run confirmation prompt.</summary>
 public readonly record struct NewRunConfirmView(

@@ -6,14 +6,15 @@ namespace Hunter.Game;
 
 public sealed partial class HunterGame
 {
-    bool HandleMenus(KeyboardState keys, GamePadState pad)
+    bool HandleMenus(KeyboardState keys, GamePadState pad, float dt)
     {
         var result = _overlay.Update(
             SampleOverlayInput(keys, pad),
             _settings,
             _world.IsDraftOpen,
             _world.DraftChoices.Count,
-            _world.IsRunOver);
+            _world.IsRunOver,
+            dt);
 
         if (result.SelectedDraftIndex.HasValue)
             _world.SelectDraftChoice(result.SelectedDraftIndex.Value);
@@ -53,9 +54,8 @@ public sealed partial class HunterGame
                         break;
                     }
                 }
-                else
+                else if (View.TryWindowToCanvas(touch.Position.X, touch.Position.Y, out var cx, out var cy))
                 {
-                    var (cx, cy) = View.WindowToCanvas(touch.Position.X, touch.Position.Y);
                     touchDown = true;
                     touchCanvasX = (float)cx;
                     touchCanvasY = (float)cy;

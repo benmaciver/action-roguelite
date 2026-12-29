@@ -315,4 +315,16 @@ public class InputRouterTests
         Assert.True(cycleSnap.CycleWeaponHeld);
         Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
     }
+
+    [Fact]
+    public void Touch_any_active_switches_from_gamepad_to_touch_even_without_stick_or_button_activation()
+    {
+        var router = new InputRouter();
+
+        router.Update(new RawGameplayInput { PadLeftStickX = 0.8f });
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        router.Update(new RawGameplayInput { TouchAnyActive = true });
+        Assert.Equal(InputDeviceKind.Touch, router.ActiveDevice);
+    }
 }

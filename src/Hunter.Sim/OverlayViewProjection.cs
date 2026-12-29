@@ -18,7 +18,8 @@ internal static class OverlayViewProjection
             rows[i] = new SettingsRowView(
                 Text: prefix + FormatRowLabel(visibleRows[i], settings),
                 IsCursor: isCursor,
-                IsHighlighted: isCursor && !isNewRunConfirmOpen);
+                IsHighlighted: isCursor && !isNewRunConfirmOpen,
+                SliderValue: GetSliderValue(visibleRows[i], settings));
         }
 
         var cancelSelected = !isNewRunConfirmSelected;
@@ -47,5 +48,13 @@ internal static class OverlayViewProjection
         SettingsRow.Difficulty => $"DIFFICULTY:    {settings.Difficulty.ToString().ToUpperInvariant()}",
         SettingsRow.StartNewRun => "START NEW RUN",
         _ => string.Empty,
+    };
+
+    static float? GetSliderValue(SettingsRow row, GameSettings settings) => row switch
+    {
+        SettingsRow.MasterVolume => settings.MasterVolume,
+        SettingsRow.SfxVolume => settings.SfxVolume,
+        SettingsRow.MusicVolume => settings.MusicVolume,
+        _ => null,
     };
 }

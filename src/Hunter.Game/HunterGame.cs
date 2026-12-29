@@ -31,15 +31,17 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     float _stridePhase;
 
     readonly string? _dataDirectory;
+    readonly Func<ScreenSafeArea>? _safeAreaProvider;
     readonly GameSettings _settings;
     BestRunRecord? _bestRun;
     RunSummary? _endSummary;
     bool _isNewBest;
     readonly OverlayController _overlay = new(supportsDisplaySettings: !OperatingSystem.IsAndroid());
 
-    public HunterGame(string? dataDirectory = null)
+    public HunterGame(string? dataDirectory = null, Func<ScreenSafeArea>? safeAreaProvider = null)
     {
         _dataDirectory = dataDirectory;
+        _safeAreaProvider = safeAreaProvider;
         _settings = UserDataStore.LoadSettings(_dataDirectory);
         _bestRun = UserDataStore.LoadBestRun(_settings.Difficulty, _dataDirectory);
 
@@ -50,8 +52,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         };
         if (OperatingSystem.IsAndroid())
         {
-            _graphics.IsFullScreen = true;
-            _graphics.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
+            ConfigureAndroidFullscreen();
         }
         else
         {
@@ -128,12 +129,17 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
         _isNewBest = isNew;
     }
 
+    void ConfigureAndroidFullscreen()
+    {
+        _graphics.IsFullScreen = true;
+        _graphics.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
+    }
+
     void ApplyDisplaySettings(bool applyChanges)
     {
         if (OperatingSystem.IsAndroid())
         {
-            _graphics.IsFullScreen = true;
-            _graphics.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
+            ConfigureAndroidFullscreen();
             if (applyChanges)
                 _graphics.ApplyChanges();
             return;
@@ -200,20 +206,22 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
 
     VirtualTouchLayout TouchLayout => VirtualTouchLayout.Compute(
         GraphicsDevice.PresentationParameters.BackBufferWidth,
-        GraphicsDevice.PresentationParameters.BackBufferHeight);
+        GraphicsDevice.PresentationParameters.BackBufferHeight,
+        _safeAreaProvider?.Invoke() ?? default);
 
     protected override void Update(GameTime gameTime)
     {
         var keys = Keyboard.GetState();
         var pad = GamePad.GetState(PlayerIndex.One);
-        if (HandleMenus(keys, pad))
+        // Cap the frame delta so a stall cannot cause a spiral of death.
+        var clampedDelta = Math.Min(gameTime.ElapsedGameTime.TotalSeconds, MaxFrameDeltaSeconds);
+        if (HandleMenus(keys, pad, (float)clampedDelta))
         {
             base.Update(gameTime);
             return;
         }
 
-        // Cap the frame delta so a stall cannot cause a spiral of death.
-        _accumulator += Math.Min(gameTime.ElapsedGameTime.TotalSeconds, MaxFrameDeltaSeconds);
+        _accumulator += clampedDelta;
         while (_accumulator >= Tuning.Dt)
         {
             StepSimulationTick();
@@ -283,7 +291,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
             _overlay.GetActiveOverlay(_world.IsDraftOpen, _world.IsRunOver) == ActiveOverlay.None)
         {
             _batch.Begin(samplerState: SamplerState.PointClamp);
-            GameOverlays.DrawVirtualTouchControls(_batch, _pixel, TouchLayout, _input.TouchState);
+            VirtualTouchOverlay.DrawVirtualTouchControls(_batch, _pixel, TouchLayout, _input.TouchState);
             _batch.End();
         }
 

@@ -3,6 +3,7 @@ using Android.Content.PM;
 using Android.OS;
 using Android.Views;
 using Hunter.Game;
+using Hunter.Sim;
 using Microsoft.Xna.Framework;
 
 namespace Hunter.Android;
@@ -31,7 +32,7 @@ public sealed class MainActivity : AndroidGameActivity
         EnableImmersiveFullscreen();
 
         var dataDirectory = FilesDir?.AbsolutePath;
-        _game = new HunterGame(dataDirectory);
+        _game = new HunterGame(dataDirectory, ReadSafeArea);
         _view = _game.Services.GetService(typeof(View)) as View;
         if (_view != null)
         {
@@ -93,5 +94,28 @@ public sealed class MainActivity : AndroidGameActivity
             }
 #pragma warning restore CA1422
         }
+    }
+
+    ScreenSafeArea ReadSafeArea()
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(28))
+            return default;
+
+        var insets = _view?.RootWindowInsets ?? Window?.DecorView?.RootWindowInsets;
+        if (insets == null)
+            return default;
+
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            var area = insets.GetInsets(WindowInsets.Type.DisplayCutout() | WindowInsets.Type.SystemBars());
+            return new ScreenSafeArea(area.Left, area.Top, area.Right, area.Bottom);
+        }
+
+#pragma warning disable CA1422 // DisplayCutout is used on Android API 28-29 before WindowInsets.Type.DisplayCutout().
+        var cutout = insets.DisplayCutout;
+#pragma warning restore CA1422
+        return cutout != null
+            ? new ScreenSafeArea(cutout.SafeInsetLeft, cutout.SafeInsetTop, cutout.SafeInsetRight, cutout.SafeInsetBottom)
+            : default;
     }
 }

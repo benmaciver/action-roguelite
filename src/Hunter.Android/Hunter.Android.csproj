@@ -24,11 +24,13 @@
     <Compile Include="..\Hunter.Game\ActionInput.cs" Link="Shared\ActionInput.cs" />
     <Compile Include="..\Hunter.Game\AudioBank.cs" Link="Shared\AudioBank.cs" />
     <Compile Include="..\Hunter.Game\GameOverlays.cs" Link="Shared\GameOverlays.cs" />
+    <Compile Include="..\Hunter.Game\GameOverlays.Menus.cs" Link="Shared\GameOverlays.Menus.cs" />
     <Compile Include="..\Hunter.Game\GameRenderer.cs" Link="Shared\GameRenderer.cs" />
     <Compile Include="..\Hunter.Game\GameRenderer.Entities.cs" Link="Shared\GameRenderer.Entities.cs" />
     <Compile Include="..\Hunter.Game\HunterGame.cs" Link="Shared\HunterGame.cs" />
     <Compile Include="..\Hunter.Game\HunterGame.Menus.cs" Link="Shared\HunterGame.Menus.cs" />
     <Compile Include="..\Hunter.Game\PixelFont.cs" Link="Shared\PixelFont.cs" />
+    <Compile Include="..\Hunter.Game\VirtualTouchOverlay.cs" Link="Shared\VirtualTouchOverlay.cs" />
   </ItemGroup>
 
 </Project>
