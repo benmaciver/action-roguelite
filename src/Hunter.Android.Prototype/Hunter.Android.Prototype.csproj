@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>23</SupportedOSPlatformVersion>
+    <ApplicationId>com.benmaciver.hunter.prototype</ApplicationId>
+    <ApplicationTitle>Hunter Prototype</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1-prototype</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.Android" Version="3.8.6.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Hunter.Sim\Hunter.Sim.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Hunter.Game\AudioBank.cs" Link="Shared\AudioBank.cs" />
+    <Compile Include="..\Hunter.Game\GameOverlays.cs" Link="Shared\GameOverlays.cs" />
+    <Compile Include="..\Hunter.Game\GameRenderer.cs" Link="Shared\GameRenderer.cs" />
+    <Compile Include="..\Hunter.Game\GameRenderer.Entities.cs" Link="Shared\GameRenderer.Entities.cs" />
+    <Compile Include="..\Hunter.Game\GameRenderer.Hunter.cs" Link="Shared\GameRenderer.Hunter.cs" />
+    <Compile Include="..\Hunter.Game\PixelFont.cs" Link="Shared\PixelFont.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AndroidAsset Include="..\Hunter.Game\Assets\hunter-sheet.png" Link="Assets\hunter-sheet.png" />
+    <AndroidAsset Include="..\Hunter.Game\Assets\hunter-sheet.json" Link="Assets\hunter-sheet.json" />
+  </ItemGroup>
+
+</Project>
