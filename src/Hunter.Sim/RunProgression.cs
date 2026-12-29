@@ -104,13 +104,9 @@ public sealed class RunProgression
         IsPortalOpen = false;
         FlowFrozen = false;
 
-        var nextRoom = RoomGenerator.Generate(_rng.Next());
-        PortalPosition = nextRoom.Portal;
-        hunter.X = hunter.PrevX = nextRoom.Spawn.X;
-        hunter.Y = hunter.PrevY = nextRoom.Spawn.Y;
-        hunter.VX = hunter.VY = 0f;
-        hunter.Grounded = false;
-        _safe = nextRoom.Spawn;
+        var nextRoom = LoadNextRoom(hunter);
+        ApplyLevelLoadModifiers(hunter);
+
         return new DraftSelectionResult(unlocked, nextRoom);
     }
 
@@ -162,13 +158,10 @@ public sealed class RunProgression
         hunter.Flow = Math.Min(Tuning.MaxFlow, hunter.Flow + Tuning.FlowWallKickBonus * gainMult);
     }
 
-    /// <summary>Records a cleared wave and restores Health if applicable.</summary>
-    public void RecordWaveCleared(HunterState hunter)
+    /// <summary>Records a cleared wave.</summary>
+    public void RecordWaveCleared()
     {
         WavesCleared++;
-        var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
-        if (healStacks > 0)
-            hunter.Health = Math.Min(MaxHealth, hunter.Health + healStacks * Tuning.HealthRestorePerStack);
     }
 
     /// <summary>Opens the exit portal at <see cref="PortalPosition"/> and freezes Flow for the room transition.</summary>
@@ -240,6 +233,25 @@ public sealed class RunProgression
     {
         var index = (int)weapon;
         return (uint)index < (uint)unlockedWeapons.Count && unlockedWeapons[index];
+    }
+
+    GeneratedRoom LoadNextRoom(HunterState hunter)
+    {
+        var nextRoom = RoomGenerator.Generate(_rng.Next());
+        PortalPosition = nextRoom.Portal;
+        hunter.X = hunter.PrevX = nextRoom.Spawn.X;
+        hunter.Y = hunter.PrevY = nextRoom.Spawn.Y;
+        hunter.VX = hunter.VY = 0f;
+        hunter.Grounded = false;
+        _safe = nextRoom.Spawn;
+        return nextRoom;
+    }
+
+    void ApplyLevelLoadModifiers(HunterState hunter)
+    {
+        var healStacks = GetModifierStacks(ModifierKind.HealthRestoreOnWaveClear);
+        if (healStacks > 0)
+            hunter.Health = Math.Min(MaxHealth, hunter.Health + healStacks * Tuning.HealthRestorePerStack);
     }
 
     bool IsHunterInPortal(HunterState hunter) =>

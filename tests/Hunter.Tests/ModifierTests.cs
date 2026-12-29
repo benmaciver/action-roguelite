@@ -196,7 +196,7 @@ public class ModifierTests
         Assert.True(rec2 > rec1);
 
         // HealthRestoreOnWaveClear
-        static float MeasureWaveClearHeal(int stacks)
+        static float MeasureLevelLoadHeal(int stacks)
         {
             var w = Build(Flat);
             for (var i = 0; i < stacks; i++) w.ApplyModifier(ModifierKind.HealthRestoreOnWaveClear);
@@ -229,12 +229,21 @@ public class ModifierTests
                 w.Tick(input);
             }
             Assert.True(w.IsWaveCleared);
+            Assert.Equal(damagedHealth, w.Hunter.Health);
+
+            w.Hunter.X = w.PortalPosition.X;
+            w.Hunter.Y = w.PortalPosition.Y;
+            w.Tick(Idle);
+            Assert.True(w.IsDraftOpen);
+            Assert.Equal(damagedHealth, w.Hunter.Health);
+
+            w.SelectDraftChoice(FindNonHealthDraftChoiceIndex(w.DraftChoices));
             return w.Hunter.Health - damagedHealth;
         }
 
-        var heal0 = MeasureWaveClearHeal(0);
-        var heal1 = MeasureWaveClearHeal(1);
-        var heal2 = MeasureWaveClearHeal(2);
+        var heal0 = MeasureLevelLoadHeal(0);
+        var heal1 = MeasureLevelLoadHeal(1);
+        var heal2 = MeasureLevelLoadHeal(2);
         Assert.Equal(0f, heal0);
         Assert.Equal(9f, heal1, 0.01f);
         Assert.Equal(18f, heal2, 0.01f);
@@ -401,6 +410,14 @@ public class ModifierTests
         }
 
         Assert.True(waveHeal.IsWaveCleared);
+        Assert.Equal(98.5f, waveHeal.Hunter.Health, 0.01f);
+
+        waveHeal.Hunter.X = waveHeal.PortalPosition.X;
+        waveHeal.Hunter.Y = waveHeal.PortalPosition.Y;
+        waveHeal.Tick(Idle);
+        Assert.True(waveHeal.IsDraftOpen);
+
+        waveHeal.SelectDraftChoice(FindNonHealthDraftChoiceIndex(waveHeal.DraftChoices));
         Assert.Equal(107.5f, waveHeal.Hunter.Health, 0.01f);
     }
 

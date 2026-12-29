@@ -17,6 +17,12 @@ internal static class TestRoom
         for (var i = 0; i < ticks; i++) w.Tick(input);
     }
 
+    public static int FindNonHealthDraftChoiceIndex(IReadOnlyList<ModifierKind> choices) =>
+        choices
+            .Select((choice, index) => (choice, index))
+            .First(entry => entry.choice != ModifierKind.HealthRestoreOnWaveClear && entry.choice != ModifierKind.HealthCapacity)
+            .index;
+
     public static readonly InputSnapshot Idle = default;
     public static readonly InputSnapshot Right = new() { MoveX = 1 };
     public static readonly InputSnapshot Left = new() { MoveX = -1 };

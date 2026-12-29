@@ -198,10 +198,10 @@ public class RunProgressionTests
             var iterProgression = new RunProgression(seed: 100 + i, DefaultSpawn, DefaultPortal);
             var iterHunter = NewHunter(health: 50f);
             iterProgression.ApplyModifier(iterHunter, ModifierKind.HealthRestoreOnWaveClear);
-            iterProgression.RecordWaveCleared(iterHunter);
+            iterProgression.RecordWaveCleared();
 
             Assert.Equal(1, iterProgression.WavesCleared);
-            Assert.Equal(50f + Tuning.HealthRestorePerStack, iterHunter.Health);
+            Assert.Equal(50f, iterHunter.Health);
             Assert.False(iterProgression.IsDraftOpen);
             Assert.False(iterProgression.FlowFrozen);
             Assert.Empty(iterProgression.DraftChoices);
@@ -216,17 +216,19 @@ public class RunProgressionTests
             Assert.DoesNotContain(choices, c => c == ModifierKind.GrenadeLauncherDamage || c == ModifierKind.GrenadeLauncherFireRate || c == ModifierKind.GrenadeLauncherProjectileSpeed);
         }
 
-        progression.RecordWaveCleared(hunter);
+        progression.RecordWaveCleared();
         var waveChoices = progression.OpenDraft(unlockedFlags);
-        Assert.Equal(Tuning.MaxHealth - 20f + Tuning.HealthRestorePerStack, hunter.Health);
+        Assert.Equal(Tuning.MaxHealth - 20f, hunter.Health);
         Assert.Throws<ArgumentOutOfRangeException>(() => progression.SelectDraftChoice(hunter, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => progression.SelectDraftChoice(hunter, waveChoices.Count));
 
-        var chosen = waveChoices[0];
+        var chosenIndex = TestRoom.FindNonHealthDraftChoiceIndex(waveChoices);
+        var chosen = waveChoices[chosenIndex];
         var expectedWeapon = ModifierCatalog.TryGetUnlockWeapon(chosen, out var w) ? (WeaponKind?)w : null;
-        var result = progression.SelectDraftChoice(hunter, 0);
+        var result = progression.SelectDraftChoice(hunter, chosenIndex);
         Assert.Equal(expectedWeapon, result.UnlockedWeapon);
         Assert.NotNull(result.NextRoom);
+        Assert.Equal(Tuning.MaxHealth - 20f + Tuning.HealthRestorePerStack, hunter.Health);
         Assert.Equal(1, progression.GetModifierStacks(chosen));
         Assert.False(progression.IsDraftOpen);
         Assert.Empty(progression.DraftChoices);
@@ -243,7 +245,7 @@ public class RunProgressionTests
 
         Assert.False(progression.TryEnterPortal(hunter, unlockedFlags));
 
-        progression.RecordWaveCleared(hunter);
+        progression.RecordWaveCleared();
         progression.OpenPortal();
         Assert.True(progression.IsPortalOpen);
         Assert.True(progression.FlowFrozen);
@@ -278,7 +280,7 @@ public class RunProgressionTests
     }
 
     [Fact]
-    public void HealthRestoreOnWaveClear_heals_every_wave_even_after_picking_other_upgrades()
+    public void HealthRestoreOnWaveClear_heals_on_new_level_load_even_after_picking_other_upgrades()
     {
         const float startingHealth = 40f;
         var progression = new RunProgression(seed: 12, DefaultSpawn, DefaultPortal);
@@ -288,16 +290,14 @@ public class RunProgressionTests
         progression.ApplyModifier(hunter, ModifierKind.HealthRestoreOnWaveClear);
         Assert.Equal(startingHealth, hunter.Health);
 
-        progression.RecordWaveCleared(hunter);
-        Assert.Equal(startingHealth + Tuning.HealthRestorePerStack, hunter.Health);
-
-        for (var wave = 2; wave <= 3; wave++)
+        for (var wave = 1; wave <= 3; wave++)
         {
-            SelectNonRepairUpgradeAndEnterNextRoom(progression, hunter, unlockedFlags);
-
             var healthBeforeWaveClear = hunter.Health;
-            progression.RecordWaveCleared(hunter);
+            progression.RecordWaveCleared();
             Assert.Equal(wave, progression.WavesCleared);
+            Assert.Equal(healthBeforeWaveClear, hunter.Health);
+
+            SelectNonRepairUpgradeAndEnterNextRoom(progression, hunter, unlockedFlags);
             Assert.Equal(healthBeforeWaveClear + Tuning.HealthRestorePerStack, hunter.Health);
         }
 
@@ -310,12 +310,10 @@ public class RunProgressionTests
             hunter.X = progression.PortalPosition.X;
             hunter.Y = progression.PortalPosition.Y;
             Assert.True(progression.TryEnterPortal(hunter, unlockedFlags));
+            var healthBeforeLoad = hunter.Health;
 
-            var nonRepairIndex = progression.DraftChoices
-                .Select((choice, index) => (choice, index))
-                .First(entry => entry.choice != ModifierKind.HealthRestoreOnWaveClear)
-                .index;
-            progression.SelectDraftChoice(hunter, nonRepairIndex);
+            progression.SelectDraftChoice(hunter, TestRoom.FindNonHealthDraftChoiceIndex(progression.DraftChoices));
+            Assert.Equal(healthBeforeLoad + Tuning.HealthRestorePerStack, hunter.Health);
         }
     }
 }
