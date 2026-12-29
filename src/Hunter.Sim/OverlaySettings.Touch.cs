@@ -44,14 +44,7 @@ internal sealed partial class OverlaySettings
         {
             IsNewRunConfirmOpen = false;
             IsNewRunConfirmSelected = false;
-            return new OverlayStepResult(
-                ActiveOverlay: active,
-                IsSimulationPaused: true,
-                SelectedDraftIndex: null,
-                ApplyAudio: false,
-                ApplyDisplay: false,
-                SaveSettings: false,
-                StartNewRun: true);
+            return OverlayController.NoEffect(active) with { StartNewRun = true };
         }
 
         return null;
@@ -67,7 +60,7 @@ internal sealed partial class OverlaySettings
             Index = i;
             var row = VisibleRows[i];
 
-            if (IsVolumeRow(row))
+            if (IsSliderRow(row))
             {
                 if (!OverlayLayout.SettingsSliderRect(i).Contains(touch.CanvasX, touch.CanvasY))
                     return OverlayController.NoEffect(active);
@@ -84,14 +77,12 @@ internal sealed partial class OverlaySettings
             }
 
             var toggled = TryToggleSetting(row, settings, 1, out var displayChanged);
-            return new OverlayStepResult(
-                ActiveOverlay: active,
-                IsSimulationPaused: true,
-                SelectedDraftIndex: null,
-                ApplyAudio: toggled,
-                ApplyDisplay: displayChanged,
-                SaveSettings: toggled,
-                StartNewRun: false);
+            return OverlayController.NoEffect(active) with
+            {
+                ApplyAudio = toggled && row == SettingsRow.MusicEnabled,
+                ApplyDisplay = displayChanged,
+                SaveSettings = toggled,
+            };
         }
 
         return null;
@@ -99,19 +90,22 @@ internal sealed partial class OverlaySettings
 
     static OverlayStepResult ApplySliderTouch(ActiveOverlay active, SettingsRow row, GameSettings settings, float canvasX)
     {
-        SetVolume(row, settings, OverlayLayout.SliderValue(canvasX));
-        return new OverlayStepResult(
-            ActiveOverlay: active,
-            IsSimulationPaused: true,
-            SelectedDraftIndex: null,
-            ApplyAudio: true,
-            ApplyDisplay: false,
-            SaveSettings: true,
-            StartNewRun: false);
+        var sliderValue = OverlayLayout.SliderValue(canvasX);
+        if (row == SettingsRow.CameraZoom)
+        {
+            settings.CameraZoom = Math.Clamp(
+                Camera2D.MinZoomScale + sliderValue * (Camera2D.MaxZoomScale - Camera2D.MinZoomScale),
+                Camera2D.MinZoomScale,
+                Camera2D.MaxZoomScale);
+            return OverlayController.NoEffect(active) with { ApplyCamera = true, SaveSettings = true };
+        }
+
+        SetVolume(row, settings, sliderValue);
+        return OverlayController.NoEffect(active) with { ApplyAudio = true, SaveSettings = true };
     }
 
-    static bool IsVolumeRow(SettingsRow row) =>
-        row is SettingsRow.MasterVolume or SettingsRow.SfxVolume or SettingsRow.MusicVolume;
+    static bool IsSliderRow(SettingsRow row) =>
+        row is SettingsRow.MasterVolume or SettingsRow.SfxVolume or SettingsRow.MusicVolume or SettingsRow.CameraZoom;
 
     static void SetVolume(SettingsRow row, GameSettings settings, float value)
     {

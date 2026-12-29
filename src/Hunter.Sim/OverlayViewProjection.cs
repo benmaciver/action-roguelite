@@ -45,6 +45,7 @@ internal static class OverlayViewProjection
         SettingsRow.MusicEnabled => $"MUSIC:         {(settings.MusicEnabled ? "ON" : "OFF")}",
         SettingsRow.WindowMode => $"DISPLAY:       {(settings.WindowMode == WindowMode.BorderlessFullscreen ? "BORDERLESS" : "WINDOWED")}",
         SettingsRow.VSync => $"VSYNC:         {(settings.VSync ? "ON" : "OFF")}",
+        SettingsRow.CameraZoom => $"CAMERA ZOOM:   {(int)MathF.Round(settings.CameraZoom * 100)}%",
         SettingsRow.Difficulty => $"DIFFICULTY:    {settings.Difficulty.ToString().ToUpperInvariant()}",
         SettingsRow.StartNewRun => "START NEW RUN",
         _ => string.Empty,
@@ -55,6 +56,7 @@ internal static class OverlayViewProjection
         SettingsRow.MasterVolume => settings.MasterVolume,
         SettingsRow.SfxVolume => settings.SfxVolume,
         SettingsRow.MusicVolume => settings.MusicVolume,
+        SettingsRow.CameraZoom => (settings.CameraZoom - Camera2D.MinZoomScale) / (Camera2D.MaxZoomScale - Camera2D.MinZoomScale),
         _ => null,
     };
 }

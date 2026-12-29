@@ -18,8 +18,9 @@ public enum SettingsRow
     MusicEnabled = 3,
     WindowMode = 4,
     VSync = 5,
-    Difficulty = 6,
-    StartNewRun = 7,
+    CameraZoom = 6,
+    Difficulty = 7,
+    StartNewRun = 8,
 }
 
 /// <summary>Raw held state of overlay-relevant inputs (keyboard, gamepad, and touch combined).</summary>
@@ -82,6 +83,7 @@ public readonly record struct OverlayStepResult(
     int? SelectedDraftIndex,
     bool ApplyAudio,
     bool ApplyDisplay,
+    bool ApplyCamera,
     bool SaveSettings,
     bool StartNewRun);
 

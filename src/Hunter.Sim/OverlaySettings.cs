@@ -5,14 +5,26 @@ internal sealed partial class OverlaySettings
 {
     static readonly SettingsRow[] DesktopRows =
     [
-        SettingsRow.MasterVolume, SettingsRow.SfxVolume, SettingsRow.MusicVolume, SettingsRow.MusicEnabled,
-        SettingsRow.WindowMode, SettingsRow.VSync, SettingsRow.Difficulty, SettingsRow.StartNewRun,
+        SettingsRow.MasterVolume,
+        SettingsRow.SfxVolume,
+        SettingsRow.MusicVolume,
+        SettingsRow.MusicEnabled,
+        SettingsRow.WindowMode,
+        SettingsRow.VSync,
+        SettingsRow.CameraZoom,
+        SettingsRow.Difficulty,
+        SettingsRow.StartNewRun,
     ];
 
     static readonly SettingsRow[] MobileRows =
     [
-        SettingsRow.MasterVolume, SettingsRow.SfxVolume, SettingsRow.MusicVolume,
-        SettingsRow.MusicEnabled, SettingsRow.Difficulty, SettingsRow.StartNewRun,
+        SettingsRow.MasterVolume,
+        SettingsRow.SfxVolume,
+        SettingsRow.MusicVolume,
+        SettingsRow.MusicEnabled,
+        SettingsRow.CameraZoom,
+        SettingsRow.Difficulty,
+        SettingsRow.StartNewRun,
     ];
 
     public IReadOnlyList<SettingsRow> VisibleRows { get; }
@@ -85,13 +97,25 @@ internal sealed partial class OverlaySettings
             return OverlayController.NoEffect(active);
         }
 
-        var changed = ApplyRowEdit(row, settings, Math.Sign(delta), activate, out var displayChanged);
-        return OverlayController.NoEffect(active) with
-        {
-            ApplyAudio = changed,
-            ApplyDisplay = displayChanged,
-            SaveSettings = changed,
-        };
+        var changed = ApplyRowEdit(
+            row,
+            settings,
+            Math.Sign(delta),
+            activate,
+            out var displayChanged,
+            out var cameraChanged);
+
+        var audioChanged = changed && row is SettingsRow.MasterVolume or SettingsRow.SfxVolume or SettingsRow.MusicVolume or SettingsRow.MusicEnabled;
+
+        return new OverlayStepResult(
+            ActiveOverlay: active,
+            IsSimulationPaused: true,
+            SelectedDraftIndex: null,
+            ApplyAudio: audioChanged,
+            ApplyDisplay: displayChanged,
+            ApplyCamera: cameraChanged,
+            SaveSettings: changed,
+            StartNewRun: false);
     }
 
     void MoveCursor(bool up, bool down)
@@ -110,10 +134,11 @@ internal sealed partial class OverlaySettings
         GameSettings settings,
         int clampedDelta,
         bool activate,
-        out bool displayChanged)
+        out bool displayChanged,
+        out bool cameraChanged)
     {
         displayChanged = false;
-        if (TryAdjustVolume(row, settings, clampedDelta))
+        if (TryAdjustSlider(row, settings, clampedDelta, out cameraChanged))
             return true;
 
         if (clampedDelta != 0 || activate)
@@ -122,21 +147,35 @@ internal sealed partial class OverlaySettings
         return false;
     }
 
-    static bool TryAdjustVolume(SettingsRow row, GameSettings settings, int clampedDelta)
+    static bool TryAdjustSlider(
+        SettingsRow row,
+        GameSettings settings,
+        int clampedDelta,
+        out bool cameraChanged)
     {
+        cameraChanged = false;
         if (clampedDelta == 0)
             return false;
 
         switch (row)
         {
             case SettingsRow.MasterVolume:
-                settings.MasterVolume = AdjustVolume(settings.MasterVolume, clampedDelta);
+                settings.MasterVolume = AdjustClamped(settings.MasterVolume, clampedDelta, OverlayController.VolumeStep, 0f, 1f);
                 return true;
             case SettingsRow.SfxVolume:
-                settings.SfxVolume = AdjustVolume(settings.SfxVolume, clampedDelta);
+                settings.SfxVolume = AdjustClamped(settings.SfxVolume, clampedDelta, OverlayController.VolumeStep, 0f, 1f);
                 return true;
             case SettingsRow.MusicVolume:
-                settings.MusicVolume = AdjustVolume(settings.MusicVolume, clampedDelta);
+                settings.MusicVolume = AdjustClamped(settings.MusicVolume, clampedDelta, OverlayController.VolumeStep, 0f, 1f);
+                return true;
+            case SettingsRow.CameraZoom:
+                settings.CameraZoom = AdjustClamped(
+                    settings.CameraZoom,
+                    clampedDelta,
+                    OverlayController.CameraZoomStep,
+                    Camera2D.MinZoomScale,
+                    Camera2D.MaxZoomScale);
+                cameraChanged = true;
                 return true;
             default:
                 return false;
@@ -196,6 +235,6 @@ internal sealed partial class OverlaySettings
         return OverlayController.NoEffect(active);
     }
 
-    static float AdjustVolume(float current, int delta)
-        => Math.Clamp(current + delta * OverlayController.VolumeStep, 0f, 1f);
+    static float AdjustClamped(float current, int delta, float step, float min, float max)
+        => Math.Clamp(current + delta * step, min, max);
 }

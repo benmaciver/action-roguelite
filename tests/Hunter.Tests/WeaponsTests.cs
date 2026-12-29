@@ -123,8 +123,14 @@ public class WeaponsTests
         Assert.Equal(0.45f, first.Volume, 0.0001f);
         Assert.Equal(1, weapons.ShotsFired);
         Assert.Equal(Tuning.MuzzleFlashTicks, weapons.MuzzleFlashTicks);
-        Assert.Equal(hunter.X + Tuning.MuzzleDistance, weapons.MuzzleX, 0.001f);
-        Assert.Equal(hunter.Y - Tuning.HunterHeight / 2f, weapons.MuzzleY, 0.001f);
+        var expectedTransform = WeaponSpriteTransform.ComputeForWeapon(
+            hunter.X,
+            hunter.Y,
+            HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, 1f, 0f, 0f),
+            WeaponKind.PulseRifle,
+            HunterSheetMetadata.Default);
+        Assert.Equal(expectedTransform.MuzzleWorldX, weapons.MuzzleX, 0.001f);
+        Assert.Equal(expectedTransform.MuzzleWorldY, weapons.MuzzleY, 0.001f);
         var req = Assert.Single(first.Projectiles);
         Assert.Equal(WeaponKind.PulseRifle, req.WeaponKind);
         Assert.Equal(weapons.MuzzleX, req.X, 0.001f);
@@ -173,6 +179,37 @@ public class WeaponsTests
         Assert.Equal(1, weapons.ShotsFired);
         Assert.Equal(Tuning.MuzzleFlashTicks, weapons.MuzzleFlashTicks);
         Assert.Equal(-Tuning.ShotRecoil, hunter.VX, 0.001f);
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.PulseRifle, 1f, 0f)]
+    [InlineData(WeaponKind.PulseRifle, -1f, 0f)]
+    [InlineData(WeaponKind.Shotgun, 0f, -1f)]
+    [InlineData(WeaponKind.Railgun, 0.6f, -0.8f)]
+    public void Projectile_spawns_at_exact_weapon_sprite_muzzle_coordinates(WeaponKind kind, float aimX, float aimY)
+    {
+        var weapons = new Weapons(HunterSheetMetadata.Default);
+        if (kind != WeaponKind.PulseRifle)
+            weapons.UnlockWeapon(kind);
+        var map = OpenMap();
+        var hunter = HunterAt(5f * Tuning.TileSize, 3f * Tuning.TileSize);
+
+        var result = weapons.UpdateWeapon(new InputSnapshot { Fire = true }, hunter, (aimX, aimY), map, NoModifiers);
+
+        Assert.True(result.ShotFired);
+        var expected = WeaponSpriteTransform.ComputeForWeapon(
+            hunter.X,
+            hunter.Y,
+            HunterPose.Compute(hunter.Grounded, hunter.VX, hunter.VY, aimX, aimY, 0f),
+            kind,
+            HunterSheetMetadata.Default);
+        Assert.Equal(expected.MuzzleWorldX, weapons.MuzzleX, 0.001f);
+        Assert.Equal(expected.MuzzleWorldY, weapons.MuzzleY, 0.001f);
+        Assert.All(result.Projectiles, p =>
+        {
+            Assert.Equal(expected.MuzzleWorldX, p.X, 0.001f);
+            Assert.Equal(expected.MuzzleWorldY, p.Y, 0.001f);
+        });
     }
 
     [Fact]

@@ -6,9 +6,10 @@ namespace Hunter.Sim;
 /// </summary>
 public sealed class OverlayController
 {
-    public const int SettingsRowCount = 8;
+    public const int SettingsRowCount = 9;
     public const float VolumeStep = 0.05f;
     public const float DraftTouchLockoutSeconds = 0.4f;
+    public const float CameraZoomStep = 0.05f;
 
     readonly OverlaySettings _settings;
     OverlayRawInput _prevInput;
@@ -192,6 +193,7 @@ public sealed class OverlayController
         SelectedDraftIndex: null,
         ApplyAudio: false,
         ApplyDisplay: false,
+        ApplyCamera: false,
         SaveSettings: false,
         StartNewRun: false);
 

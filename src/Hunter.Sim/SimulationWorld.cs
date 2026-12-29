@@ -15,7 +15,7 @@ public sealed class SimulationWorld
     readonly WaveDirector _waveDirector;
     readonly RunProgression _progression;
     readonly Projectiles _projectiles;
-    readonly Weapons _weapons = new();
+    readonly Weapons _weapons;
     readonly Enemies _enemies = new();
 
     public HunterState Hunter { get; } = new();
@@ -91,10 +91,12 @@ public sealed class SimulationWorld
         (float X, float Y) spawn,
         int seed = 0,
         (float X, float Y)? portal = null,
-        Difficulty difficulty = Difficulty.Normal)
+        Difficulty difficulty = Difficulty.Normal,
+        HunterSpriteSheetMetadata? spriteMetadata = null)
     {
         _collision = new Collision(map);
         _movement = new HunterMovement();
+        _weapons = new Weapons(spriteMetadata);
         Seed = seed;
         Difficulty = Tuning.NormalizeDifficulty(difficulty);
         _projectiles = new Projectiles(Difficulty);
