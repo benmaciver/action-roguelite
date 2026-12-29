@@ -7,3 +7,5 @@ obj/
 TestResults/
 artifacts/
 .cursor/
+.cursor/specs/
+.cursor/tickets/
