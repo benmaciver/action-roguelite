@@ -6,18 +6,22 @@ namespace Hunter.Tests;
 public class HunterSpritePoseTests
 {
     [Theory]
-    [InlineData(-1f, "jump", 0)]
-    [InlineData(-350f, "jump", 0)]
-    [InlineData(0f, "fall", 0)]
-    [InlineData(240f, "fall", 0)]
-    public void Select_Airborne_ReturnsJumpOrFall(float vy, string expectedTag, int expectedFrame)
+    [InlineData(-1f, 0L, "jump", 0)]
+    [InlineData(-350f, 6L, "jump", 1)]
+    [InlineData(-100f, 23L, "jump", 3)]
+    [InlineData(-100f, 24L, "jump", 0)]
+    [InlineData(0f, 0L, "fall", 0)]
+    [InlineData(240f, 6L, "fall", 1)]
+    [InlineData(240f, 12L, "fall", 2)]
+    [InlineData(240f, 18L, "fall", 0)]
+    public void Select_Airborne_ReturnsJumpOrFall(float vy, long tickCount, string expectedTag, int expectedFrame)
     {
         var selection = HunterSpritePose.Select(
             grounded: false,
             vx: 150f,
             vy: vy,
             stridePhase: 1.2f,
-            tickCount: 25,
+            tickCount: tickCount,
             facing: 1f);
 
         Assert.Equal(expectedTag, selection.AnimationTag);
@@ -26,14 +30,14 @@ public class HunterSpritePoseTests
 
     [Theory]
     [InlineData(21f, 0f, 0)]
-    [InlineData(-21f, MathF.PI / 3f + 0.01f, 1)]
-    [InlineData(200f, 2f * MathF.PI / 3f + 0.01f, 2)]
-    [InlineData(300f, MathF.PI + 0.01f, 3)]
-    [InlineData(-300f, 4f * MathF.PI / 3f + 0.01f, 4)]
-    [InlineData(400f, 5f * MathF.PI / 3f + 0.01f, 5)]
+    [InlineData(-21f, MathF.PI / 5f + 0.01f, 1)]
+    [InlineData(200f, 2f * MathF.PI / 5f + 0.01f, 2)]
+    [InlineData(300f, MathF.PI + 0.01f, 5)]
+    [InlineData(-300f, 8f * MathF.PI / 5f + 0.01f, 8)]
+    [InlineData(400f, 9f * MathF.PI / 5f + 0.01f, 9)]
     [InlineData(400f, 2f * MathF.PI, 0)]
-    [InlineData(400f, -MathF.PI / 6f, 5)]
-    public void Select_GroundedRunning_MapsStridePhaseAcrossSixFrames(
+    [InlineData(400f, -MathF.PI / 10f, 9)]
+    public void Select_GroundedRunning_MapsStridePhaseAcrossTenFrames(
         float vx,
         float stridePhase,
         int expectedFrame)
@@ -52,12 +56,12 @@ public class HunterSpritePoseTests
 
     [Theory]
     [InlineData(0f, 0L, 0)]
-    [InlineData(20f, 19L, 0)]
-    [InlineData(-20f, 20L, 1)]
-    [InlineData(0f, 39L, 1)]
-    [InlineData(10f, 40L, 0)]
-    [InlineData(-5f, 65L, 1)]
-    public void Select_GroundedIdle_CyclesTwoFramesEveryTwentyTicks(
+    [InlineData(20f, 9L, 0)]
+    [InlineData(-20f, 10L, 1)]
+    [InlineData(0f, 70L, 7)]
+    [InlineData(10f, 79L, 7)]
+    [InlineData(-5f, 80L, 0)]
+    public void Select_GroundedIdle_CyclesEightFramesEveryTenTicks(
         float vx,
         long tickCount,
         int expectedFrame)

@@ -74,13 +74,13 @@ internal static partial class GameRenderer
         if (IsBlinkOff(hunter.Invulnerable, hitFxTicks)) return;
 
         var isHitFlash = hitFxTicks < HunterHitFlashTicks;
-        DrawSpriteWithHitFlash(batch, hunterAssets, bodyPos, bodyFrame, 0f, bodyOrigin, drawScale, bodyEffects, isHitFlash);
-
         var (shoulderX, shoulderY) = WeaponSpriteTransform.ComputeShoulderWorldPosition(x, y, pose.Facing, metadata);
         var shoulderWorldPos = new Vector2(shoulderX, shoulderY);
 
-        DrawAimingArm(batch, hunterAssets, metadata, pose, selection, shoulderWorldPos, drawScale, isHitFlash);
+        DrawArm(batch, hunterAssets, metadata.Hunter.BackArm, pose, selection, shoulderWorldPos, drawScale, isHitFlash);
+        DrawSpriteWithHitFlash(batch, hunterAssets, bodyPos, bodyFrame, 0f, bodyOrigin, drawScale, bodyEffects, isHitFlash);
         DrawEquippedWeapon(batch, hunterAssets, metadata, activeWeapon, muzzleFlashTicks, pose, shoulderWorldPos, drawScale, isHitFlash);
+        DrawArm(batch, hunterAssets, metadata.Hunter.FrontArm, pose, selection, shoulderWorldPos, drawScale, isHitFlash);
     }
 
     static SpriteEffects ToHorizontalEffects(bool mirror) =>
@@ -111,21 +111,20 @@ internal static partial class GameRenderer
         batch.Draw(hunterAssets.MaskTexture, bodyPos + new Vector2(0f, d), bodyFrame, glowColor, 0f, bodyOrigin, drawScale, bodyEffects, 0f);
     }
 
-    static void DrawAimingArm(
+    static void DrawArm(
         SpriteBatch batch,
         HunterAssets hunterAssets,
-        HunterSpriteSheetMetadata metadata,
+        ArmAssetMetadata arm,
         HunterPose pose,
         HunterSpriteSelection selection,
         Vector2 shoulderWorldPos,
         float drawScale,
         bool isHitFlash)
     {
-        var aimArm = metadata.Hunter.AimArm;
-        var armFrame = aimArm.Frame.ToXnaRectangle();
+        var armFrame = arm.Frame.ToXnaRectangle();
         var armEffects = selection.MirrorHorizontally ? SpriteEffects.FlipVertically : SpriteEffects.None;
-        var armOriginY = selection.MirrorHorizontally ? aimArm.Frame.Height - aimArm.Pivot.Y : aimArm.Pivot.Y;
-        var armOrigin = new Vector2(aimArm.Pivot.X, armOriginY);
+        var armOriginY = WeaponSpriteTransform.ComputeOriginY(arm.Frame.Height, arm.Pivot.Y, selection.MirrorHorizontally);
+        var armOrigin = new Vector2(arm.Pivot.X, armOriginY);
 
         DrawSpriteWithHitFlash(batch, hunterAssets, shoulderWorldPos, armFrame, pose.AimAngle, armOrigin, drawScale, armEffects, isHitFlash);
     }

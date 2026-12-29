@@ -134,28 +134,58 @@ public static class PngCodec
 
     static PixelBuffer UnfilterScanlines(byte[] raw, int width, int height)
     {
-        var stride = 1 + width * 4;
+        const int bpp = 4;
+        var rowBytes = width * bpp;
+        var stride = 1 + rowBytes;
+        var recon = new byte[height * rowBytes];
         var result = new PixelBuffer(width, height);
+
         for (var y = 0; y < height; y++)
         {
-            var rowOffset = y * stride;
-            if (raw[rowOffset] != 0)
+            var rawRowOffset = y * stride;
+            var filter = raw[rawRowOffset];
+            var reconRowOffset = y * rowBytes;
+
+            for (var x = 0; x < rowBytes; x++)
             {
-                throw new NotSupportedException($"Unsupported PNG scanline filter {raw[rowOffset]}.");
+                var left = x >= bpp ? recon[reconRowOffset + x - bpp] : 0;
+                var up = y > 0 ? recon[reconRowOffset - rowBytes + x] : 0;
+                var upLeft = x >= bpp && y > 0 ? recon[reconRowOffset - rowBytes + x - bpp] : 0;
+                var predicted = filter switch
+                {
+                    0 => 0,
+                    1 => left,
+                    2 => up,
+                    3 => (left + up) / 2,
+                    4 => PaethPredictor(left, up, upLeft),
+                    _ => throw new NotSupportedException($"Unsupported PNG scanline filter {filter}.")
+                };
+
+                recon[reconRowOffset + x] = (byte)(raw[rawRowOffset + 1 + x] + predicted);
             }
 
             for (var x = 0; x < width; x++)
             {
-                var pxOffset = rowOffset + 1 + x * 4;
+                var pxOffset = reconRowOffset + x * bpp;
                 result.SetPixel(x, y, new RgbaColor(
-                    raw[pxOffset],
-                    raw[pxOffset + 1],
-                    raw[pxOffset + 2],
-                    raw[pxOffset + 3]));
+                    recon[pxOffset],
+                    recon[pxOffset + 1],
+                    recon[pxOffset + 2],
+                    recon[pxOffset + 3]));
             }
         }
 
         return result;
+    }
+
+    static int PaethPredictor(int a, int b, int c)
+    {
+        var p = a + b - c;
+        var pa = Math.Abs(p - a);
+        var pb = Math.Abs(p - b);
+        var pc = Math.Abs(p - c);
+        if (pa <= pb && pa <= pc) return a;
+        return pb <= pc ? b : c;
     }
 
     static void WriteChunk(Stream stream, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)

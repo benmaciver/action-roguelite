@@ -49,8 +49,8 @@ public class PreviewServerTests
         var jsonText = await jsonResp.Content.ReadAsStringAsync();
         var metadata = JsonSerializer.Deserialize<SpriteSheetMetadata>(jsonText, SpriteSheetMetadata.JsonOptions)!;
         Assert.Equal(1f, metadata.DrawScale);
-        Assert.Equal(48, metadata.Hunter.FrameWidth);
-        Assert.Equal(84, metadata.Hunter.FrameHeight);
+        Assert.Equal(34, metadata.Hunter.FrameWidth);
+        Assert.Equal(54, metadata.Hunter.FrameHeight);
 
         var notFoundResp = await client.GetAsync("/nonexistent");
         Assert.Equal(HttpStatusCode.NotFound, notFoundResp.StatusCode);
@@ -63,6 +63,9 @@ public class PreviewServerTests
         Directory.CreateDirectory(tempDir);
         var tempRecipe = Path.Combine(tempDir, "recipes.json");
         File.Copy(FindRecipePath(), tempRecipe);
+        var sourceAssetsLink = Path.Combine(tempDir, "SourceAssets");
+        var realSourceAssets = Path.Combine(Path.GetDirectoryName(FindRecipePath())!, "SourceAssets");
+        Directory.CreateSymbolicLink(sourceAssetsLink, realSourceAssets);
 
         try
         {
@@ -74,12 +77,12 @@ public class PreviewServerTests
             Assert.Null(v1.Error);
 
             var initialMeta = await GetMetadataAsync(client);
-            Assert.Equal(1f, initialMeta.DrawScale);
-            Assert.Equal(48, initialMeta.Hunter.FrameWidth);
+            Assert.Equal(1.7f, initialMeta.DrawScale);
+            Assert.Equal(34, initialMeta.Hunter.FrameWidth);
 
-            // Modify worldUnitsPerPixel from 1 to 4
+            // Modify drawScale from 1.7 to 2.5
             var updatedJson = (await File.ReadAllTextAsync(tempRecipe))
-                .Replace("\"worldUnitsPerPixel\": 1", "\"worldUnitsPerPixel\": 4");
+                .Replace("\"drawScale\": 1.7", "\"drawScale\": 2.5");
             await File.WriteAllTextAsync(tempRecipe, updatedJson);
 
             var v2 = await WaitForVersionAsync(client, minVersion: 2);
@@ -87,9 +90,9 @@ public class PreviewServerTests
             Assert.Null(v2.Error);
 
             var updatedMeta = await GetMetadataAsync(client);
-            Assert.Equal(4f, updatedMeta.DrawScale);
-            Assert.Equal(12, updatedMeta.Hunter.FrameWidth);
-            Assert.Equal(21, updatedMeta.Hunter.FrameHeight);
+            Assert.Equal(2.5f, updatedMeta.DrawScale);
+            Assert.Equal(34, updatedMeta.Hunter.FrameWidth);
+            Assert.Equal(54, updatedMeta.Hunter.FrameHeight);
 
             var pngBytes = await client.GetByteArrayAsync("/sheet.png");
             var decoded = PngCodec.Decode(pngBytes);
@@ -108,6 +111,9 @@ public class PreviewServerTests
         Directory.CreateDirectory(tempDir);
         var tempRecipe = Path.Combine(tempDir, "recipes.json");
         File.Copy(FindRecipePath(), tempRecipe);
+        var sourceAssetsLink = Path.Combine(tempDir, "SourceAssets");
+        var realSourceAssets = Path.Combine(Path.GetDirectoryName(FindRecipePath())!, "SourceAssets");
+        Directory.CreateSymbolicLink(sourceAssetsLink, realSourceAssets);
 
         try
         {
@@ -126,7 +132,7 @@ public class PreviewServerTests
             Assert.Equal(HttpStatusCode.OK, pngResp.StatusCode);
 
             // Restore valid JSON
-            await File.WriteAllTextAsync(tempRecipe, validJson.Replace("\"worldUnitsPerPixel\": 2", "\"worldUnitsPerPixel\": 1"));
+            await File.WriteAllTextAsync(tempRecipe, validJson.Replace("\"drawScale\": 1.7", "\"drawScale\": 2.0"));
             var recovered = await WaitForVersionAsync(client, minVersion: 2);
             Assert.Null(recovered.Error);
         }

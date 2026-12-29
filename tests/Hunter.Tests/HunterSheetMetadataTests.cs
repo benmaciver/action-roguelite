@@ -7,26 +7,22 @@ namespace Hunter.Tests;
 public class HunterSheetMetadataTests
 {
     const int SheetWidth = 256;
-    const int SheetHeight = 128;
+    const int SheetHeight = 160;
 
     static HunterSpriteSheetMetadata CreateValidMetadata()
     {
-        var idle = new List<SpriteFrameRect>
-        {
-            new(1, 1, 24, 42),
-            new(26, 1, 24, 42)
-        };
-        var run = new List<SpriteFrameRect>
-        {
-            new(51, 1, 24, 42),
-            new(76, 1, 24, 42),
-            new(101, 1, 24, 42),
-            new(126, 1, 24, 42),
-            new(151, 1, 24, 42),
-            new(176, 1, 24, 42)
-        };
-        var jump = new List<SpriteFrameRect> { new(201, 1, 24, 42) };
-        var fall = new List<SpriteFrameRect> { new(226, 1, 24, 42) };
+        var idle = Enumerable.Range(0, HunterSpritePose.IdleFrameCount)
+            .Select(i => new SpriteFrameRect(1 + i * 25, 1, 24, 42))
+            .ToList();
+        var run = Enumerable.Range(0, HunterSpritePose.RunFrameCount)
+            .Select(i => new SpriteFrameRect(1 + i * 25, 44, 24, 42))
+            .ToList();
+        var jump = Enumerable.Range(0, HunterSpritePose.JumpFrameCount)
+            .Select(i => new SpriteFrameRect(1 + i * 25, 87, 24, 42))
+            .ToList();
+        var fall = Enumerable.Range(0, HunterSpritePose.FallFrameCount)
+            .Select(i => new SpriteFrameRect(101 + i * 25, 87, 24, 42))
+            .ToList();
 
         var animations = new Dictionary<string, List<SpriteFrameRect>>
         {
@@ -41,9 +37,12 @@ public class HunterSheetMetadataTests
             FrameHeight: 42,
             ShoulderPivot: new SpritePivotPoint(12f, 15f),
             Animations: animations,
-            AimArm: new AimArmAssetMetadata(
-                Frame: new SpriteFrameRect(1, 44, 10, 6),
-                Pivot: new SpritePivotPoint(2f, 3f)));
+            BackArm: new ArmAssetMetadata(
+                Frame: new SpriteFrameRect(1, 130, 10, 6),
+                Pivot: new SpritePivotPoint(2f, 3f)),
+            FrontArm: new ArmAssetMetadata(
+                Frame: new SpriteFrameRect(12, 130, 12, 6),
+                Pivot: new SpritePivotPoint(3f, 3f)));
 
         var weapons = new Dictionary<string, WeaponAssetMetadata>();
         var x = 12;
@@ -86,6 +85,8 @@ public class HunterSheetMetadataTests
         Assert.Equal(42, parsed.Hunter.FrameHeight);
         Assert.Equal(HunterSpritePose.IdleFrameCount, parsed.Hunter.Animations["idle"].Count);
         Assert.Equal(HunterSpritePose.RunFrameCount, parsed.Hunter.Animations["run"].Count);
+        Assert.Equal(HunterSpritePose.JumpFrameCount, parsed.Hunter.Animations["jump"].Count);
+        Assert.Equal(HunterSpritePose.FallFrameCount, parsed.Hunter.Animations["fall"].Count);
         Assert.Equal(Enum.GetValues<WeaponKind>().Length, parsed.Weapons.Count);
         Assert.Equal(2, parsed.MuzzleFlash.Frames.Count);
     }
@@ -174,16 +175,22 @@ public class HunterSheetMetadataTests
     }
 
     [Fact]
-    public void Validate_MissingAimArmOrPivot_ThrowsInvalidDataException()
+    public void Validate_MissingArmOrPivot_ThrowsInvalidDataException()
     {
         var valid = CreateValidMetadata();
-        var missingAimArm = valid with { Hunter = valid.Hunter with { AimArm = null! } };
-        var missingPivot = valid with { Hunter = valid.Hunter with { AimArm = valid.Hunter.AimArm with { Pivot = null! } } };
+        var missingBackArm = valid with { Hunter = valid.Hunter with { BackArm = null! } };
+        var missingBackPivot = valid with { Hunter = valid.Hunter with { BackArm = valid.Hunter.BackArm with { Pivot = null! } } };
+        var missingFrontArm = valid with { Hunter = valid.Hunter with { FrontArm = null! } };
+        var missingFrontPivot = valid with { Hunter = valid.Hunter with { FrontArm = valid.Hunter.FrontArm with { Pivot = null! } } };
 
         Assert.Throws<InvalidDataException>(() =>
-            HunterSheetMetadata.Validate(missingAimArm, SheetWidth, SheetHeight, "hunter-sheet.json"));
+            HunterSheetMetadata.Validate(missingBackArm, SheetWidth, SheetHeight, "hunter-sheet.json"));
         Assert.Throws<InvalidDataException>(() =>
-            HunterSheetMetadata.Validate(missingPivot, SheetWidth, SheetHeight, "hunter-sheet.json"));
+            HunterSheetMetadata.Validate(missingBackPivot, SheetWidth, SheetHeight, "hunter-sheet.json"));
+        Assert.Throws<InvalidDataException>(() =>
+            HunterSheetMetadata.Validate(missingFrontArm, SheetWidth, SheetHeight, "hunter-sheet.json"));
+        Assert.Throws<InvalidDataException>(() =>
+            HunterSheetMetadata.Validate(missingFrontPivot, SheetWidth, SheetHeight, "hunter-sheet.json"));
     }
 
     [Fact]
