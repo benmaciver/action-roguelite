@@ -19,18 +19,6 @@ internal static class GameOverlays
     const int VignetteDurationTicks = 30;
     const int VignetteBorderPx = 120;
 
-    const int DraftCardWidth = 440;
-    const int DraftCardHeight = 320;
-    const int DraftCardGap = 50;
-    const int DraftCardTopY = 340;
-
-    static Rectangle GetDraftCardRect(int index)
-    {
-        const int totalWidth = DraftCardWidth * 3 + DraftCardGap * 2;
-        const int startX = (CanvasViewport.CanvasWidth - totalWidth) / 2;
-        return new Rectangle(startX + index * (DraftCardWidth + DraftCardGap), DraftCardTopY, DraftCardWidth, DraftCardHeight);
-    }
-
     public static void DrawHudAndOverlays(
         SpriteBatch batch,
         Texture2D pixel,
@@ -48,7 +36,7 @@ internal static class GameOverlays
         switch (overlay.GetActiveOverlay(world.IsDraftOpen, world.IsRunOver))
         {
             case ActiveOverlay.UpgradeDraft:
-                DrawUpgradeDraftOverlay(batch, pixel, world, overlay.DraftIndex);
+                DrawUpgradeDraftOverlay(batch, pixel, world, overlay.DraftIndex, overlay.HasDraftTouchSelection, overlay.IsDraftTouchLocked);
                 break;
             case ActiveOverlay.RunOver when endSummary.HasValue:
                 DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest);
@@ -145,7 +133,13 @@ internal static class GameOverlays
         batch.Draw(pixel, new Rectangle(canvasW - VignetteBorderPx, VignetteBorderPx, VignetteBorderPx, canvasH - 2 * VignetteBorderPx), red);
     }
 
-    static void DrawUpgradeDraftOverlay(SpriteBatch batch, Texture2D pixel, SimulationWorld world, int draftIndex)
+    static void DrawUpgradeDraftOverlay(
+        SpriteBatch batch,
+        Texture2D pixel,
+        SimulationWorld world,
+        int draftIndex,
+        bool hasTouchSelection,
+        bool isTouchLocked)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.78f);
@@ -157,16 +151,22 @@ internal static class GameOverlays
         for (var i = 0; i < choices.Count; i++)
         {
             var kind = choices[i];
-            var rect = GetDraftCardRect(i);
+            var card = OverlayLayout.DraftCardRect(i);
+            var rect = new Rectangle((int)card.X, (int)card.Y, (int)card.Width, (int)card.Height);
             var selected = i == draftIndex;
+            var touchSelected = OperatingSystem.IsAndroid() && hasTouchSelection && selected;
             var groupColor = GetGroupColor(ModifierCatalog.GetGroup(kind));
             var borderColor = selected ? new Color(255, 225, 100) : groupColor * 0.7f;
+            var borderPad = touchSelected ? 6 : 4;
 
-            batch.Draw(pixel, new Rectangle(rect.X - 4, rect.Y - 4, rect.Width + 8, rect.Height + 8), borderColor);
-            batch.Draw(pixel, rect, selected ? new Color(28, 36, 60) : new Color(18, 22, 38));
+            batch.Draw(pixel, new Rectangle(rect.X - borderPad, rect.Y - borderPad, rect.Width + borderPad * 2, rect.Height + borderPad * 2), borderColor);
+            batch.Draw(pixel, rect, touchSelected ? new Color(36, 48, 78) : selected ? new Color(28, 36, 60) : new Color(18, 22, 38));
             batch.Draw(pixel, new Rectangle(rect.X, rect.Y, rect.Width, 8), groupColor);
 
             var cardCenterX = rect.X + rect.Width / 2;
+            if (touchSelected)
+                PixelFont.DrawCentered(batch, pixel, "SELECTED", cardCenterX, rect.Y + 26, 3, new Color(255, 225, 100));
+
             PixelFont.DrawCentered(batch, pixel, GetGroupLabel(ModifierCatalog.GetGroup(kind)), cardCenterX, rect.Y + 78, 3, groupColor);
 
             var (title, desc) = ModifierCatalog.GetDisplayText(kind);
@@ -177,8 +177,25 @@ internal static class GameOverlays
             PixelFont.DrawCentered(batch, pixel, $"STACKS: {stacks}", cardCenterX, rect.Y + 258, 3, new Color(255, 220, 120));
         }
 
-        PixelFont.DrawCentered(batch, pixel, "[LEFT/RIGHT] CHOOSE   [ENTER/X] SELECT",
-            centerX, 740, 3, Color.White * 0.75f);
+        if (OperatingSystem.IsAndroid())
+        {
+            if (hasTouchSelection)
+            {
+                DrawButton(batch, pixel, OverlayLayout.DraftConfirmRect, "CONFIRM", new Color(120, 240, 170));
+                PixelFont.DrawCentered(batch, pixel, "TAP CARD AGAIN OR CONFIRM", centerX, 810, 3, Color.White * 0.75f);
+            }
+            else
+            {
+                PixelFont.DrawCentered(batch, pixel,
+                    isTouchLocked ? "CHOOSE A MODIFIER..." : "TAP A CARD TO SELECT",
+                    centerX, 740, 3, Color.White * (isTouchLocked ? 0.45f : 0.75f));
+            }
+        }
+        else
+        {
+            PixelFont.DrawCentered(batch, pixel, "[LEFT/RIGHT] CHOOSE   [ENTER/X] SELECT",
+                centerX, 740, 3, Color.White * 0.75f);
+        }
     }
 
     static void DrawEndScreen(

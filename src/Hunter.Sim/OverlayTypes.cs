@@ -61,6 +61,18 @@ public static class OverlayLayout
     public static OverlayRect NewRunConfirmRect { get; } = new(1228f, 742f, 232f, 56f);
     public static OverlayRect RunOverRestartRect { get; } = new(640f, 720f, 280f, 64f);
     public static OverlayRect RunOverSettingsRect { get; } = new(1000f, 720f, 280f, 64f);
+    public static OverlayRect DraftConfirmRect { get; } = new(800f, 720f, 320f, 64f);
+
+    public static OverlayRect DraftCardRect(int index)
+    {
+        const float cardWidth = 440f;
+        const float cardHeight = 320f;
+        const float cardGap = 50f;
+        const float cardTopY = 340f;
+        const float totalWidth = cardWidth * 3f + cardGap * 2f;
+        const float startX = (CanvasViewport.CanvasWidth - totalWidth) / 2f;
+        return new OverlayRect(startX + index * (cardWidth + cardGap), cardTopY, cardWidth, cardHeight);
+    }
 }
 
 /// <summary>Side-effect flags and modal state emitted by a single <see cref="OverlayController"/> step.</summary>
