@@ -267,4 +267,46 @@ public class RunProgressionTests
         Assert.Equal(0f, hunter.VY);
         Assert.False(hunter.Grounded);
     }
+
+    [Fact]
+    public void HealthRestoreOnWaveClear_heals_every_wave_even_after_picking_other_upgrades()
+    {
+        const float startingHealth = 40f;
+        var progression = new RunProgression(seed: 12, DefaultSpawn, DefaultPortal);
+        var hunter = NewHunter(health: startingHealth);
+        var unlockedFlags = UnlockedFlags(WeaponKind.AssaultRifle);
+
+        progression.ApplyModifier(hunter, ModifierKind.HealthRestoreOnWaveClear);
+        Assert.Equal(startingHealth, hunter.Health);
+
+        progression.RecordWaveCleared(hunter);
+        Assert.Equal(startingHealth + Tuning.HealthRestorePerStack, hunter.Health);
+
+        for (var wave = 2; wave <= 3; wave++)
+        {
+            SelectNonRepairUpgradeAndEnterNextRoom(progression, hunter, unlockedFlags);
+
+            var healthBeforeWaveClear = hunter.Health;
+            progression.RecordWaveCleared(hunter);
+            Assert.Equal(wave, progression.WavesCleared);
+            Assert.Equal(healthBeforeWaveClear + Tuning.HealthRestorePerStack, hunter.Health);
+        }
+
+        static void SelectNonRepairUpgradeAndEnterNextRoom(
+            RunProgression progression,
+            HunterState hunter,
+            IReadOnlyList<bool> unlockedFlags)
+        {
+            var choices = progression.OpenDraft(unlockedFlags);
+            var nonRepairIndex = choices
+                .Select((choice, index) => (choice, index))
+                .First(entry => entry.choice != ModifierKind.HealthRestoreOnWaveClear)
+                .index;
+            progression.SelectDraftChoice(hunter, nonRepairIndex);
+
+            hunter.X = progression.PortalPosition.X;
+            hunter.Y = progression.PortalPosition.Y;
+            Assert.NotNull(progression.TryEnterPortal(hunter));
+        }
+    }
 }
