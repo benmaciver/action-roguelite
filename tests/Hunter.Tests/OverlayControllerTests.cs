@@ -335,4 +335,42 @@ public sealed class OverlayControllerTests
         Assert.Equal("  CONFIRM", confirmView.NewRunConfirm.ConfirmText);
         Assert.Contains("[LEFT/RIGHT] CHOOSE", confirmView.HintText);
     }
+
+    [Fact]
+    public void Settings_view_projects_gamepad_hints_when_gamepad_is_active()
+    {
+        var controller = new OverlayController();
+        var settings = new GameSettings();
+        var toggle = new OverlayRawInput(ToggleSettings: true, false, false, false, false, false, false, false, false);
+        var up = new OverlayRawInput(false, Up: true, false, false, false, false, false, false, false);
+        var activate = new OverlayRawInput(false, false, false, false, false, Activate: true, false, false, false);
+
+        controller.Update(toggle, settings, false, 0, false);
+        var view = controller.GetSettingsView(settings, InputDeviceKind.Gamepad);
+        Assert.Equal("[DPAD/STICK] SELECT/ADJUST   [A] ACTIVATE   [B/START] CLOSE", view.HintText);
+
+        controller.Update(up, settings, false, 0, false);
+        controller.Update(activate, settings, false, 0, false);
+        var confirmView = controller.GetSettingsView(settings, InputDeviceKind.Gamepad);
+        Assert.Equal("[DPAD/STICK] CHOOSE   [A] CONFIRM   [B] BACK", confirmView.HintText);
+    }
+
+    [Fact]
+    public void Input_prompts_match_active_device_for_hud_draft_and_run_over()
+    {
+        Assert.Equal("[TAB] SETTINGS", OverlayViewProjection.GetHudSettingsHint(InputDeviceKind.KeyboardMouse));
+        Assert.Equal("[START] SETTINGS", OverlayViewProjection.GetHudSettingsHint(InputDeviceKind.Gamepad));
+
+        Assert.Equal("[1]", OverlayViewProjection.GetWeaponSlotLabel(1, InputDeviceKind.KeyboardMouse));
+        Assert.Equal("1", OverlayViewProjection.GetWeaponSlotLabel(1, InputDeviceKind.Gamepad));
+
+        Assert.Null(OverlayViewProjection.GetWeaponCycleHint(InputDeviceKind.KeyboardMouse));
+        Assert.Equal("[Y] CYCLE", OverlayViewProjection.GetWeaponCycleHint(InputDeviceKind.Gamepad));
+
+        Assert.Equal("[LEFT/RIGHT] CHOOSE   [ENTER] SELECT", OverlayViewProjection.GetUpgradeDraftHint(InputDeviceKind.KeyboardMouse));
+        Assert.Equal("[DPAD/STICK] CHOOSE   [X] SELECT", OverlayViewProjection.GetUpgradeDraftHint(InputDeviceKind.Gamepad));
+
+        Assert.Equal("[R / ENTER] RESTART    [TAB] SETTINGS", OverlayViewProjection.GetRunOverHint(InputDeviceKind.KeyboardMouse));
+        Assert.Equal("[A] RESTART    [START] SETTINGS", OverlayViewProjection.GetRunOverHint(InputDeviceKind.Gamepad));
+    }
 }

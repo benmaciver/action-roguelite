@@ -61,6 +61,58 @@ public sealed class ActionInput
         return _router.Update(raw);
     }
 
+    public void UpdateMenuDevice(KeyboardState keyboard, MouseState mouse, GamePadState gamepad)
+    {
+        _router.UpdateMenuDevice(
+            keyboard.GetPressedKeyCount() > 0,
+            IsAnyMouseButtonDown(mouse),
+            mouse.X,
+            mouse.Y,
+            mouse.ScrollWheelValue,
+            IsAnyGamepadActive(gamepad));
+    }
+
+    public void UpdateActiveDevice(KeyboardState keyboard, MouseState mouse, GamePadState gamepad)
+    {
+        var kbMouseActive =
+            keyboard.GetPressedKeyCount() > 0 ||
+            IsAnyMouseButtonDown(mouse) ||
+            _router.HasMouseMovedOrScrolled(mouse.X, mouse.Y, mouse.ScrollWheelValue);
+        _router.ResolveActiveDevice(kbMouseActive, IsAnyGamepadActive(gamepad));
+    }
+
+    static bool IsAnyMouseButtonDown(MouseState mouse) =>
+        mouse.LeftButton == ButtonState.Pressed ||
+        mouse.RightButton == ButtonState.Pressed ||
+        mouse.MiddleButton == ButtonState.Pressed;
+
+    static bool IsAnyGamepadActive(GamePadState gamepad)
+    {
+        if (!gamepad.IsConnected)
+            return false;
+
+        return gamepad.Buttons.A == ButtonState.Pressed ||
+               gamepad.Buttons.B == ButtonState.Pressed ||
+               gamepad.Buttons.X == ButtonState.Pressed ||
+               gamepad.Buttons.Y == ButtonState.Pressed ||
+               gamepad.Buttons.Start == ButtonState.Pressed ||
+               gamepad.Buttons.Back == ButtonState.Pressed ||
+               gamepad.Buttons.LeftShoulder == ButtonState.Pressed ||
+               gamepad.Buttons.RightShoulder == ButtonState.Pressed ||
+               gamepad.Buttons.LeftStick == ButtonState.Pressed ||
+               gamepad.Buttons.RightStick == ButtonState.Pressed ||
+               gamepad.DPad.Up == ButtonState.Pressed ||
+               gamepad.DPad.Down == ButtonState.Pressed ||
+               gamepad.DPad.Left == ButtonState.Pressed ||
+               gamepad.DPad.Right == ButtonState.Pressed ||
+               MathF.Abs(gamepad.ThumbSticks.Left.X) >= InputRouter.StickDeadzone ||
+               MathF.Abs(gamepad.ThumbSticks.Left.Y) >= InputRouter.StickDeadzone ||
+               MathF.Abs(gamepad.ThumbSticks.Right.X) >= InputRouter.StickDeadzone ||
+               MathF.Abs(gamepad.ThumbSticks.Right.Y) >= InputRouter.StickDeadzone ||
+               gamepad.Triggers.Left > InputRouter.TriggerThreshold ||
+               gamepad.Triggers.Right > InputRouter.TriggerThreshold;
+    }
+
     static int SampleWeaponSlot(KeyboardState keyboard)
     {
         if (keyboard.IsKeyDown(Keys.D1) || keyboard.IsKeyDown(Keys.NumPad1)) return 1;

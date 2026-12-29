@@ -76,12 +76,15 @@ public sealed class OverlayController
         };
     }
 
-    public SettingsOverlayView GetSettingsView(GameSettings settings) =>
+    public SettingsOverlayView GetSettingsView(
+        GameSettings settings,
+        InputDeviceKind activeDevice = InputDeviceKind.KeyboardMouse) =>
         OverlayViewProjection.BuildSettingsView(
             settings,
             _settings.Index,
             _settings.IsNewRunConfirmOpen,
-            _settings.IsNewRunConfirmSelected);
+            _settings.IsNewRunConfirmSelected,
+            activeDevice);
 
     OverlayStepResult HandleDraft(ActiveOverlay active, int choiceCount, int delta, bool draftSelect)
     {

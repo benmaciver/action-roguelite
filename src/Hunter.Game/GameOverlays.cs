@@ -40,21 +40,22 @@ internal static class GameOverlays
         GameSettings settings,
         RunSummary? endSummary,
         BestRunRecord? bestRun,
-        bool isNewBest)
+        bool isNewBest,
+        InputDeviceKind activeDevice)
     {
-        DrawHud(batch, pixel, world);
+        DrawHud(batch, pixel, world, activeDevice);
         DrawHitVignette(batch, pixel, hitFxTicks);
 
         switch (overlay.GetActiveOverlay(world.IsDraftOpen, world.IsRunOver))
         {
             case ActiveOverlay.UpgradeDraft:
-                DrawUpgradeDraftOverlay(batch, pixel, world, overlay.DraftIndex);
+                DrawUpgradeDraftOverlay(batch, pixel, world, overlay.DraftIndex, activeDevice);
                 break;
             case ActiveOverlay.RunOver when endSummary.HasValue:
-                DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest);
+                DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest, activeDevice);
                 break;
             case ActiveOverlay.Settings:
-                DrawSettingsOverlay(batch, pixel, overlay.GetSettingsView(settings));
+                DrawSettingsOverlay(batch, pixel, overlay.GetSettingsView(settings, activeDevice));
                 break;
         }
     }
@@ -64,7 +65,7 @@ internal static class GameOverlays
             ? Math.Clamp((int)MathF.Round(HudBarWidth * (currentMax / baseMax)), 0, maxWidthPx)
             : 0;
 
-    static void DrawHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
+    static void DrawHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world, InputDeviceKind activeDevice)
     {
         const int maxBarWidth = CanvasViewport.CanvasWidth - HudMarginX * 2;
         var hunter = world.Hunter;
@@ -89,13 +90,16 @@ internal static class GameOverlays
 
         PixelFont.DrawString(batch, pixel, $"WAVE {world.WaveNumber}   TIME {FormatTime(world.SurvivalTimeSeconds)}",
             HudMarginX, 98, 3, Color.White * 0.85f);
-        DrawWeaponHud(batch, pixel, world);
+        DrawWeaponHud(batch, pixel, world, activeDevice);
         if (world.IsPortalOpen)
             PixelFont.DrawCentered(batch, pixel, "EXIT PORTAL OPEN - HEAD RIGHT", CanvasViewport.CanvasWidth / 2, 46, 3, new Color(120, 240, 255));
-        PixelFont.DrawString(batch, pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
+
+        var settingsHint = OverlayViewProjection.GetHudSettingsHint(activeDevice);
+        var settingsX = CanvasViewport.CanvasWidth - HudMarginX - PixelFont.MeasureWidth(settingsHint, 3);
+        PixelFont.DrawString(batch, pixel, settingsHint, settingsX, 40, 3, Color.White * 0.65f);
     }
 
-    static void DrawWeaponHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
+    static void DrawWeaponHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world, InputDeviceKind activeDevice)
     {
         PixelFont.DrawString(batch, pixel, $"WEAPON: {world.ActiveWeaponName}", HudMarginX, 128, 3, new Color(110, 230, 255));
 
@@ -126,7 +130,21 @@ internal static class GameOverlays
 
             batch.Draw(pixel, new Rectangle(x - 2, slotY - 2, slotWidth + 4, slotHeight + 4), borderColor);
             batch.Draw(pixel, new Rectangle(x, slotY, slotWidth, slotHeight), bgColor);
-            PixelFont.DrawCentered(batch, pixel, $"[{slot.SlotNumber}]", x + slotWidth / 2, slotY + 6, 3, textColor);
+            PixelFont.DrawCentered(
+                batch,
+                pixel,
+                OverlayViewProjection.GetWeaponSlotLabel(slot.SlotNumber, activeDevice),
+                x + slotWidth / 2,
+                slotY + 6,
+                3,
+                textColor);
+        }
+
+        var cycleHint = OverlayViewProjection.GetWeaponCycleHint(activeDevice);
+        if (!string.IsNullOrEmpty(cycleHint))
+        {
+            var hintX = HudMarginX + slots.Count * (slotWidth + slotGap) + 6;
+            PixelFont.DrawString(batch, pixel, cycleHint, hintX, slotY + 6, 3, new Color(110, 230, 255) * 0.85f);
         }
     }
 
@@ -144,7 +162,12 @@ internal static class GameOverlays
         batch.Draw(pixel, new Rectangle(canvasW - VignetteBorderPx, VignetteBorderPx, VignetteBorderPx, canvasH - 2 * VignetteBorderPx), red);
     }
 
-    static void DrawUpgradeDraftOverlay(SpriteBatch batch, Texture2D pixel, SimulationWorld world, int draftIndex)
+    static void DrawUpgradeDraftOverlay(
+        SpriteBatch batch,
+        Texture2D pixel,
+        SimulationWorld world,
+        int draftIndex,
+        InputDeviceKind activeDevice)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.78f);
@@ -176,7 +199,7 @@ internal static class GameOverlays
             PixelFont.DrawCentered(batch, pixel, $"STACKS: {stacks}", cardCenterX, rect.Y + 258, 3, new Color(255, 220, 120));
         }
 
-        PixelFont.DrawCentered(batch, pixel, "[LEFT/RIGHT] CHOOSE   [ENTER/X] SELECT",
+        PixelFont.DrawCentered(batch, pixel, OverlayViewProjection.GetUpgradeDraftHint(activeDevice),
             centerX, 740, 3, Color.White * 0.75f);
     }
 
@@ -185,7 +208,8 @@ internal static class GameOverlays
         Texture2D pixel,
         RunSummary summary,
         BestRunRecord? bestRun,
-        bool isNewBest)
+        bool isNewBest,
+        InputDeviceKind activeDevice)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.72f);
@@ -205,7 +229,7 @@ internal static class GameOverlays
                 centerX, 620, 4, new Color(255, 220, 120));
         }
 
-        PixelFont.DrawCentered(batch, pixel, "[R / ENTER] RESTART    [TAB] SETTINGS", centerX, 740, 4, new Color(180, 240, 255));
+        PixelFont.DrawCentered(batch, pixel, OverlayViewProjection.GetRunOverHint(activeDevice), centerX, 740, 4, new Color(180, 240, 255));
     }
 
     static void DrawSettingsOverlay(

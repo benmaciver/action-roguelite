@@ -204,4 +204,60 @@ public class InputRouterTests
         });
         Assert.Equal(-1, scrollUp.WeaponScrollDelta);
     }
+
+    [Fact]
+    public void UpdateMenuDevice_switches_immediately_on_gamepad_key_mouse_button_or_mouse_move()
+    {
+        var router = new InputRouter();
+        router.UpdateMenuDevice(anyKeyDown: false, anyMouseButtonDown: false, mouseScreenX: 100, mouseScreenY: 100, mouseScrollWheel: 0, anyGamepadActive: false);
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+
+        // Gamepad input switches to Gamepad immediately
+        router.UpdateMenuDevice(anyKeyDown: false, anyMouseButtonDown: false, mouseScreenX: 100, mouseScreenY: 100, mouseScrollWheel: 0, anyGamepadActive: true);
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        // Idle frame keeps Gamepad
+        router.UpdateMenuDevice(anyKeyDown: false, anyMouseButtonDown: false, mouseScreenX: 100, mouseScreenY: 100, mouseScrollWheel: 0, anyGamepadActive: false);
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+
+        // Mouse move switches back to KeyboardMouse
+        router.UpdateMenuDevice(anyKeyDown: false, anyMouseButtonDown: false, mouseScreenX: 105, mouseScreenY: 100, mouseScrollWheel: 0, anyGamepadActive: false);
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+
+        // Gamepad again, then keyboard key switches back
+        router.UpdateMenuDevice(anyKeyDown: false, anyMouseButtonDown: false, mouseScreenX: 105, mouseScreenY: 100, mouseScrollWheel: 0, anyGamepadActive: true);
+        Assert.Equal(InputDeviceKind.Gamepad, router.ActiveDevice);
+        router.UpdateMenuDevice(anyKeyDown: true, anyMouseButtonDown: false, mouseScreenX: 105, mouseScreenY: 100, mouseScrollWheel: 0, anyGamepadActive: false);
+        Assert.Equal(InputDeviceKind.KeyboardMouse, router.ActiveDevice);
+    }
+
+    [Fact]
+    public void HasMouseMovedOrScrolled_peeks_without_consuming_scroll_delta()
+    {
+        var router = new InputRouter();
+
+        Assert.False(router.HasMouseMovedOrScrolled(500, 300, 120));
+
+        // Establish initial mouse sample
+        router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 500,
+            MouseScreenY = 300,
+            MouseScrollWheel = 120,
+        });
+
+        Assert.False(router.HasMouseMovedOrScrolled(500, 300, 120));
+        Assert.True(router.HasMouseMovedOrScrolled(505, 300, 120));
+        Assert.True(router.HasMouseMovedOrScrolled(500, 305, 120));
+        Assert.True(router.HasMouseMovedOrScrolled(500, 300, 0));
+
+        // Peeking scroll must not consume the scroll delta for the subsequent Update
+        var snap = router.Update(new RawGameplayInput
+        {
+            MouseScreenX = 500,
+            MouseScreenY = 300,
+            MouseScrollWheel = 0,
+        });
+        Assert.Equal(1, snap.WeaponScrollDelta);
+    }
 }

@@ -1,13 +1,14 @@
 namespace Hunter.Sim;
 
-/// <summary>Projects <see cref="GameSettings"/> and <see cref="OverlaySettings"/> state into display rows.</summary>
-internal static class OverlayViewProjection
+/// <summary>Projects <see cref="GameSettings"/>, <see cref="OverlaySettings"/>, and HUD prompt state into display text.</summary>
+public static class OverlayViewProjection
 {
     public static SettingsOverlayView BuildSettingsView(
         GameSettings settings,
         int settingsIndex,
         bool isNewRunConfirmOpen,
-        bool isNewRunConfirmSelected)
+        bool isNewRunConfirmSelected,
+        InputDeviceKind activeDevice = InputDeviceKind.KeyboardMouse)
     {
         string[] labels =
         {
@@ -41,10 +42,36 @@ internal static class OverlayViewProjection
             CancelText: cancelSelected ? "> CANCEL" : "  CANCEL",
             ConfirmText: isNewRunConfirmSelected ? "> CONFIRM" : "  CONFIRM");
 
-        var hint = isNewRunConfirmOpen
-            ? "[LEFT/RIGHT] CHOOSE   [ENTER/SPACE] CONFIRM   [ESC] BACK"
-            : "[UP/DOWN] SELECT   [LEFT/RIGHT] ADJUST   [ENTER] ACTIVATE   [TAB] CLOSE";
+        var hint = GetSettingsHint(isNewRunConfirmOpen, activeDevice);
 
         return new SettingsOverlayView(rows, confirm, hint);
     }
+
+    public static string GetSettingsHint(bool isNewRunConfirmOpen, InputDeviceKind activeDevice) =>
+        (isNewRunConfirmOpen, activeDevice) switch
+        {
+            (true, InputDeviceKind.Gamepad) => "[DPAD/STICK] CHOOSE   [A] CONFIRM   [B] BACK",
+            (true, _) => "[LEFT/RIGHT] CHOOSE   [ENTER/SPACE] CONFIRM   [ESC] BACK",
+            (false, InputDeviceKind.Gamepad) => "[DPAD/STICK] SELECT/ADJUST   [A] ACTIVATE   [B/START] CLOSE",
+            (false, _) => "[UP/DOWN] SELECT   [LEFT/RIGHT] ADJUST   [ENTER] ACTIVATE   [TAB] CLOSE",
+        };
+
+    public static string GetHudSettingsHint(InputDeviceKind activeDevice) =>
+        activeDevice == InputDeviceKind.Gamepad ? "[START] SETTINGS" : "[TAB] SETTINGS";
+
+    public static string GetWeaponSlotLabel(int slotNumber, InputDeviceKind activeDevice) =>
+        activeDevice == InputDeviceKind.Gamepad ? slotNumber.ToString() : $"[{slotNumber}]";
+
+    public static string? GetWeaponCycleHint(InputDeviceKind activeDevice) =>
+        activeDevice == InputDeviceKind.Gamepad ? "[Y] CYCLE" : null;
+
+    public static string GetUpgradeDraftHint(InputDeviceKind activeDevice) =>
+        activeDevice == InputDeviceKind.Gamepad
+            ? "[DPAD/STICK] CHOOSE   [X] SELECT"
+            : "[LEFT/RIGHT] CHOOSE   [ENTER] SELECT";
+
+    public static string GetRunOverHint(InputDeviceKind activeDevice) =>
+        activeDevice == InputDeviceKind.Gamepad
+            ? "[A] RESTART    [START] SETTINGS"
+            : "[R / ENTER] RESTART    [TAB] SETTINGS";
 }
