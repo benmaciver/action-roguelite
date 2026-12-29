@@ -93,13 +93,13 @@ internal static partial class GameRenderer
             var py = MathHelper.Lerp(proj.PrevY, proj.Y, alpha);
             var angle = MathF.Atan2(proj.VY, proj.VX);
             // Match the muzzleFlash sprite palette in hunter-sheet.png (#FF8C1A, #FFD43B, #FFFBE0).
-            var (glowColor, coreColor, glowScale, coreScale) = proj.WeaponKind switch
-            {
-                WeaponKind.Shotgun => (new Color(255, 140, 26) * 0.45f, new Color(255, 212, 59), new Vector2(22, 14), new Vector2(14, 8)),
-                WeaponKind.Railgun => (new Color(255, 140, 26) * 0.45f, new Color(255, 251, 224), new Vector2(88, 18), new Vector2(76, 6)),
-                WeaponKind.GrenadeLauncher => (new Color(255, 140, 26) * 0.45f, new Color(255, 212, 59), new Vector2(26, 26), new Vector2(16, 14)),
-                _ => (new Color(255, 140, 26) * 0.45f, new Color(255, 251, 224), new Vector2(44, 16), new Vector2(36, 8)),
-            };
+            var scale = ProjectileVisuals.GetScale(proj.WeaponKind);
+            var glowColor = new Color(255, 140, 26) * 0.45f;
+            var coreColor = proj.WeaponKind is WeaponKind.Shotgun or WeaponKind.GrenadeLauncher
+                ? new Color(255, 212, 59)
+                : new Color(255, 251, 224);
+            var glowScale = new Vector2(scale.GlowLength, scale.GlowThickness);
+            var coreScale = new Vector2(scale.CoreLength, scale.CoreThickness);
             batch.Draw(pixel, new Vector2(px, py), null, glowColor, angle, new Vector2(0.5f, 0.5f), glowScale, SpriteEffects.None, 0);
             batch.Draw(pixel, new Vector2(px, py), null, coreColor, angle, new Vector2(0.5f, 0.5f), coreScale, SpriteEffects.None, 0);
         }
