@@ -100,8 +100,8 @@ internal static partial class GameRenderer
                 : new Color(255, 251, 224);
             var glowScale = new Vector2(scale.GlowLength, scale.GlowThickness);
             var coreScale = new Vector2(scale.CoreLength, scale.CoreThickness);
-            batch.Draw(pixel, new Vector2(px, py), null, glowColor, angle, new Vector2(0.5f, 0.5f), glowScale, SpriteEffects.None, 0);
-            batch.Draw(pixel, new Vector2(px, py), null, coreColor, angle, new Vector2(0.5f, 0.5f), coreScale, SpriteEffects.None, 0);
+            batch.Draw(pixel, new Vector2(px, py), null, glowColor, angle, new Vector2(scale.GlowOriginX, 0.5f), glowScale, SpriteEffects.None, 0);
+            batch.Draw(pixel, new Vector2(px, py), null, coreColor, angle, new Vector2(scale.CoreOriginX, 0.5f), coreScale, SpriteEffects.None, 0);
         }
         foreach (var proj in world.EnemyProjectiles)
         {
