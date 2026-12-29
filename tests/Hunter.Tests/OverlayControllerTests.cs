@@ -490,4 +490,90 @@ public sealed class OverlayControllerTests
         Assert.Equal(ActiveOverlay.Settings, settingsRes.ActiveOverlay);
         Assert.False(settingsRes.StartNewRun);
     }
+
+    [Fact]
+    public void Upgrade_draft_touch_lockout_ignores_taps_until_expired_then_first_tap_selects_card()
+    {
+        var controller = new OverlayController(supportsDisplaySettings: false);
+        var settings = new GameSettings();
+        var card1 = OverlayLayout.DraftCardRect(1);
+        var tapCard1 = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: card1.X + card1.Width * 0.5f,
+            TouchCanvasY: card1.Y + card1.Height * 0.5f);
+
+        // Open draft: lockout ignores taps for DraftTouchLockoutTicks updates.
+        for (var i = 0; i < OverlayController.DraftTouchLockoutTicks; i++)
+        {
+            var input = i % 2 == 0 ? tapCard1 : default;
+            var lockedRes = controller.Update(input, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+            Assert.Null(lockedRes.SelectedDraftIndex);
+            Assert.Equal(0, controller.DraftIndex);
+            Assert.False(controller.HasDraftTouchSelection);
+        }
+
+        // After lockout expires, first tap on card 1 selects it without confirming.
+        var selectRes = controller.Update(tapCard1, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.Null(selectRes.SelectedDraftIndex);
+        Assert.Equal(1, controller.DraftIndex);
+        Assert.True(controller.HasDraftTouchSelection);
+    }
+
+    [Fact]
+    public void Upgrade_draft_two_tap_confirms_on_second_tap_of_selected_card_or_confirm_button()
+    {
+        var controller = new OverlayController(supportsDisplaySettings: false);
+        var settings = new GameSettings();
+
+        static OverlayRawInput Tap(OverlayRect rect) => new(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: rect.X + rect.Width * 0.5f,
+            TouchCanvasY: rect.Y + rect.Height * 0.5f);
+
+        var tapCard0 = Tap(OverlayLayout.DraftCardRect(0));
+        var tapCard2 = Tap(OverlayLayout.DraftCardRect(2));
+        var tapConfirm = Tap(OverlayLayout.DraftConfirmRect);
+
+        // Expire lockout while holding a finger down (should not trigger on release/expire).
+        for (var i = 0; i < OverlayController.DraftTouchLockoutTicks; i++)
+            controller.Update(tapCard0, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        var heldAfterLockout = controller.Update(tapCard0, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.Null(heldAfterLockout.SelectedDraftIndex);
+        Assert.False(controller.HasDraftTouchSelection);
+
+        controller.Update(default, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+
+        // First tap on default card 0 selects it (does not immediately confirm).
+        var firstTap0 = controller.Update(tapCard0, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.Null(firstTap0.SelectedDraftIndex);
+        Assert.Equal(0, controller.DraftIndex);
+        Assert.True(controller.HasDraftTouchSelection);
+
+        controller.Update(default, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+
+        // Tapping a different card (card 2) switches selection without confirming.
+        var switchTo2 = controller.Update(tapCard2, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.Null(switchTo2.SelectedDraftIndex);
+        Assert.Equal(2, controller.DraftIndex);
+        Assert.True(controller.HasDraftTouchSelection);
+
+        controller.Update(default, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+
+        // Second tap on card 2 confirms card 2.
+        var confirmCard2 = controller.Update(tapCard2, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.Equal(2, confirmCard2.SelectedDraftIndex);
+
+        // Re-open draft, expire lockout, tap card 0 once, then tap Confirm button.
+        controller.Update(default, settings, isDraftOpen: false, draftChoiceCount: 0, isRunOver: false);
+        for (var i = 0; i <= OverlayController.DraftTouchLockoutTicks; i++)
+            controller.Update(default, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+
+        controller.Update(tapCard0, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.Equal(0, controller.DraftIndex);
+        Assert.True(controller.HasDraftTouchSelection);
+
+        controller.Update(default, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        var confirmButtonRes = controller.Update(tapConfirm, settings, isDraftOpen: true, draftChoiceCount: 3, isRunOver: false);
+        Assert.Equal(0, confirmButtonRes.SelectedDraftIndex);
+    }
 }

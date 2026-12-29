@@ -8,10 +8,12 @@ public sealed class OverlayController
 {
     public const int SettingsRowCount = 8;
     public const float VolumeStep = 0.05f;
+    public const int DraftTouchLockoutTicks = 24;
 
     readonly OverlaySettings _settings;
     OverlayRawInput _prevInput;
     bool _wasDraftOpen;
+    int _draftTouchLockoutTicks;
 
     public OverlayController(bool supportsDisplaySettings = true)
     {
@@ -23,6 +25,8 @@ public sealed class OverlayController
     public bool IsNewRunConfirmOpen => _settings.IsNewRunConfirmOpen;
     public bool IsNewRunConfirmSelected => _settings.IsNewRunConfirmSelected;
     public int DraftIndex { get; private set; }
+    public bool HasDraftTouchSelection { get; private set; }
+    public bool IsDraftTouchLocked => _draftTouchLockoutTicks > 0;
 
     public ActiveOverlay GetActiveOverlay(bool isDraftOpen, bool isRunOver)
     {
@@ -39,6 +43,8 @@ public sealed class OverlayController
     {
         _settings.Reset();
         DraftIndex = 0;
+        HasDraftTouchSelection = false;
+        _draftTouchLockoutTicks = 0;
         _wasDraftOpen = false;
     }
 
@@ -50,7 +56,11 @@ public sealed class OverlayController
         bool isRunOver)
     {
         if (isDraftOpen && !_wasDraftOpen)
+        {
             DraftIndex = 0;
+            HasDraftTouchSelection = false;
+            _draftTouchLockoutTicks = DraftTouchLockoutTicks;
+        }
         _wasDraftOpen = isDraftOpen;
 
         var toggleSettings = JustPressed(input.ToggleSettings, _prevInput.ToggleSettings);
@@ -77,7 +87,9 @@ public sealed class OverlayController
                 active, settings, isDraftOpen, isRunOver, GetActiveOverlay,
                 up, down, delta, activate, cancel,
                 input.TouchDown, touchJustPressed, input.TouchCanvasX, input.TouchCanvasY),
-            ActiveOverlay.UpgradeDraft => HandleDraft(active, draftChoiceCount, delta, draftSelect),
+            ActiveOverlay.UpgradeDraft => HandleDraft(
+                active, draftChoiceCount, delta, draftSelect,
+                touchJustPressed, input.TouchCanvasX, input.TouchCanvasY),
             ActiveOverlay.RunOver => HandleRunOver(active, restart, touchJustPressed, input.TouchCanvasX, input.TouchCanvasY),
             _ => NoEffect(active),
         };
@@ -91,7 +103,14 @@ public sealed class OverlayController
             _settings.IsNewRunConfirmOpen,
             _settings.IsNewRunConfirmSelected);
 
-    OverlayStepResult HandleDraft(ActiveOverlay active, int choiceCount, int delta, bool draftSelect)
+    OverlayStepResult HandleDraft(
+        ActiveOverlay active,
+        int choiceCount,
+        int delta,
+        bool draftSelect,
+        bool touchJustPressed,
+        float touchCanvasX,
+        float touchCanvasY)
     {
         if (choiceCount <= 0)
             return NoEffect(active);
@@ -100,14 +119,51 @@ public sealed class OverlayController
             DraftIndex = 0;
 
         if (delta < 0)
+        {
             DraftIndex = (DraftIndex + choiceCount - 1) % choiceCount;
+            HasDraftTouchSelection = false;
+        }
         else if (delta > 0)
+        {
             DraftIndex = (DraftIndex + 1) % choiceCount;
+            HasDraftTouchSelection = false;
+        }
+
+        int? selectedDraftIndex = draftSelect ? DraftIndex : null;
+
+        if (_draftTouchLockoutTicks > 0)
+        {
+            _draftTouchLockoutTicks--;
+        }
+        else if (touchJustPressed && !selectedDraftIndex.HasValue)
+        {
+            if (HasDraftTouchSelection && OverlayLayout.DraftConfirmRect.Contains(touchCanvasX, touchCanvasY))
+            {
+                selectedDraftIndex = DraftIndex;
+            }
+            else
+            {
+                for (var i = 0; i < choiceCount; i++)
+                {
+                    if (!OverlayLayout.DraftCardRect(i).Contains(touchCanvasX, touchCanvasY))
+                        continue;
+
+                    if (HasDraftTouchSelection && DraftIndex == i)
+                        selectedDraftIndex = i;
+                    else
+                    {
+                        DraftIndex = i;
+                        HasDraftTouchSelection = true;
+                    }
+                    break;
+                }
+            }
+        }
 
         return new OverlayStepResult(
             ActiveOverlay: active,
             IsSimulationPaused: true,
-            SelectedDraftIndex: draftSelect ? DraftIndex : null,
+            SelectedDraftIndex: selectedDraftIndex,
             ApplyAudio: false,
             ApplyDisplay: false,
             SaveSettings: false,
