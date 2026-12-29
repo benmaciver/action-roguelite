@@ -254,8 +254,25 @@
       // Align canvas grid to zoom pixels
       const bodyOriginX = Math.floor(centerX - (bodyFrame.width * zoom) / 2);
       const bodyOriginY = Math.floor(centerY - (bodyFrame.height * zoom) / 2);
+      const shoulderX = bodyOriginX + (facing > 0 ? shoulder.x : bodyFrame.width - shoulder.x) * zoom;
+      const shoulderY = bodyOriginY + shoulder.y * zoom;
 
-      // 1. Hunter body (flipped horizontally when facing left)
+      function drawArm(arm) {
+        if (!arm) return;
+        ctx.save();
+        ctx.translate(shoulderX, shoulderY);
+        ctx.rotate(aimRad);
+        if (facing < 0) ctx.scale(1, -1);
+        ctx.drawImage(
+          sheetImage,
+          arm.frame.x, arm.frame.y, arm.frame.width, arm.frame.height,
+          -arm.pivot.x * zoom, -arm.pivot.y * zoom,
+          arm.frame.width * zoom, arm.frame.height * zoom);
+        ctx.restore();
+      }
+
+      drawArm(metadata.hunter.backArm);
+
       ctx.save();
       if (facing < 0) {
         ctx.translate(bodyOriginX + bodyFrame.width * zoom, bodyOriginY);
@@ -272,23 +289,6 @@
       }
       ctx.restore();
 
-      const shoulderX = bodyOriginX + (facing > 0 ? shoulder.x : bodyFrame.width - shoulder.x) * zoom;
-      const shoulderY = bodyOriginY + shoulder.y * zoom;
-
-      // 2. Aiming arm
-      const arm = metadata.hunter.aimArm;
-      ctx.save();
-      ctx.translate(shoulderX, shoulderY);
-      ctx.rotate(aimRad);
-      if (facing < 0) ctx.scale(1, -1);
-      ctx.drawImage(
-        sheetImage,
-        arm.frame.x, arm.frame.y, arm.frame.width, arm.frame.height,
-        -arm.pivot.x * zoom, -arm.pivot.y * zoom,
-        arm.frame.width * zoom, arm.frame.height * zoom);
-      ctx.restore();
-
-      // 3. Weapon
       const weaponKey = weaponSelect.value;
       const weapon = metadata.weapons[weaponKey];
       if (weapon) {
@@ -313,6 +313,8 @@
         }
         ctx.restore();
       }
+
+      drawArm(metadata.hunter.frontArm);
 
       drawPixelGrid(w, h, zoom);
     }

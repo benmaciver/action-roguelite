@@ -134,28 +134,73 @@ public static class PngCodec
 
     static PixelBuffer UnfilterScanlines(byte[] raw, int width, int height)
     {
-        var stride = 1 + width * 4;
+        const int bytesPerPixel = 4;
+        var rowBytes = width * bytesPerPixel;
+        var reconstructed = UnfilterBytes(raw, height, rowBytes, bytesPerPixel);
+        return PopulateBuffer(reconstructed, width, height, rowBytes, bytesPerPixel);
+    }
+
+    static byte[] UnfilterBytes(byte[] raw, int height, int rowBytes, int bytesPerPixel)
+    {
+        var stride = 1 + rowBytes;
+        var reconstructed = new byte[height * rowBytes];
+
+        for (var y = 0; y < height; y++)
+        {
+            var rawRowOffset = y * stride;
+            var filter = raw[rawRowOffset];
+            var reconRowOffset = y * rowBytes;
+
+            for (var x = 0; x < rowBytes; x++)
+            {
+                var left = x >= bytesPerPixel ? reconstructed[reconRowOffset + x - bytesPerPixel] : 0;
+                var up = y > 0 ? reconstructed[reconRowOffset - rowBytes + x] : 0;
+                var upLeft = x >= bytesPerPixel && y > 0 ? reconstructed[reconRowOffset - rowBytes + x - bytesPerPixel] : 0;
+                var predicted = filter switch
+                {
+                    0 => 0,
+                    1 => left,
+                    2 => up,
+                    3 => (left + up) / 2,
+                    4 => PaethPredictor(left, up, upLeft),
+                    _ => throw new NotSupportedException($"Unsupported PNG scanline filter {filter}.")
+                };
+
+                reconstructed[reconRowOffset + x] = (byte)(raw[rawRowOffset + 1 + x] + predicted);
+            }
+        }
+
+        return reconstructed;
+    }
+
+    static PixelBuffer PopulateBuffer(byte[] reconstructed, int width, int height, int rowBytes, int bytesPerPixel)
+    {
         var result = new PixelBuffer(width, height);
         for (var y = 0; y < height; y++)
         {
-            var rowOffset = y * stride;
-            if (raw[rowOffset] != 0)
-            {
-                throw new NotSupportedException($"Unsupported PNG scanline filter {raw[rowOffset]}.");
-            }
-
+            var reconRowOffset = y * rowBytes;
             for (var x = 0; x < width; x++)
             {
-                var pxOffset = rowOffset + 1 + x * 4;
+                var pxOffset = reconRowOffset + x * bytesPerPixel;
                 result.SetPixel(x, y, new RgbaColor(
-                    raw[pxOffset],
-                    raw[pxOffset + 1],
-                    raw[pxOffset + 2],
-                    raw[pxOffset + 3]));
+                    reconstructed[pxOffset],
+                    reconstructed[pxOffset + 1],
+                    reconstructed[pxOffset + 2],
+                    reconstructed[pxOffset + 3]));
             }
         }
 
         return result;
+    }
+
+    static int PaethPredictor(int left, int up, int upLeft)
+    {
+        var estimate = left + up - upLeft;
+        var distLeft = Math.Abs(estimate - left);
+        var distUp = Math.Abs(estimate - up);
+        var distUpLeft = Math.Abs(estimate - upLeft);
+        if (distLeft <= distUp && distLeft <= distUpLeft) return left;
+        return distUp <= distUpLeft ? up : upLeft;
     }
 
     static void WriteChunk(Stream stream, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)

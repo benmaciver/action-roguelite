@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Hunter.AssetGen.Builders;
 using Hunter.AssetGen.Imaging;
 using Hunter.AssetGen.Rasterization;
 using Hunter.AssetGen.Recipes;
@@ -31,16 +30,18 @@ public static class AssetExporter
 
     public static BuiltSpriteSheet BuildSheet(string recipePath, float? scaleOverride = null)
     {
-        var recipe = RecipeConfig.Load(recipePath);
-        var scale = scaleOverride ?? recipe.WorldUnitsPerPixel;
-        if (scale <= 0f)
+        var fullRecipePath = Path.GetFullPath(recipePath);
+        var baseDir = Path.GetDirectoryName(fullRecipePath) ?? Directory.GetCurrentDirectory();
+        var recipe = RecipeConfig.Load(fullRecipePath);
+        var drawScale = scaleOverride ?? recipe.DrawScale;
+        if (drawScale <= 0f)
         {
             throw new ArgumentOutOfRangeException(nameof(scaleOverride), "Scale must be positive.");
         }
 
-        var rendered = RenderAllSprites(recipe, scale);
-        var (sheet, placements) = PackFrames(rendered.Items);
-        var metadata = AssembleMetadata(recipe, scale, rendered, placements);
+        var loaded = LoadAllSprites(recipe, baseDir);
+        var (sheet, placements) = PackFrames(loaded.Items);
+        var metadata = AssembleMetadata(recipe, drawScale, loaded, placements);
 
         var pngBytes = PngCodec.Encode(sheet);
         var metadataJson = JsonSerializer.Serialize(metadata, SpriteSheetMetadata.JsonOptions);
@@ -48,44 +49,109 @@ public static class AssetExporter
         return new BuiltSpriteSheet(pngBytes, metadata, metadataJson);
     }
 
-    static RenderedSprites RenderAllSprites(RecipeConfig recipe, float scale)
+    static LoadedSprites LoadAllSprites(RecipeConfig recipe, string baseDir)
     {
-        var hunterAnims = HunterBuilder.BuildAnimations(recipe, scale);
-        var (aimArmBuffer, aimArmPivot) = HunterBuilder.BuildAimArm(recipe, scale);
+        var items = new List<(string Key, PixelBuffer Buffer)>();
+        var (frameWidth, frameHeight, hunterAnims) = LoadAndCropBodyAnimations(recipe, baseDir, items);
+        LoadArmsAndWeapons(recipe, baseDir, items);
+        var muzzleCount = LoadMuzzleFlash(recipe, baseDir, items);
 
-        var weaponSprites = new Dictionary<WeaponKind, (PixelBuffer Buffer, PivotPoint Pivot, PivotPoint Muzzle)>();
-        foreach (var kind in WeaponCatalog.All)
+        return new LoadedSprites(
+            frameWidth,
+            frameHeight,
+            hunterAnims,
+            muzzleCount,
+            items);
+    }
+
+    static (int FrameWidth, int FrameHeight, Dictionary<string, List<PixelBuffer>> Animations) LoadAndCropBodyAnimations(
+        RecipeConfig recipe,
+        string baseDir,
+        List<(string Key, PixelBuffer Buffer)> items)
+    {
+        var rawBodyFrames = new Dictionary<string, List<PixelBuffer>>();
+        var allBodyBounds = new List<SpriteCropper.PixelBounds>();
+
+        foreach (var (tag, paths) in recipe.Hunter.Animations)
         {
-            weaponSprites[kind] = WeaponBuilder.BuildWeapon(kind, recipe, scale);
+            var list = new List<PixelBuffer>(paths.Count);
+            foreach (var relPath in paths)
+            {
+                var buffer = LoadPng(baseDir, relPath);
+                allBodyBounds.Add(SpriteCropper.FindOpaqueBounds(buffer, relPath));
+                list.Add(buffer);
+            }
+            rawBodyFrames[tag] = list;
         }
 
-        var (muzzleFrames, muzzlePivot) = WeaponBuilder.BuildMuzzleFlash(recipe, scale);
+        var unionBodyBounds = SpriteCropper.Union(allBodyBounds);
+        var hunterAnims = new Dictionary<string, List<PixelBuffer>>();
 
-        var items = new List<(string Key, PixelBuffer Buffer)>();
-        foreach (var (tag, frames) in hunterAnims)
+        foreach (var (tag, frames) in rawBodyFrames)
         {
+            var croppedFrames = new List<PixelBuffer>(frames.Count);
             for (var i = 0; i < frames.Count; i++)
             {
-                items.Add(($"hunter:{tag}:{i}", frames[i]));
+                var cropped = SpriteCropper.Crop(frames[i], unionBodyBounds);
+                croppedFrames.Add(cropped);
+                items.Add(($"hunter:{tag}:{i}", cropped));
             }
-        }
-        items.Add(("hunter:aimArm", aimArmBuffer));
-        foreach (var kind in WeaponCatalog.All)
-        {
-            items.Add(($"weapon:{kind}", weaponSprites[kind].Buffer));
-        }
-        for (var i = 0; i < muzzleFrames.Count; i++)
-        {
-            items.Add(($"muzzle:{i}", muzzleFrames[i]));
+            hunterAnims[tag] = croppedFrames;
         }
 
-        return new RenderedSprites(hunterAnims, aimArmPivot, weaponSprites, muzzleFrames, muzzlePivot, items);
+        return (unionBodyBounds.Width, unionBodyBounds.Height, hunterAnims);
     }
+
+    static void LoadArmsAndWeapons(
+        RecipeConfig recipe,
+        string baseDir,
+        List<(string Key, PixelBuffer Buffer)> items)
+    {
+        items.Add(("hunter:backArm", LoadCroppedPng(baseDir, recipe.Hunter.BackArm.Path)));
+        items.Add(("hunter:frontArm", LoadCroppedPng(baseDir, recipe.Hunter.FrontArm.Path)));
+
+        foreach (var kind in Enum.GetValues<WeaponKind>())
+        {
+            var key = kind.ToString();
+            if (!recipe.Weapons.TryGetValue(key, out var weaponRecipe))
+                throw new InvalidDataException($"Missing weapon recipe for '{key}'.");
+
+            items.Add(($"weapon:{key}", LoadCroppedPng(baseDir, weaponRecipe.Path)));
+        }
+    }
+
+    static int LoadMuzzleFlash(
+        RecipeConfig recipe,
+        string baseDir,
+        List<(string Key, PixelBuffer Buffer)> items)
+    {
+        var muzzleCount = recipe.MuzzleFlash.Frames.Count;
+        if (muzzleCount == 0)
+            throw new InvalidDataException("MuzzleFlash recipe must specify at least one frame.");
+
+        for (var i = 0; i < muzzleCount; i++)
+        {
+            items.Add(($"muzzle:{i}", LoadCroppedPng(baseDir, recipe.MuzzleFlash.Frames[i])));
+        }
+
+        return muzzleCount;
+    }
+
+    static PixelBuffer LoadPng(string baseDir, string relativePath)
+    {
+        var fullPath = Path.GetFullPath(Path.Combine(baseDir, relativePath));
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException($"Missing source sprite PNG: {fullPath}", fullPath);
+
+        return PngCodec.Decode(File.ReadAllBytes(fullPath));
+    }
+
+    static PixelBuffer LoadCroppedPng(string baseDir, string relativePath) =>
+        SpriteCropper.CropToOpaque(LoadPng(baseDir, relativePath), relativePath);
 
     static (PixelBuffer Sheet, Dictionary<string, FrameRect> Placements) PackFrames(
         IReadOnlyList<(string Key, PixelBuffer Buffer)> items)
     {
-        // Simple shelf-packing with 1px padding between sprites
         var maxRowWidth = Math.Max(256, items.Max(x => x.Buffer.Width) + PaddingPx * 2);
         var cursorX = PaddingPx;
         var cursorY = PaddingPx;
@@ -121,12 +187,12 @@ public static class AssetExporter
 
     static SpriteSheetMetadata AssembleMetadata(
         RecipeConfig recipe,
-        float scale,
-        RenderedSprites rendered,
+        float drawScale,
+        LoadedSprites loaded,
         IReadOnlyDictionary<string, FrameRect> placements)
     {
         var animRects = new Dictionary<string, List<FrameRect>>();
-        foreach (var (tag, frames) in rendered.HunterAnims)
+        foreach (var (tag, frames) in loaded.HunterAnims)
         {
             var list = new List<FrameRect>(frames.Count);
             for (var i = 0; i < frames.Count; i++)
@@ -137,40 +203,39 @@ public static class AssetExporter
         }
 
         var weaponMeta = new Dictionary<string, WeaponMetadata>();
-        foreach (var kind in WeaponCatalog.All)
+        foreach (var kind in Enum.GetValues<WeaponKind>())
         {
-            var (_, pivot, muzzle) = rendered.WeaponSprites[kind];
-            weaponMeta[kind.ToString()] = new WeaponMetadata(placements[$"weapon:{kind}"], pivot, muzzle);
+            var key = kind.ToString();
+            var weaponRecipe = recipe.Weapons[key];
+            weaponMeta[key] = new WeaponMetadata(
+                placements[$"weapon:{key}"],
+                weaponRecipe.Pivot,
+                weaponRecipe.MuzzlePoint);
         }
 
-        var muzzleRects = new List<FrameRect>(rendered.MuzzleFrames.Count);
-        for (var i = 0; i < rendered.MuzzleFrames.Count; i++)
+        var muzzleRects = new List<FrameRect>(loaded.MuzzleCount);
+        for (var i = 0; i < loaded.MuzzleCount; i++)
         {
             muzzleRects.Add(placements[$"muzzle:{i}"]);
         }
 
-        var firstIdle = rendered.HunterAnims["idle"][0];
-        var shoulderPivot = new PivotPoint(
-            recipe.Hunter.ShoulderPivotWorld.X / scale,
-            recipe.Hunter.ShoulderPivotWorld.Y / scale);
-
         return new SpriteSheetMetadata(
-            DrawScale: scale,
+            DrawScale: drawScale,
             Hunter: new HunterMetadata(
-                FrameWidth: firstIdle.Width,
-                FrameHeight: firstIdle.Height,
-                ShoulderPivot: shoulderPivot,
+                FrameWidth: loaded.FrameWidth,
+                FrameHeight: loaded.FrameHeight,
+                ShoulderPivot: recipe.Hunter.ShoulderPivot,
                 Animations: animRects,
-                AimArm: new AimArmMetadata(placements["hunter:aimArm"], rendered.AimArmPivot)),
+                BackArm: new ArmMetadata(placements["hunter:backArm"], recipe.Hunter.BackArm.Pivot),
+                FrontArm: new ArmMetadata(placements["hunter:frontArm"], recipe.Hunter.FrontArm.Pivot)),
             Weapons: weaponMeta,
-            MuzzleFlash: new MuzzleFlashMetadata(muzzleRects, rendered.MuzzlePivot));
+            MuzzleFlash: new MuzzleFlashMetadata(muzzleRects, recipe.MuzzleFlash.Pivot));
     }
 
-    sealed record RenderedSprites(
+    sealed record LoadedSprites(
+        int FrameWidth,
+        int FrameHeight,
         Dictionary<string, List<PixelBuffer>> HunterAnims,
-        PivotPoint AimArmPivot,
-        Dictionary<WeaponKind, (PixelBuffer Buffer, PivotPoint Pivot, PivotPoint Muzzle)> WeaponSprites,
-        List<PixelBuffer> MuzzleFrames,
-        PivotPoint MuzzlePivot,
+        int MuzzleCount,
         List<(string Key, PixelBuffer Buffer)> Items);
 }

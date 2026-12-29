@@ -1,68 +1,77 @@
 {
-  "worldUnitsPerPixel": 1,
-  "palette": {
-    "outline": "#090b10",
-    "bandanaHighlight": "#e84545",
-    "bandanaBase": "#c93136",
-    "bandanaShadow": "#992228",
-    "visorDark": "#182436",
-    "visorGlint": "#64e1fa",
-    "skinHighlight": "#f0be90",
-    "skinBase": "#db9e6e",
-    "skinShadow": "#c28658",
-    "vestHighlight": "#6b8252",
-    "vestBase": "#4c5f3a",
-    "vestShadow": "#2d3922",
-    "pantsBase": "#3d4758",
-    "pantsShadow": "#232934",
-    "pantsRear": "#1c212b",
-    "bootBase": "#242934",
-    "bootShadow": "#13161d",
-    "gloveBase": "#242934",
-    "gloveShadow": "#13161d",
-    "weaponHighlight": "#5b677a",
-    "weaponBase": "#242934",
-    "weaponShadow": "#13161d",
-    "opticCyan": "#58e4ff",
-    "railgunMagenta": "#f060d0",
-    "muzzleCore": "#fffbe0",
-    "muzzleFlame": "#ffd43b",
-    "muzzleTip": "#ff8c1a"
-  },
+  "drawScale": 1.7,
   "hunter": {
-    "canvasWidthWorld": 48,
-    "canvasHeightWorld": 84,
-    "headWidthWorld": 20,
-    "headHeightWorld": 20,
-    "torsoWidthWorld": 20,
-    "torsoHeightWorld": 28,
-    "legLengthWorld": 28,
-    "shoulderPivotWorld": { "x": 24, "y": 30 }
+    "shoulderPivot": { "x": 17, "y": 15 },
+    "animations": {
+      "idle": [
+        "SourceAssets/Body/Idle/Idle-Body-01.png",
+        "SourceAssets/Body/Idle/Idle-Body-02.png",
+        "SourceAssets/Body/Idle/Idle-Body-03.png",
+        "SourceAssets/Body/Idle/Idle-Body-04.png",
+        "SourceAssets/Body/Idle/Idle-Body-05.png",
+        "SourceAssets/Body/Idle/Idle-Body-06.png",
+        "SourceAssets/Body/Idle/Idle-Body-07.png",
+        "SourceAssets/Body/Idle/Idle-Body-08.png"
+      ],
+      "run": [
+        "SourceAssets/Body/Run/Run-Body-01.png",
+        "SourceAssets/Body/Run/Run-Body-02.png",
+        "SourceAssets/Body/Run/Run-Body-03.png",
+        "SourceAssets/Body/Run/Run-Body-04.png",
+        "SourceAssets/Body/Run/Run-Body-05.png",
+        "SourceAssets/Body/Run/Run-Body-06.png",
+        "SourceAssets/Body/Run/Run-Body-07.png",
+        "SourceAssets/Body/Run/Run-Body-08.png",
+        "SourceAssets/Body/Run/Run-Body-09.png",
+        "SourceAssets/Body/Run/Run-Body-10.png"
+      ],
+      "jump": [
+        "SourceAssets/Body/Jump/Jump-Body-01.png",
+        "SourceAssets/Body/Jump/Jump-Body-02.png",
+        "SourceAssets/Body/Jump/Jump-Body-03.png",
+        "SourceAssets/Body/Jump/Jump-Body-04.png"
+      ],
+      "fall": [
+        "SourceAssets/Body/Jump/Jump-Body-05.png",
+        "SourceAssets/Body/Jump/Jump-Body-06.png",
+        "SourceAssets/Body/Jump/Jump-Body-07.png"
+      ]
+    },
+    "backArm": {
+      "path": "SourceAssets/Arms/Idle-Rifle-BackHand-01.png",
+      "pivot": { "x": 1, "y": 2 }
+    },
+    "frontArm": {
+      "path": "SourceAssets/Arms/Idle-Rifle-FrontHand-01.png",
+      "pivot": { "x": 5, "y": 2 }
+    }
   },
   "weapons": {
     "PulseRifle": {
-      "widthWorld": 42,
-      "heightWorld": 18,
-      "pivotWorld": { "x": 12, "y": 10 },
-      "muzzlePointWorld": { "x": 40, "y": 9 }
+      "path": "SourceAssets/Weapons/AssaultRifle-AKM.png",
+      "pivot": { "x": 8, "y": 4 },
+      "muzzlePoint": { "x": 31, "y": 2.5 }
     },
     "Shotgun": {
-      "widthWorld": 48,
-      "heightWorld": 18,
-      "pivotWorld": { "x": 12, "y": 10 },
-      "muzzlePointWorld": { "x": 45, "y": 7 }
+      "path": "SourceAssets/Weapons/Shotgun-12GA-870Magnum.png",
+      "pivot": { "x": 8, "y": 2 },
+      "muzzlePoint": { "x": 30, "y": 0.5 }
     },
     "Railgun": {
-      "widthWorld": 54,
-      "heightWorld": 20,
-      "pivotWorld": { "x": 14, "y": 11 },
-      "muzzlePointWorld": { "x": 51, "y": 10 }
+      "path": "SourceAssets/Weapons/SniperRifle-K98.png",
+      "pivot": { "x": 8, "y": 6 },
+      "muzzlePoint": { "x": 31, "y": 4.5 }
     },
     "GrenadeLauncher": {
-      "widthWorld": 40,
-      "heightWorld": 20,
-      "pivotWorld": { "x": 12, "y": 10 },
-      "muzzlePointWorld": { "x": 37, "y": 9 }
+      "path": "SourceAssets/Weapons/LMG-M249.png",
+      "pivot": { "x": 8, "y": 6 },
+      "muzzlePoint": { "x": 31, "y": 4.5 }
     }
+  },
+  "muzzleFlash": {
+    "frames": [
+      "SourceAssets/Weapons/AssaultRifleMuzzelFlash.png"
+    ],
+    "pivot": { "x": 0.5, "y": 3.5 }
   }
 }

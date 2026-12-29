@@ -88,6 +88,61 @@ public class PngCodecTests
         Assert.Throws<InvalidDataException>(() => PngCodec.Decode(png));
     }
 
+    [Fact]
+    public void Decode_SupportsSubUpAverageAndPaethFilters()
+    {
+        var width = 2;
+        var height = 4;
+        var stride = 1 + width * 4;
+        var raw = new byte[height * stride];
+
+        // Row 0: filter 1 (Sub) -> (10,20,30,255), (15,25,35,255)
+        raw[0] = 1;
+        raw[1] = 10; raw[2] = 20; raw[3] = 30; raw[4] = 255;
+        raw[5] = 5; raw[6] = 5; raw[7] = 5; raw[8] = 0;
+
+        // Row 1: filter 2 (Up) -> (12,24,36,255), (17,29,41,255)
+        raw[stride] = 2;
+        raw[stride + 1] = 2; raw[stride + 2] = 4; raw[stride + 3] = 6; raw[stride + 4] = 0;
+        raw[stride + 5] = 2; raw[stride + 6] = 4; raw[stride + 7] = 6; raw[stride + 8] = 0;
+
+        // Row 2: filter 3 (Average) -> (20,30,40,255), (25,35,45,255)
+        raw[2 * stride] = 3;
+        raw[2 * stride + 1] = 14; raw[2 * stride + 2] = 18; raw[2 * stride + 3] = 22; raw[2 * stride + 4] = 128;
+        raw[2 * stride + 5] = 7; raw[2 * stride + 6] = 6; raw[2 * stride + 7] = 5; raw[2 * stride + 8] = 0;
+
+        // Row 3: filter 4 (Paeth) -> (30,40,50,255), (35,45,55,255)
+        raw[3 * stride] = 4;
+        raw[3 * stride + 1] = 10; raw[3 * stride + 2] = 10; raw[3 * stride + 3] = 10; raw[3 * stride + 4] = 0;
+        raw[3 * stride + 5] = 5; raw[3 * stride + 6] = 5; raw[3 * stride + 7] = 5; raw[3 * stride + 8] = 0;
+
+        var ihdr = new byte[13];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(0, 4), width);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4, 4), height);
+        ihdr[8] = 8;
+        ihdr[9] = 6;
+
+        byte[] compressed;
+        using (var ms = new MemoryStream())
+        {
+            using (var zlib = new System.IO.Compression.ZLibStream(ms, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+                zlib.Write(raw);
+            compressed = ms.ToArray();
+        }
+
+        var png = BuildPng([("IHDR", ihdr), ("IDAT", compressed), ("IEND", [])]);
+        var decoded = PngCodec.Decode(png);
+
+        Assert.Equal(new RgbaColor(10, 20, 30, 255), decoded.GetPixel(0, 0));
+        Assert.Equal(new RgbaColor(15, 25, 35, 255), decoded.GetPixel(1, 0));
+        Assert.Equal(new RgbaColor(12, 24, 36, 255), decoded.GetPixel(0, 1));
+        Assert.Equal(new RgbaColor(17, 29, 41, 255), decoded.GetPixel(1, 1));
+        Assert.Equal(new RgbaColor(20, 30, 40, 255), decoded.GetPixel(0, 2));
+        Assert.Equal(new RgbaColor(25, 35, 45, 255), decoded.GetPixel(1, 2));
+        Assert.Equal(new RgbaColor(30, 40, 50, 255), decoded.GetPixel(0, 3));
+        Assert.Equal(new RgbaColor(35, 45, 55, 255), decoded.GetPixel(1, 3));
+    }
+
     static byte[] BuildPng((string Type, byte[] Data)[] chunks)
     {
         using var ms = new MemoryStream();

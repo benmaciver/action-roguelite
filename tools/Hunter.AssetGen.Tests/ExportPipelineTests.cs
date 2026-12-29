@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Hunter.AssetGen.Export;
 using Hunter.AssetGen.Imaging;
-using Hunter.AssetGen.Rasterization;
 using Hunter.AssetGen.Recipes;
 using Hunter.Sim;
 
@@ -17,17 +16,18 @@ public class ExportPipelineTests
     }
 
     [Fact]
-    public void RecipeConfig_LoadsDefaultScalePaletteHunterAndAllWeapons()
+    public void RecipeConfig_LoadsDefaultDrawScaleHunterAndAllWeapons()
     {
         var recipe = RecipeConfig.Load(FindRecipePath());
 
-        Assert.Equal(1f, recipe.WorldUnitsPerPixel);
-        Assert.NotNull(recipe.Palette);
+        Assert.Equal(1.7f, recipe.DrawScale);
         Assert.NotNull(recipe.Hunter);
-        Assert.Equal(48f, recipe.Hunter.CanvasWidthWorld);
-        Assert.Equal(84f, recipe.Hunter.CanvasHeightWorld);
+        Assert.Equal(HunterSpritePose.IdleFrameCount, recipe.Hunter.Animations["idle"].Count);
+        Assert.Equal(HunterSpritePose.RunFrameCount, recipe.Hunter.Animations["run"].Count);
+        Assert.Equal(HunterSpritePose.JumpFrameCount, recipe.Hunter.Animations["jump"].Count);
+        Assert.Equal(HunterSpritePose.FallFrameCount, recipe.Hunter.Animations["fall"].Count);
 
-        foreach (var kind in WeaponCatalog.All)
+        foreach (var kind in Enum.GetValues<WeaponKind>())
         {
             Assert.True(recipe.Weapons.ContainsKey(kind.ToString()), $"Missing weapon recipe for {kind}");
         }
@@ -49,28 +49,30 @@ public class ExportPipelineTests
                 File.ReadAllText(result.JsonPath),
                 SpriteSheetMetadata.JsonOptions)!;
 
-            Assert.Equal(1f, metadata.DrawScale);
-            Assert.Equal(48, metadata.Hunter.FrameWidth);
-            Assert.Equal(84, metadata.Hunter.FrameHeight);
+            Assert.Equal(1.7f, metadata.DrawScale);
+            Assert.Equal(34, metadata.Hunter.FrameWidth);
+            Assert.Equal(54, metadata.Hunter.FrameHeight);
             Assert.True(metadata.Hunter.ShoulderPivot.X > 0 && metadata.Hunter.ShoulderPivot.Y > 0);
 
-            Assert.Equal(2, metadata.Hunter.Animations["idle"].Count);
-            Assert.Equal(6, metadata.Hunter.Animations["run"].Count);
-            Assert.Single(metadata.Hunter.Animations["jump"]);
-            Assert.Single(metadata.Hunter.Animations["fall"]);
+            Assert.Equal(8, metadata.Hunter.Animations["idle"].Count);
+            Assert.Equal(10, metadata.Hunter.Animations["run"].Count);
+            Assert.Equal(4, metadata.Hunter.Animations["jump"].Count);
+            Assert.Equal(3, metadata.Hunter.Animations["fall"].Count);
 
             foreach (var (tag, frames) in metadata.Hunter.Animations)
             {
                 foreach (var frame in frames)
                 {
                     AssertFrameWithinSheetAndNonEmpty(sheet, frame, $"hunter:{tag}");
-                    AssertNoClippedBorder(sheet, frame);
+                    if (tag == "idle")
+                        AssertFeetFlushWithBottom(sheet, frame, $"hunter:{tag}");
                 }
             }
 
-            AssertFrameWithinSheetAndNonEmpty(sheet, metadata.Hunter.AimArm.Frame, "aimArm");
+            AssertFrameWithinSheetAndNonEmpty(sheet, metadata.Hunter.BackArm.Frame, "backArm");
+            AssertFrameWithinSheetAndNonEmpty(sheet, metadata.Hunter.FrontArm.Frame, "frontArm");
 
-            foreach (var kind in WeaponCatalog.All)
+            foreach (var kind in Enum.GetValues<WeaponKind>())
             {
                 var key = kind.ToString();
                 Assert.True(metadata.Weapons.TryGetValue(key, out var weaponMeta), $"Missing weapon metadata for {key}");
@@ -78,11 +80,16 @@ public class ExportPipelineTests
                 Assert.True(weaponMeta.MuzzlePoint.X > weaponMeta.Pivot.X, $"Weapon {key} muzzlePoint should be ahead of pivot.");
             }
 
-            Assert.NotEmpty(metadata.MuzzleFlash.Frames);
-            foreach (var frame in metadata.MuzzleFlash.Frames)
-            {
-                AssertFrameWithinSheetAndNonEmpty(sheet, frame, "muzzleFlash");
-            }
+            Assert.Single(metadata.MuzzleFlash.Frames);
+            AssertFrameWithinSheetAndNonEmpty(sheet, metadata.MuzzleFlash.Frames[0], "muzzleFlash");
+
+            // Verify contract compatibility with HunterSheetMetadata in Hunter.Sim
+            var simMetadata = HunterSheetMetadata.ParseAndValidate(
+                File.ReadAllText(result.JsonPath),
+                sheet.Width,
+                sheet.Height,
+                "hunter-sheet.json");
+            Assert.Equal(metadata.DrawScale, simMetadata.DrawScale);
         }
         finally
         {
@@ -96,14 +103,12 @@ public class ExportPipelineTests
         var outDir = Path.Combine(Path.GetTempPath(), "hunter-assetgen-scale-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var result = AssetExporter.Export(FindRecipePath(), outDir, scaleOverride: 1f);
+            var result = AssetExporter.Export(FindRecipePath(), outDir, scaleOverride: 2.5f);
             var metadata = JsonSerializer.Deserialize<SpriteSheetMetadata>(
                 File.ReadAllText(result.JsonPath),
                 SpriteSheetMetadata.JsonOptions)!;
 
-            Assert.Equal(1f, metadata.DrawScale);
-            Assert.Equal(48, metadata.Hunter.FrameWidth);
-            Assert.Equal(84, metadata.Hunter.FrameHeight);
+            Assert.Equal(2.5f, metadata.DrawScale);
         }
         finally
         {
@@ -114,13 +119,19 @@ public class ExportPipelineTests
     [Fact]
     public void Cli_ExportCommand_AcceptsScaleAndOutFlags()
     {
-        var outDir = Path.Combine(Path.GetTempPath(), "hunter-assetgen-cli-" + Guid.NewGuid().ToString("N"));
+        var outDir = Path.Combine(Path.GetTempPath(), "hunter-assetgen-cli-export-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var exitCode = Program.Run(["export", "--scale", "2", "--out", outDir]);
+            var exitCode = Program.Run(["export", "--scale", "2.5", "--out", outDir]);
             Assert.Equal(0, exitCode);
-            Assert.True(File.Exists(Path.Combine(outDir, "hunter-sheet.png")));
-            Assert.True(File.Exists(Path.Combine(outDir, "hunter-sheet.json")));
+
+            var jsonPath = Path.Combine(outDir, "hunter-sheet.json");
+            Assert.True(File.Exists(jsonPath));
+            var metadata = JsonSerializer.Deserialize<SpriteSheetMetadata>(
+                File.ReadAllText(jsonPath),
+                SpriteSheetMetadata.JsonOptions)!;
+
+            Assert.Equal(2.5f, metadata.DrawScale);
         }
         finally
         {
@@ -128,41 +139,42 @@ public class ExportPipelineTests
         }
     }
 
-    static void AssertFrameWithinSheetAndNonEmpty(PixelBuffer sheet, FrameRect frame, string label)
+    static void AssertFrameWithinSheetAndNonEmpty(Rasterization.PixelBuffer sheet, FrameRect frame, string label)
     {
-        Assert.True(frame.X >= 0 && frame.Y >= 0, $"{label} negative origin");
-        Assert.True(frame.Width > 0 && frame.Height > 0, $"{label} non-positive size");
-        Assert.True(frame.X + frame.Width <= sheet.Width, $"{label} exceeds sheet width");
-        Assert.True(frame.Y + frame.Height <= sheet.Height, $"{label} exceeds sheet height");
+        Assert.True(frame.X >= 0 && frame.Y >= 0, $"{label} origin must be non-negative.");
+        Assert.True(frame.Width > 0 && frame.Height > 0, $"{label} dimensions must be positive.");
+        Assert.True(frame.X + frame.Width <= sheet.Width, $"{label} exceeds sheet width.");
+        Assert.True(frame.Y + frame.Height <= sheet.Height, $"{label} exceeds sheet height.");
 
-        var opaqueCount = 0;
-        for (var y = 0; y < frame.Height; y++)
+        var hasOpaque = false;
+        for (var y = frame.Y; y < frame.Y + frame.Height && !hasOpaque; y++)
         {
-            for (var x = 0; x < frame.Width; x++)
+            for (var x = frame.X; x < frame.X + frame.Width; x++)
             {
-                if (sheet.GetPixel(frame.X + x, frame.Y + y).A > 0)
+                if (sheet.GetPixel(x, y).A > 0)
                 {
-                    opaqueCount++;
+                    hasOpaque = true;
+                    break;
                 }
             }
         }
-        Assert.True(opaqueCount > 0, $"{label} frame has no opaque pixels");
+
+        Assert.True(hasOpaque, $"{label} frame must contain at least one opaque pixel.");
     }
 
-    static void AssertNoClippedBorder(
-        PixelBuffer sheet,
-        FrameRect frame)
+    static void AssertFeetFlushWithBottom(Rasterization.PixelBuffer sheet, FrameRect frame, string label)
     {
-        for (var y = 0; y < frame.Height; y++)
+        var bottomY = frame.Y + frame.Height - 1;
+        var hasBottomPixel = false;
+        for (var x = frame.X; x < frame.X + frame.Width; x++)
         {
-            for (var x = 0; x < frame.Width; x++)
+            if (sheet.GetPixel(x, bottomY).A > 0)
             {
-                // All four borders should remain transparent so exterior outline is never clipped.
-                if (x == 0 || x == frame.Width - 1 || y == 0 || y == frame.Height - 1)
-                {
-                    Assert.Equal(RgbaColor.Transparent, sheet.GetPixel(frame.X + x, frame.Y + y));
-                }
+                hasBottomPixel = true;
+                break;
             }
         }
+
+        Assert.True(hasBottomPixel, $"{label} feet should touch the bottom row of the cropped frame.");
     }
 }

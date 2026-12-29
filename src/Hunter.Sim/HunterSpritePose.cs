@@ -10,9 +10,12 @@ public readonly record struct HunterSpriteSelection(
 public static class HunterSpritePose
 {
     public const float RunSpeedThreshold = 20f;
-    public const int IdleFrameTicks = 20;
-    public const int IdleFrameCount = 2;
-    public const int RunFrameCount = 6;
+    public const int IdleFrameTicks = 10;
+    public const int IdleFrameCount = 8;
+    public const int RunFrameCount = 10;
+    public const int AirFrameTicks = 6;
+    public const int JumpFrameCount = 4;
+    public const int FallFrameCount = 3;
 
     const float TwoPi = MathF.PI * 2f;
 
@@ -25,12 +28,16 @@ public static class HunterSpritePose
         float facing)
     {
         var mirror = facing < 0f;
+        var safeTicks = Math.Max(0L, tickCount);
 
         if (!grounded)
         {
+            var isRising = vy < 0f;
+            var airFrameCount = isRising ? JumpFrameCount : FallFrameCount;
+            var airFrame = (int)((safeTicks / AirFrameTicks) % airFrameCount);
             return new HunterSpriteSelection(
-                vy < 0f ? "jump" : "fall",
-                0,
+                isRising ? "jump" : "fall",
+                airFrame,
                 mirror);
         }
 
@@ -42,7 +49,6 @@ public static class HunterSpritePose
             return new HunterSpriteSelection("run", frameIndex, mirror);
         }
 
-        var safeTicks = Math.Max(0L, tickCount);
         var idleFrame = (int)((safeTicks / IdleFrameTicks) % IdleFrameCount);
         return new HunterSpriteSelection("idle", idleFrame, mirror);
     }

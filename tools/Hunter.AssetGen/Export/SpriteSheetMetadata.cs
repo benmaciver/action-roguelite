@@ -6,14 +6,15 @@ public sealed record FrameRect(int X, int Y, int Width, int Height);
 
 public sealed record PivotPoint(float X, float Y);
 
-public sealed record AimArmMetadata(FrameRect Frame, PivotPoint Pivot);
+public sealed record ArmMetadata(FrameRect Frame, PivotPoint Pivot);
 
 public sealed record HunterMetadata(
     int FrameWidth,
     int FrameHeight,
     PivotPoint ShoulderPivot,
     Dictionary<string, List<FrameRect>> Animations,
-    AimArmMetadata AimArm);
+    ArmMetadata BackArm,
+    ArmMetadata FrontArm);
 
 public sealed record WeaponMetadata(
     FrameRect Frame,

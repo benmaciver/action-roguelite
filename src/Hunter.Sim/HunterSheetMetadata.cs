@@ -8,16 +8,17 @@ public sealed record SpriteFrameRect(int X, int Y, int Width, int Height);
 /// <summary>Local pivot or attachment point in unscaled sprite pixels.</summary>
 public sealed record SpritePivotPoint(float X, float Y);
 
-/// <summary>Sprite sheet frame and shoulder pivot for the aiming arm.</summary>
-public sealed record AimArmAssetMetadata(SpriteFrameRect Frame, SpritePivotPoint Pivot);
+/// <summary>Sprite sheet frame and shoulder pivot for a Hunter arm layer.</summary>
+public sealed record ArmAssetMetadata(SpriteFrameRect Frame, SpritePivotPoint Pivot);
 
-/// <summary>Hunter sprite frame dimensions, shoulder pivot, animations, and aiming arm metadata.</summary>
+/// <summary>Hunter sprite frame dimensions, shoulder pivot, animations, and arm metadata.</summary>
 public sealed record HunterAssetMetadata(
     int FrameWidth,
     int FrameHeight,
     SpritePivotPoint ShoulderPivot,
     Dictionary<string, List<SpriteFrameRect>> Animations,
-    AimArmAssetMetadata AimArm);
+    ArmAssetMetadata BackArm,
+    ArmAssetMetadata FrontArm);
 
 /// <summary>Weapon sprite frame, shoulder pivot, and muzzle attachment point.</summary>
 public sealed record WeaponAssetMetadata(
@@ -51,29 +52,30 @@ public static class HunterSheetMetadata
             ShoulderPivot: new SpritePivotPoint(12f, 15f),
             Animations: new Dictionary<string, List<SpriteFrameRect>>
             {
-                ["idle"] = [new(1, 1, 24, 42), new(26, 1, 24, 42)],
-                ["run"] =
-                [
-                    new(51, 1, 24, 42),
-                    new(76, 1, 24, 42),
-                    new(101, 1, 24, 42),
-                    new(126, 1, 24, 42),
-                    new(151, 1, 24, 42),
-                    new(176, 1, 24, 42)
-                ],
-                ["jump"] = [new(201, 1, 24, 42)],
-                ["fall"] = [new(226, 1, 24, 42)]
+                ["idle"] = Enumerable.Range(0, HunterSpritePose.IdleFrameCount)
+                    .Select(i => new SpriteFrameRect(1 + i * 25, 1, 24, 42))
+                    .ToList(),
+                ["run"] = Enumerable.Range(0, HunterSpritePose.RunFrameCount)
+                    .Select(i => new SpriteFrameRect(1 + i * 25, 44, 24, 42))
+                    .ToList(),
+                ["jump"] = Enumerable.Range(0, HunterSpritePose.JumpFrameCount)
+                    .Select(i => new SpriteFrameRect(1 + i * 25, 87, 24, 42))
+                    .ToList(),
+                ["fall"] = Enumerable.Range(0, HunterSpritePose.FallFrameCount)
+                    .Select(i => new SpriteFrameRect(101 + i * 25, 87, 24, 42))
+                    .ToList()
             },
-            AimArm: new AimArmAssetMetadata(new SpriteFrameRect(1, 44, 10, 6), new SpritePivotPoint(2f, 3f))),
+            BackArm: new ArmAssetMetadata(new SpriteFrameRect(1, 130, 10, 6), new SpritePivotPoint(2f, 3f)),
+            FrontArm: new ArmAssetMetadata(new SpriteFrameRect(12, 130, 12, 6), new SpritePivotPoint(3f, 3f))),
         Weapons: new Dictionary<string, WeaponAssetMetadata>
         {
-            [nameof(WeaponKind.PulseRifle)] = new(new(12, 44, 21, 9), new(6f, 5f), new(20f, 4.5f)),
-            [nameof(WeaponKind.Shotgun)] = new(new(34, 44, 24, 9), new(6f, 5f), new(22.5f, 3.5f)),
-            [nameof(WeaponKind.Railgun)] = new(new(59, 44, 27, 10), new(7f, 5.5f), new(25.5f, 5f)),
-            [nameof(WeaponKind.GrenadeLauncher)] = new(new(87, 44, 20, 10), new(6f, 5f), new(18.5f, 4.5f))
+            [nameof(WeaponKind.PulseRifle)] = new(new(25, 130, 21, 9), new(6f, 5f), new(20f, 4.5f)),
+            [nameof(WeaponKind.Shotgun)] = new(new(47, 130, 24, 9), new(6f, 5f), new(22.5f, 3.5f)),
+            [nameof(WeaponKind.Railgun)] = new(new(72, 130, 27, 10), new(7f, 5.5f), new(25.5f, 5f)),
+            [nameof(WeaponKind.GrenadeLauncher)] = new(new(100, 130, 20, 10), new(6f, 5f), new(18.5f, 4.5f))
         },
         MuzzleFlash: new MuzzleFlashAssetMetadata(
-            Frames: [new(108, 44, 10, 8), new(119, 44, 10, 8)],
+            Frames: [new(121, 130, 10, 8), new(132, 130, 10, 8)],
             Pivot: new SpritePivotPoint(1f, 4f)));
 
     static readonly JsonSerializerOptions JsonOptions = new()
@@ -86,8 +88,8 @@ public static class HunterSheetMetadata
     [
         ("idle", HunterSpritePose.IdleFrameCount),
         ("run", HunterSpritePose.RunFrameCount),
-        ("jump", 1),
-        ("fall", 1)
+        ("jump", HunterSpritePose.JumpFrameCount),
+        ("fall", HunterSpritePose.FallFrameCount)
     ];
 
     public static HunterSpriteSheetMetadata ParseAndValidate(
@@ -129,7 +131,8 @@ public static class HunterSheetMetadata
             throw new InvalidDataException($"Missing hunter shoulderPivot in {sourceName}");
 
         ValidateAnimations(hunter.Animations, sheetWidth, sheetHeight, sourceName);
-        ValidateAimArm(hunter.AimArm, sheetWidth, sheetHeight, sourceName);
+        ValidateArm(hunter.BackArm, "backArm", sheetWidth, sheetHeight, sourceName);
+        ValidateArm(hunter.FrontArm, "frontArm", sheetWidth, sheetHeight, sourceName);
     }
 
     static void ValidateAnimations(
@@ -150,12 +153,12 @@ public static class HunterSheetMetadata
         }
     }
 
-    static void ValidateAimArm(AimArmAssetMetadata? aimArm, int sheetWidth, int sheetHeight, string sourceName)
+    static void ValidateArm(ArmAssetMetadata? arm, string armName, int sheetWidth, int sheetHeight, string sourceName)
     {
-        if (aimArm is null || aimArm.Pivot is null)
-            throw new InvalidDataException($"Missing hunter aimArm metadata in {sourceName}");
+        if (arm is null || arm.Pivot is null)
+            throw new InvalidDataException($"Missing hunter {armName} metadata in {sourceName}");
 
-        ValidateFrame(aimArm.Frame, sheetWidth, sheetHeight, "hunter.aimArm.frame", sourceName);
+        ValidateFrame(arm.Frame, sheetWidth, sheetHeight, $"hunter.{armName}.frame", sourceName);
     }
 
     static void ValidateWeapons(
