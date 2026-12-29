@@ -1,6 +1,7 @@
 using Hunter.Sim;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using Microsoft.Xna.Framework.Input.Touch;
 
 namespace Hunter.Game;
 
@@ -8,11 +9,17 @@ namespace Hunter.Game;
 public sealed class ActionInput
 {
     readonly InputRouter _router = new();
+    readonly VirtualTouchController _touchController = new();
 
     public InputDeviceKind ActiveDevice => _router.ActiveDevice;
     public float RingRadius => _router.RingRadius;
+    public VirtualTouchState TouchState { get; private set; }
 
-    public InputSnapshot Sample(Vector2 hunterWorldCenter, CanvasViewport view, Camera2D camera)
+    public InputSnapshot Sample(
+        Vector2 hunterWorldCenter,
+        CanvasViewport view,
+        Camera2D camera,
+        VirtualTouchLayout? touchLayout = null)
     {
         var keyboard = Keyboard.GetState();
         var mouse = Mouse.GetState();
@@ -56,6 +63,32 @@ public sealed class ActionInput
             raw.PadCycleWeaponHeld = gamepad.Buttons.Y == ButtonState.Pressed;
             raw.PadRightStickX = rightStick.X;
             raw.PadRightStickY = -rightStick.Y;
+        }
+
+        if (OperatingSystem.IsAndroid() && touchLayout.HasValue)
+        {
+            Span<TouchPoint> points = stackalloc TouchPoint[16];
+            var count = 0;
+            foreach (var touch in TouchPanel.GetState())
+            {
+                if (count >= points.Length)
+                    break;
+                if (touch.State is TouchLocationState.Pressed or TouchLocationState.Moved)
+                    points[count++] = new TouchPoint(touch.Id, touch.Position.X, touch.Position.Y);
+            }
+
+            var touchState = _touchController.Update(points[..count], touchLayout.Value);
+            TouchState = touchState;
+            raw.TouchLeftStickX = touchState.LeftStickX;
+            raw.TouchLeftStickY = touchState.LeftStickY;
+            raw.TouchRightStickX = touchState.RightStickX;
+            raw.TouchRightStickY = touchState.RightStickY;
+            raw.TouchJumpHeld = touchState.JumpHeld;
+            raw.TouchCycleWeaponHeld = touchState.CycleWeaponHeld;
+        }
+        else
+        {
+            TouchState = default;
         }
 
         return _router.Update(raw);
