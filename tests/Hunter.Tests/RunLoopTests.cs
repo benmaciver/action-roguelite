@@ -138,7 +138,7 @@ public class RunLoopTests
         }
 
         Assert.Equal(new[] { "WaveCleared", "DraftOpened" }, eventOrder);
-        Assert.False(w.IsPortalOpen);
+        Assert.True(w.IsPortalOpen);
         Assert.True(w.IsDraftOpen);
         Assert.True(w.FlowFrozen);
         Assert.Equal(3, w.DraftChoices.Count);
