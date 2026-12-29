@@ -5,9 +5,9 @@ namespace Hunter.Tests;
 
 public class UpgradeDraftTests
 {
-    static void ClearActiveWave(SimulationWorld w)
+    static void ClearWaveOnly(SimulationWorld w)
     {
-        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        for (var tick = 0; tick < 3600 && !w.IsWaveCleared; tick++)
         {
             var input = Idle;
             if (w.Enemies.Count > 0)
@@ -33,8 +33,27 @@ public class UpgradeDraftTests
         }
     }
 
+    static void WalkToPortalToOpenDraft(SimulationWorld w)
+    {
+        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        {
+            w.Tick(new InputSnapshot
+            {
+                MoveX = w.Hunter.X < w.PortalPosition.X ? 1 : -1,
+                JumpHeld = tick % 16 < 8,
+            });
+        }
+    }
+
+    static void ClearActiveWave(SimulationWorld w)
+    {
+        ClearWaveOnly(w);
+        if (w.IsPortalOpen)
+            WalkToPortalToOpenDraft(w);
+    }
+
     [Fact]
-    public void Wave_clear_opens_paused_draft_with_three_distinct_choices_and_frozen_flow()
+    public void Portal_enter_opens_paused_draft_with_three_distinct_choices_and_frozen_flow()
     {
         var room = RoomGenerator.Generate(seed: 202);
         var w = new SimulationWorld(room.Map, room.Spawn, seed: 202, portal: room.Portal);
@@ -42,9 +61,17 @@ public class UpgradeDraftTests
         w.DraftOpened += choices => openedChoices = choices;
 
         w.StartWave();
-        ClearActiveWave(w);
+        ClearWaveOnly(w);
 
         Assert.True(w.IsWaveCleared);
+        Assert.True(w.IsPortalOpen);
+        Assert.False(w.IsDraftOpen);
+        Assert.True(w.FlowFrozen);
+        Assert.Null(openedChoices);
+
+        WalkToPortalToOpenDraft(w);
+
+        Assert.False(w.IsPortalOpen);
         Assert.True(w.IsDraftOpen);
         Assert.True(w.FlowFrozen);
         Assert.NotNull(openedChoices);
@@ -79,41 +106,41 @@ public class UpgradeDraftTests
     }
 
     [Fact]
-    public void Portal_opens_after_draft_freezes_flow_during_transition_and_loads_next_wave_room()
+    public void Portal_opens_on_wave_clear_freezes_flow_until_draft_resolved_and_loads_next_wave_room()
     {
         var room1 = RoomGenerator.Generate(seed: 202);
         var w = new SimulationWorld(room1.Map, room1.Spawn, seed: 202, portal: room1.Portal);
         Assert.False(w.IsPortalOpen);
 
         w.StartWave();
-        ClearActiveWave(w);
-
-        Assert.False(w.IsPortalOpen);
-        var chosen = w.DraftChoices[0];
-        w.SelectDraftChoice(0);
+        ClearWaveOnly(w);
 
         Assert.True(w.IsPortalOpen);
+        Assert.False(w.IsDraftOpen);
         Assert.Equal(room1.Portal, w.PortalPosition);
         Assert.True(w.PortalPosition.X > room1.Map.Width * Tuning.TileSize * 0.9f);
         Assert.True(w.FlowFrozen);
 
-        var flowAfterDraft = w.Hunter.Flow;
+        var flowAfterWaveClear = w.Hunter.Flow;
         w.Run(30, Idle);
-        Assert.Equal(flowAfterDraft, w.Hunter.Flow);
+        Assert.Equal(flowAfterWaveClear, w.Hunter.Flow);
 
         var transitionedWave = 0;
         w.RoomTransitioned += wave => transitionedWave = wave;
 
         // Walk/jump right to reach the portal at the right end of the room
-        for (var tick = 0; tick < 3600 && w.IsPortalOpen; tick++)
-        {
-            w.Tick(new InputSnapshot
-            {
-                MoveX = w.Hunter.X < w.PortalPosition.X ? 1 : -1,
-                JumpHeld = tick % 16 < 8,
-            });
-        }
+        WalkToPortalToOpenDraft(w);
 
+        Assert.False(w.IsPortalOpen);
+        Assert.True(w.IsDraftOpen);
+        Assert.True(w.FlowFrozen);
+        Assert.Equal(0, transitionedWave);
+        Assert.Same(room1.Map, w.Map);
+
+        var chosen = w.DraftChoices[0];
+        w.SelectDraftChoice(0);
+
+        Assert.False(w.IsDraftOpen);
         Assert.False(w.IsPortalOpen);
         Assert.False(w.FlowFrozen);
         Assert.False(w.Hunter.Grounded);
@@ -204,13 +231,12 @@ public class UpgradeDraftTests
         }
 
         Assert.True(w.IsDraftOpen);
+        Assert.False(w.IsPortalOpen);
         Assert.Equal(hunterWallX, w.Hunter.X, 0.001);
         Assert.Equal(floorY, w.Hunter.Y, 0.001);
 
         w.SelectDraftChoice(0);
-        Assert.True(w.IsPortalOpen);
-
-        w.Tick(new InputSnapshot { Fire = true, AimY = -1 });
+        Assert.False(w.IsDraftOpen);
         Assert.False(w.IsPortalOpen);
         Assert.False(w.Hunter.Grounded);
         Assert.Empty(w.Projectiles.Where(p => p.Active));
@@ -393,7 +419,7 @@ public class UpgradeDraftTests
         var w = new SimulationWorld(map, spawn, seed: 7, portal: portal);
         w.StartWave();
 
-        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        for (var tick = 0; tick < 3600 && !w.IsWaveCleared; tick++)
         {
             var input = Left;
             if (w.Enemies.Count > 0)
@@ -416,9 +442,8 @@ public class UpgradeDraftTests
             w.Tick(input);
         }
 
-        Assert.True(w.IsDraftOpen);
-        w.SelectDraftChoice(0);
         Assert.True(w.IsPortalOpen);
+        Assert.False(w.IsDraftOpen);
 
         w.UnlockWeapon(WeaponKind.GrenadeLauncher);
         w.Run(Tuning.AssaultRifleFireInterval, Idle);
@@ -436,6 +461,8 @@ public class UpgradeDraftTests
         }
 
         Assert.False(w.IsPortalOpen);
+        Assert.True(w.IsDraftOpen);
+        w.SelectDraftChoice(0);
         Assert.Equal(2, w.WaveNumber);
         Assert.Empty(w.BlastEffects);
     }

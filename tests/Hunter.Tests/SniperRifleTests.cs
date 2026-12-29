@@ -30,7 +30,7 @@ public class SniperRifleTests
     {
         for (var k = 0; k < 4; k++)
             w.ApplyModifier(ModifierKind.ShieldCapacity);
-        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        for (var tick = 0; tick < 3600 && !w.IsWaveCleared; tick++)
         {
             var input = Idle;
             if (w.Enemies.Count > 0)
@@ -52,6 +52,15 @@ public class SniperRifleTests
                 }
             }
             w.Tick(input);
+        }
+        if (!w.IsPortalOpen) return;
+        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        {
+            w.Tick(new InputSnapshot
+            {
+                MoveX = w.Hunter.X < w.PortalPosition.X ? 1 : -1,
+                JumpHeld = tick % 30 < 18,
+            });
         }
     }
 

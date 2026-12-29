@@ -75,23 +75,24 @@ public class RunLoopTests
     }
 
     [Fact]
-    public void WaveCleared_fires_before_draft_opens()
+    public void WaveCleared_opens_portal_and_entering_portal_opens_draft_before_room_loads()
     {
         var room = RoomGenerator.Generate(seed: 202);
-        var w = new SimulationWorld(room.Map, room.Spawn, seed: 202);
+        var w = new SimulationWorld(room.Map, room.Spawn, seed: 202, portal: room.Portal);
         var eventOrder = new List<string>();
+        bool? portalOpenDuringWaveCleared = null;
         bool? draftOpenDuringWaveCleared = null;
         bool? flowFrozenDuringWaveCleared = null;
-        int? draftChoicesDuringWaveCleared = null;
 
         w.WaveCleared += _ =>
         {
             eventOrder.Add("WaveCleared");
+            portalOpenDuringWaveCleared = w.IsPortalOpen;
             draftOpenDuringWaveCleared = w.IsDraftOpen;
             flowFrozenDuringWaveCleared = w.FlowFrozen;
-            draftChoicesDuringWaveCleared = w.DraftChoices.Count;
         };
         w.DraftOpened += _ => eventOrder.Add("DraftOpened");
+        w.RoomTransitioned += _ => eventOrder.Add("RoomTransitioned");
 
         w.StartWave();
         for (var tick = 0; tick < 3600 && w.WavesCleared == 0; tick++)
@@ -118,12 +119,39 @@ public class RunLoopTests
             w.Tick(input);
         }
 
-        Assert.Equal(new[] { "WaveCleared", "DraftOpened" }, eventOrder);
+        Assert.Equal(new[] { "WaveCleared" }, eventOrder);
+        Assert.True(portalOpenDuringWaveCleared);
         Assert.False(draftOpenDuringWaveCleared);
-        Assert.False(flowFrozenDuringWaveCleared);
-        Assert.Equal(0, draftChoicesDuringWaveCleared);
+        Assert.True(flowFrozenDuringWaveCleared);
+        Assert.True(w.IsPortalOpen);
+        Assert.False(w.IsDraftOpen);
+        Assert.True(w.FlowFrozen);
+        Assert.Empty(w.DraftChoices);
+
+        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        {
+            w.Tick(new InputSnapshot
+            {
+                MoveX = w.Hunter.X < w.PortalPosition.X ? 1 : -1,
+                JumpHeld = tick % 16 < 8,
+            });
+        }
+
+        Assert.Equal(new[] { "WaveCleared", "DraftOpened" }, eventOrder);
+        Assert.False(w.IsPortalOpen);
         Assert.True(w.IsDraftOpen);
         Assert.True(w.FlowFrozen);
         Assert.Equal(3, w.DraftChoices.Count);
+        Assert.Same(room.Map, w.Map);
+        Assert.Equal(1, w.WaveNumber);
+
+        w.SelectDraftChoice(0);
+
+        Assert.Equal(new[] { "WaveCleared", "DraftOpened", "RoomTransitioned" }, eventOrder);
+        Assert.False(w.IsDraftOpen);
+        Assert.False(w.IsPortalOpen);
+        Assert.False(w.FlowFrozen);
+        Assert.NotSame(room.Map, w.Map);
+        Assert.Equal(2, w.WaveNumber);
     }
 }

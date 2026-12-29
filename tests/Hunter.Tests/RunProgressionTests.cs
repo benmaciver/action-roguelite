@@ -224,43 +224,50 @@ public class RunProgressionTests
 
         var chosen = waveChoices[0];
         var expectedWeapon = ModifierCatalog.TryGetUnlockWeapon(chosen, out var w) ? (WeaponKind?)w : null;
-        var unlocked = progression.SelectDraftChoice(hunter, 0);
-        Assert.Equal(expectedWeapon, unlocked);
+        var result = progression.SelectDraftChoice(hunter, 0);
+        Assert.Equal(expectedWeapon, result.UnlockedWeapon);
+        Assert.NotNull(result.NextRoom);
         Assert.Equal(1, progression.GetModifierStacks(chosen));
         Assert.False(progression.IsDraftOpen);
         Assert.Empty(progression.DraftChoices);
-        Assert.True(progression.IsPortalOpen);
+        Assert.False(progression.IsPortalOpen);
+        Assert.False(progression.FlowFrozen);
     }
 
     [Fact]
-    public void TryEnterPortal_generates_room_only_when_open_and_hunter_inside()
+    public void TryEnterPortal_opens_draft_only_when_open_and_hunter_inside_and_SelectDraftChoice_loads_room()
     {
         var progression = new RunProgression(seed: 12, DefaultSpawn, DefaultPortal);
         var hunter = NewHunter(x: DefaultPortal.X, y: DefaultPortal.Y);
         var unlockedFlags = UnlockedFlags(WeaponKind.AssaultRifle);
 
-        Assert.Null(progression.TryEnterPortal(hunter));
+        Assert.False(progression.TryEnterPortal(hunter, unlockedFlags));
 
         progression.RecordWaveCleared(hunter);
-        progression.OpenDraft(unlockedFlags);
-        progression.SelectDraftChoice(hunter, 0);
+        progression.OpenPortal();
         Assert.True(progression.IsPortalOpen);
         Assert.True(progression.FlowFrozen);
 
         hunter.X = DefaultPortal.X + Tuning.PortalRadius + Tuning.HunterWidth;
-        Assert.Null(progression.TryEnterPortal(hunter));
+        Assert.False(progression.TryEnterPortal(hunter, unlockedFlags));
 
         hunter.X = DefaultPortal.X;
         hunter.Y = DefaultPortal.Y;
+        Assert.True(progression.TryEnterPortal(hunter, unlockedFlags));
+        Assert.False(progression.IsPortalOpen);
+        Assert.True(progression.IsDraftOpen);
+        Assert.True(progression.FlowFrozen);
+        Assert.Equal(3, progression.DraftChoices.Count);
+
         hunter.VX = 200f;
         hunter.VY = -50f;
         hunter.Grounded = true;
 
-        var room = progression.TryEnterPortal(hunter);
-        Assert.NotNull(room);
-        Assert.False(progression.IsPortalOpen);
+        var result = progression.SelectDraftChoice(hunter, 0);
+        var room = result.NextRoom;
+        Assert.False(progression.IsDraftOpen);
         Assert.False(progression.FlowFrozen);
-        Assert.Equal(room!.Portal, progression.PortalPosition);
+        Assert.Equal(room.Portal, progression.PortalPosition);
         Assert.Equal(room.Spawn.X, hunter.X);
         Assert.Equal(room.Spawn.Y, hunter.Y);
         Assert.Equal(0f, hunter.VX);
@@ -297,16 +304,16 @@ public class RunProgressionTests
             HunterState hunter,
             IReadOnlyList<bool> unlockedFlags)
         {
-            var choices = progression.OpenDraft(unlockedFlags);
-            var nonRepairIndex = choices
+            progression.OpenPortal();
+            hunter.X = progression.PortalPosition.X;
+            hunter.Y = progression.PortalPosition.Y;
+            Assert.True(progression.TryEnterPortal(hunter, unlockedFlags));
+
+            var nonRepairIndex = progression.DraftChoices
                 .Select((choice, index) => (choice, index))
                 .First(entry => entry.choice != ModifierKind.HealthRestoreOnWaveClear)
                 .index;
             progression.SelectDraftChoice(hunter, nonRepairIndex);
-
-            hunter.X = progression.PortalPosition.X;
-            hunter.Y = progression.PortalPosition.Y;
-            Assert.NotNull(progression.TryEnterPortal(hunter));
         }
     }
 }

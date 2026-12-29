@@ -13,11 +13,11 @@ A continuous 0%–100% momentum meter filled by movement speed, wall-kicks, and 
 _Avoid_: Combo, momentum stack, overdrive, charge
 
 **Wave**:
-A discrete set of enemies spawned during a **Run** whose defeat triggers an **Upgrade Draft**.
+A discrete set of enemies spawned during a **Run** whose defeat opens the **Portal**.
 _Avoid_: Stage, round, encounter
 
 **Upgrade Draft**:
-A paused 3-choice upgrade selection presented immediately after clearing a **Wave**.
+A paused 3-choice upgrade selection presented upon entering the **Portal** before the next room loads.
 _Avoid_: Shop, terminal, drop menu
 
 **Shield**:
@@ -61,7 +61,7 @@ An equippable firearm (`Assault Rifle`, `Shotgun`, `Sniper Rifle`, or `Grenade L
 _Avoid_: Gun, tool, slot
 
 **Portal**:
-The exit that opens after a **Wave** is cleared and the **Upgrade Draft** is resolved, leading to the next room.
+The exit that opens after a **Wave** is cleared; entering it triggers an **Upgrade Draft** before leading to the next room.
 _Avoid_: Door, exit gate, teleporter
 
 **Difficulty**:

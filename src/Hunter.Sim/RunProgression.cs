@@ -6,6 +6,9 @@ public readonly record struct DamageResult(bool Hit, bool RunEnded);
 /// <summary>Result of updating Hunter vitals for one tick.</summary>
 public readonly record struct VitalsUpdateResult(bool Hit, bool RunEnded, bool RespawnedFromPit);
 
+/// <summary>Result of resolving an Upgrade Draft choice: any unlocked weapon and the next room to load.</summary>
+public readonly record struct DraftSelectionResult(WeaponKind? UnlockedWeapon, GeneratedRoom NextRoom);
+
 /// <summary>
 /// Owns Run progression state: Health, Shield, Flow, invulnerability, pit safety/respawn,
 /// Modifier stacks, Upgrade Draft generation/selection, Wave clear tracking, and Portal transitions.
@@ -86,8 +89,8 @@ public sealed class RunProgression
         return ModifierCatalog.TryGetUnlockWeapon(kind, out var weapon) ? weapon : null;
     }
 
-    /// <summary>Selects one of the 3 offered Upgrade Draft choices, closes the draft, opens the portal, and returns any unlocked weapon.</summary>
-    public WeaponKind? SelectDraftChoice(HunterState hunter, int index)
+    /// <summary>Selects one of the 3 offered Upgrade Draft choices, closes the draft, unfreezes Flow, and generates the next room.</summary>
+    public DraftSelectionResult SelectDraftChoice(HunterState hunter, int index)
     {
         if (!IsDraftOpen)
             throw new InvalidOperationException("Upgrade Draft is not open.");
@@ -98,8 +101,16 @@ public sealed class RunProgression
         var unlocked = ApplyModifier(hunter, chosen);
         _draftChoices.Clear();
         IsDraftOpen = false;
-        IsPortalOpen = true;
-        return unlocked;
+        FlowFrozen = false;
+
+        var nextRoom = RoomGenerator.Generate(_rng.Next());
+        PortalPosition = nextRoom.Portal;
+        hunter.X = hunter.PrevX = nextRoom.Spawn.X;
+        hunter.Y = hunter.PrevY = nextRoom.Spawn.Y;
+        hunter.VX = hunter.VY = 0f;
+        hunter.Grounded = false;
+        _safe = nextRoom.Spawn;
+        return new DraftSelectionResult(unlocked, nextRoom);
     }
 
     /// <summary>Updates invulnerability, Shield recharge, safe ground tracking, and pit respawn.</summary>
@@ -159,6 +170,13 @@ public sealed class RunProgression
             hunter.Health = Math.Min(MaxHealth, hunter.Health + healStacks * Tuning.HealthRestorePerStack);
     }
 
+    /// <summary>Opens the exit portal at <see cref="PortalPosition"/> and freezes Flow for the room transition.</summary>
+    public void OpenPortal()
+    {
+        IsPortalOpen = true;
+        FlowFrozen = true;
+    }
+
     /// <summary>Opens a filtered 3-choice Upgrade Draft and freezes Flow.</summary>
     public IReadOnlyList<ModifierKind> OpenDraft(IReadOnlyList<bool> unlockedWeapons)
     {
@@ -176,23 +194,15 @@ public sealed class RunProgression
         return _draftChoices;
     }
 
-    /// <summary>If the exit portal is open and the hunter is inside it, generates the next room and resets portal/flow/hunter state.</summary>
-    public GeneratedRoom? TryEnterPortal(HunterState hunter)
+    /// <summary>If the exit portal is open and the hunter is inside it, closes the portal and opens an Upgrade Draft.</summary>
+    public bool TryEnterPortal(HunterState hunter, IReadOnlyList<bool> unlockedWeapons)
     {
         if (!IsPortalOpen || !IsHunterInPortal(hunter))
-            return null;
+            return false;
 
-        var nextRoom = RoomGenerator.Generate(_rng.Next());
-        PortalPosition = nextRoom.Portal;
         IsPortalOpen = false;
-        FlowFrozen = false;
-
-        hunter.X = hunter.PrevX = nextRoom.Spawn.X;
-        hunter.Y = hunter.PrevY = nextRoom.Spawn.Y;
-        hunter.VX = hunter.VY = 0f;
-        hunter.Grounded = false;
-        _safe = nextRoom.Spawn;
-        return nextRoom;
+        OpenDraft(unlockedWeapons);
+        return true;
     }
 
     VitalsUpdateResult UpdateSafeGroundOrPitRespawn(HunterState hunter, TileMap map)

@@ -79,9 +79,9 @@ public sealed class SimulationWorld
     public event Action<float, float, float, float>? EnemyKilled;
     /// <summary>Raised when all enemies in the active wave are defeated.</summary>
     public event Action<int>? WaveCleared;
-    /// <summary>Raised when an Upgrade Draft opens with 3 distinct modifier choices.</summary>
+    /// <summary>Raised when an Upgrade Draft opens upon entering the exit portal with 3 distinct modifier choices.</summary>
     public event Action<IReadOnlyList<ModifierKind>>? DraftOpened;
-    /// <summary>Raised when the hunter enters the exit portal and loads the next Wave room.</summary>
+    /// <summary>Raised when an Upgrade Draft choice is selected and the next Wave room loads.</summary>
     public event Action<int>? RoomTransitioned;
     /// <summary>Raised when the hunter fires: (pitch in [-1, 1], volume in [0, 1]), scaling with Flow.</summary>
     public event Action<float, float>? ShotFired;
@@ -145,11 +145,13 @@ public sealed class SimulationWorld
             UnlockWeapon(weapon);
     }
 
-    /// <summary>Selects one of the 3 offered Upgrade Draft choices and closes the draft.</summary>
+    /// <summary>Selects one of the 3 offered Upgrade Draft choices, closes the draft, and transitions to the next Wave room.</summary>
     public void SelectDraftChoice(int index)
     {
-        if (_progression.SelectDraftChoice(Hunter, index) is { } weapon)
+        var result = _progression.SelectDraftChoice(Hunter, index);
+        if (result.UnlockedWeapon is { } weapon)
             UnlockWeapon(weapon);
+        TransitionToRoom(result.NextRoom);
     }
 
     /// <summary>Starts a wave (or the next wave when <paramref name="waveNumber"/> is omitted).</summary>
@@ -237,13 +239,12 @@ public sealed class SimulationWorld
         if (!IsRunOver && _waveDirector.Update(Hunter.X, Hunter.Y, _enemies.Items.Count, _enemies.SpawnByKind))
         {
             _progression.RecordWaveCleared(Hunter);
+            _progression.OpenPortal();
             WaveCleared?.Invoke(_waveDirector.WaveNumber);
-            var choices = _progression.OpenDraft(_weapons.UnlockedWeapons);
-            DraftOpened?.Invoke(choices);
         }
 
-        if (_progression.TryEnterPortal(Hunter) is { } nextRoom)
-            TransitionToRoom(nextRoom);
+        if (_progression.TryEnterPortal(Hunter, _weapons.UnlockedWeapons))
+            DraftOpened?.Invoke(_progression.DraftChoices);
     }
 
     void TransitionToRoom(GeneratedRoom nextRoom)

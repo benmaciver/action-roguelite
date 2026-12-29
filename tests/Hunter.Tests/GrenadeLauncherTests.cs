@@ -10,7 +10,7 @@ public class GrenadeLauncherTests
         for (var i = 0; i < 10; i++)
             w.ApplyModifier(ModifierKind.ShieldCapacity);
 
-        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        for (var tick = 0; tick < 3600 && !w.IsWaveCleared; tick++)
         {
             var input = Idle;
             if (w.Enemies.Count > 0)
@@ -32,6 +32,14 @@ public class GrenadeLauncherTests
                 }
             }
             w.Tick(input);
+        }
+        for (var tick = 0; tick < 3600 && !w.IsDraftOpen; tick++)
+        {
+            w.Tick(new InputSnapshot
+            {
+                MoveX = w.Hunter.X < w.PortalPosition.X ? 1 : -1,
+                JumpHeld = tick % 16 < 8,
+            });
         }
     }
 
