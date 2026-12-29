@@ -21,7 +21,3 @@ fi
 dotnet build -warnaserror
 dotnet format --verify-no-changes
 dotnet test tests/Hunter.Tests --blame-hang-timeout 15s /nr:false
-
-if [ -n "$GIT_DIR" ] && [ -f ".agents/hooks/stop-check.py" ]; then
-  python3 .agents/hooks/stop-check.py --record-pass || true
-fi
