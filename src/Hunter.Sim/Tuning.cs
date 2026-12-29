@@ -88,6 +88,7 @@ public static class Tuning
     public const float DronePreferredRange = 260;
     public const float DroneContactDamage = 10;
     public const int DroneFireInterval = 90;
+    public const int DroneRepathInterval = 15;
     public const float DroneFireRange = 720;
     public const float DroneShotDamage = 30;
 
