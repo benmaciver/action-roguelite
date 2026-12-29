@@ -306,4 +306,188 @@ public sealed class OverlayControllerTests
         Assert.Equal("  CONFIRM", confirmView.NewRunConfirm.ConfirmText);
         Assert.Contains("[LEFT/RIGHT] CHOOSE", confirmView.HintText);
     }
+
+    [Fact]
+    public void Settings_hides_display_and_vsync_rows_when_display_settings_not_supported()
+    {
+        var controller = new OverlayController(supportsDisplaySettings: false);
+        var settings = new GameSettings
+        {
+            MasterVolume = 0.80f,
+            SfxVolume = 0.60f,
+            MusicVolume = 0.40f,
+            MusicEnabled = true,
+            WindowMode = WindowMode.Windowed,
+            VSync = true,
+            Difficulty = Difficulty.Normal,
+        };
+        var toggle = new OverlayRawInput(ToggleSettings: true, false, false, false, false, false, false, false, false);
+        var up = new OverlayRawInput(false, Up: true, false, false, false, false, false, false, false);
+        var activate = new OverlayRawInput(false, false, false, false, false, Activate: true, false, false, false);
+
+        controller.Update(toggle, settings, false, 0, false);
+        var view = controller.GetSettingsView(settings);
+
+        Assert.Equal(6, view.Rows.Count);
+        Assert.DoesNotContain(view.Rows, r => r.Text.Contains("DISPLAY"));
+        Assert.DoesNotContain(view.Rows, r => r.Text.Contains("VSYNC"));
+        Assert.Equal("  DIFFICULTY:    NORMAL", view.Rows[4].Text);
+        Assert.Equal("  START NEW RUN", view.Rows[5].Text);
+
+        // Moving Up from row 0 wraps to StartNewRun (index 5), and Up again lands on Difficulty (index 4).
+        controller.Update(up, settings, false, 0, false);
+        Assert.Equal(5, controller.SettingsIndex);
+        controller.Update(default, settings, false, 0, false);
+        controller.Update(up, settings, false, 0, false);
+        Assert.Equal(4, controller.SettingsIndex);
+
+        var res = controller.Update(activate, settings, false, 0, false);
+        Assert.Equal(Difficulty.Hard, settings.Difficulty);
+        Assert.False(res.ApplyDisplay);
+        Assert.True(res.SaveSettings);
+    }
+
+    [Fact]
+    public void Touch_tap_and_drag_edits_sliders_toggles_new_run_confirm_and_closes_settings()
+    {
+        var controller = new OverlayController(supportsDisplaySettings: false);
+        var settings = new GameSettings
+        {
+            MasterVolume = 0.5f,
+            MusicEnabled = true,
+            Difficulty = Difficulty.Normal,
+        };
+        var toggle = new OverlayRawInput(ToggleSettings: true, false, false, false, false, false, false, false, false);
+        controller.Update(toggle, settings, false, 0, false);
+
+        // Tap 75% along MasterVolume slider (row 0).
+        var masterSlider = OverlayLayout.SettingsSliderRect(0);
+        var tapSlider = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: masterSlider.X + masterSlider.Width * 0.75f,
+            TouchCanvasY: masterSlider.Y + masterSlider.Height * 0.5f);
+        var sliderRes = controller.Update(tapSlider, settings, false, 0, false);
+        Assert.Equal(0, controller.SettingsIndex);
+        Assert.Equal(0.75f, settings.MasterVolume, 2);
+        Assert.True(sliderRes.ApplyAudio);
+        Assert.True(sliderRes.SaveSettings);
+
+        // Dragging horizontally updates the captured slider even if Y drifts slightly.
+        var dragSlider = tapSlider with
+        {
+            TouchCanvasX = masterSlider.X + masterSlider.Width * 0.25f,
+            TouchCanvasY = masterSlider.Y + masterSlider.Height + 12f,
+        };
+        var dragRes = controller.Update(dragSlider, settings, false, 0, false);
+        Assert.Equal(0.25f, settings.MasterVolume, 2);
+        Assert.True(dragRes.ApplyAudio);
+
+        // Release touch.
+        controller.Update(default, settings, false, 0, false);
+
+        // Tap MusicEnabled row (row 3 on mobile) -> toggles OFF.
+        var musicRow = OverlayLayout.SettingsRowRect(3);
+        var tapMusic = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: musicRow.X + 40f,
+            TouchCanvasY: musicRow.Y + musicRow.Height * 0.5f);
+        var musicRes = controller.Update(tapMusic, settings, false, 0, false);
+        Assert.Equal(3, controller.SettingsIndex);
+        Assert.False(settings.MusicEnabled);
+        Assert.True(musicRes.ApplyAudio);
+        Assert.True(musicRes.SaveSettings);
+
+        controller.Update(default, settings, false, 0, false);
+
+        // Tap Difficulty row (row 4 on mobile) -> cycles to Hard.
+        var diffRow = OverlayLayout.SettingsRowRect(4);
+        var tapDiff = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: diffRow.X + 40f,
+            TouchCanvasY: diffRow.Y + diffRow.Height * 0.5f);
+        controller.Update(tapDiff, settings, false, 0, false);
+        Assert.Equal(Difficulty.Hard, settings.Difficulty);
+
+        controller.Update(default, settings, false, 0, false);
+
+        // Tap Start New Run row (row 5 on mobile) -> opens confirmation.
+        var newRunRow = OverlayLayout.SettingsRowRect(5);
+        var tapNewRun = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: newRunRow.X + 40f,
+            TouchCanvasY: newRunRow.Y + newRunRow.Height * 0.5f);
+        controller.Update(tapNewRun, settings, false, 0, false);
+        Assert.True(controller.IsNewRunConfirmOpen);
+
+        controller.Update(default, settings, false, 0, false);
+
+        // Tap Cancel -> closes confirmation, keeps Settings open.
+        var cancelRect = OverlayLayout.NewRunCancelRect;
+        var tapCancel = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: cancelRect.X + cancelRect.Width * 0.5f,
+            TouchCanvasY: cancelRect.Y + cancelRect.Height * 0.5f);
+        var cancelRes = controller.Update(tapCancel, settings, false, 0, false);
+        Assert.False(controller.IsNewRunConfirmOpen);
+        Assert.True(controller.IsSettingsOpen);
+        Assert.False(cancelRes.StartNewRun);
+
+        controller.Update(default, settings, false, 0, false);
+
+        // Re-open Start New Run and tap Confirm -> emits StartNewRun.
+        controller.Update(tapNewRun, settings, false, 0, false);
+        controller.Update(default, settings, false, 0, false);
+        var confirmRect = OverlayLayout.NewRunConfirmRect;
+        var tapConfirm = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: confirmRect.X + confirmRect.Width * 0.5f,
+            TouchCanvasY: confirmRect.Y + confirmRect.Height * 0.5f);
+        var confirmRes = controller.Update(tapConfirm, settings, false, 0, false);
+        Assert.False(controller.IsNewRunConfirmOpen);
+        Assert.True(confirmRes.StartNewRun);
+
+        controller.Update(default, settings, false, 0, false);
+
+        // Tap Close -> closes Settings.
+        var closeRect = OverlayLayout.SettingsCloseRect;
+        var tapClose = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: closeRect.X + closeRect.Width * 0.5f,
+            TouchCanvasY: closeRect.Y + closeRect.Height * 0.5f);
+        var closeRes = controller.Update(tapClose, settings, false, 0, false);
+        Assert.False(controller.IsSettingsOpen);
+        Assert.Equal(ActiveOverlay.None, closeRes.ActiveOverlay);
+    }
+
+    [Fact]
+    public void Run_over_touch_taps_restart_and_settings_buttons()
+    {
+        var controller = new OverlayController(supportsDisplaySettings: false);
+        var settings = new GameSettings();
+
+        var restartRect = OverlayLayout.RunOverRestartRect;
+        var tapRestart = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: restartRect.X + restartRect.Width * 0.5f,
+            TouchCanvasY: restartRect.Y + restartRect.Height * 0.5f);
+        var restartRes = controller.Update(tapRestart, settings, isDraftOpen: false, draftChoiceCount: 0, isRunOver: true);
+        Assert.True(restartRes.StartNewRun);
+
+        // Holding does not re-trigger.
+        var heldRes = controller.Update(tapRestart, settings, isDraftOpen: false, draftChoiceCount: 0, isRunOver: true);
+        Assert.False(heldRes.StartNewRun);
+
+        controller.Update(default, settings, isDraftOpen: false, draftChoiceCount: 0, isRunOver: true);
+
+        // Tap Settings button on RunOver opens Settings.
+        var settingsRect = OverlayLayout.RunOverSettingsRect;
+        var tapSettings = new OverlayRawInput(false, false, false, false, false, false, false, false, false,
+            TouchDown: true,
+            TouchCanvasX: settingsRect.X + settingsRect.Width * 0.5f,
+            TouchCanvasY: settingsRect.Y + settingsRect.Height * 0.5f);
+        var settingsRes = controller.Update(tapSettings, settings, isDraftOpen: false, draftChoiceCount: 0, isRunOver: true);
+        Assert.True(controller.IsSettingsOpen);
+        Assert.Equal(ActiveOverlay.Settings, settingsRes.ActiveOverlay);
+        Assert.False(settingsRes.StartNewRun);
+    }
 }

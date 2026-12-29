@@ -16,7 +16,8 @@ public readonly record struct VirtualTouchLayout(
     TouchCircle LeftStick,
     TouchCircle RightStick,
     TouchCircle JumpButton,
-    TouchCircle CycleWeaponButton)
+    TouchCircle CycleWeaponButton,
+    TouchCircle PauseButton)
 {
     public static VirtualTouchLayout Compute(int screenWidth, int screenHeight, ScreenSafeArea safeArea = default)
     {
@@ -27,6 +28,7 @@ public readonly record struct VirtualTouchLayout(
         var stickRadius = 110f * scale;
         var jumpRadius = 64f * scale;
         var cycleRadius = 48f * scale;
+        var pauseRadius = 40f * scale;
         var margin = 36f * scale;
 
         var usableLeft = Math.Clamp(safeArea.Left, 0f, width * 0.4f);
@@ -54,7 +56,12 @@ public readonly record struct VirtualTouchLayout(
             Math.Max(usableTop + cycleRadius, rightStick.CenterY - stickRadius * 1.75f),
             cycleRadius);
 
-        return new VirtualTouchLayout(leftStick, rightStick, jumpButton, cycleButton);
+        var pauseButton = new TouchCircle(
+            usableRight - margin - pauseRadius,
+            usableTop + margin + pauseRadius,
+            pauseRadius);
+
+        return new VirtualTouchLayout(leftStick, rightStick, jumpButton, cycleButton, pauseButton);
     }
 }
 

@@ -54,7 +54,7 @@ internal static class GameOverlays
                 DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest);
                 break;
             case ActiveOverlay.Settings:
-                DrawSettingsOverlay(batch, pixel, overlay.GetSettingsView(settings));
+                DrawSettingsOverlay(batch, pixel, overlay.GetSettingsView(settings), settings);
                 break;
         }
     }
@@ -92,7 +92,8 @@ internal static class GameOverlays
         DrawWeaponHud(batch, pixel, world);
         if (world.IsPortalOpen)
             PixelFont.DrawCentered(batch, pixel, "EXIT PORTAL OPEN - HEAD RIGHT", CanvasViewport.CanvasWidth / 2, 46, 3, new Color(120, 240, 255));
-        PixelFont.DrawString(batch, pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
+        if (!OperatingSystem.IsAndroid())
+            PixelFont.DrawString(batch, pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
     }
 
     static void DrawWeaponHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
@@ -205,23 +206,46 @@ internal static class GameOverlays
                 centerX, 620, 4, new Color(255, 220, 120));
         }
 
-        PixelFont.DrawCentered(batch, pixel, "[R / ENTER] RESTART    [TAB] SETTINGS", centerX, 740, 4, new Color(180, 240, 255));
+        if (OperatingSystem.IsAndroid())
+        {
+            DrawButton(batch, pixel, OverlayLayout.RunOverRestartRect, "RESTART", new Color(120, 240, 170));
+            DrawButton(batch, pixel, OverlayLayout.RunOverSettingsRect, "SETTINGS", new Color(120, 220, 255));
+        }
+        else
+        {
+            PixelFont.DrawCentered(batch, pixel, "[R / ENTER] RESTART    [TAB] SETTINGS", centerX, 740, 4, new Color(180, 240, 255));
+        }
     }
 
     static void DrawSettingsOverlay(
         SpriteBatch batch,
         Texture2D pixel,
-        SettingsOverlayView view)
+        SettingsOverlayView view,
+        GameSettings settings)
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.8f);
         PixelFont.DrawCentered(batch, pixel, "SETTINGS", centerX, 180, 7, new Color(120, 220, 255));
+
+        if (OperatingSystem.IsAndroid())
+            DrawButton(batch, pixel, OverlayLayout.SettingsCloseRect, "CLOSE", new Color(255, 160, 120));
 
         for (var i = 0; i < view.Rows.Count; i++)
         {
             var row = view.Rows[i];
             var color = row.IsHighlighted ? new Color(255, 225, 100) : Color.White * 0.85f;
             PixelFont.DrawString(batch, pixel, row.Text, centerX - 340, 280 + i * 58, 4, color);
+
+            if (i < 3)
+            {
+                var value = i switch
+                {
+                    0 => settings.MasterVolume,
+                    1 => settings.SfxVolume,
+                    _ => settings.MusicVolume,
+                };
+                DrawSlider(batch, pixel, OverlayLayout.SettingsSliderRect(i), value, row.IsHighlighted);
+            }
         }
 
         if (view.NewRunConfirm.IsOpen)
@@ -235,6 +259,29 @@ internal static class GameOverlays
         }
 
         PixelFont.DrawCentered(batch, pixel, view.HintText, centerX, 836, 3, Color.White * 0.7f);
+    }
+
+    static void DrawSlider(SpriteBatch batch, Texture2D pixel, OverlayRect rect, float value, bool highlighted)
+    {
+        var track = new Rectangle((int)rect.X, (int)(rect.Y + rect.Height * 0.35f), (int)rect.Width, (int)(rect.Height * 0.3f));
+        batch.Draw(pixel, track, new Color(36, 44, 66));
+
+        var clamped = Math.Clamp(value, 0f, 1f);
+        var fillW = (int)MathF.Round(track.Width * clamped);
+        var fillColor = highlighted ? new Color(255, 225, 100) : new Color(110, 220, 255);
+        if (fillW > 0)
+            batch.Draw(pixel, new Rectangle(track.X, track.Y, fillW, track.Height), fillColor);
+
+        var knobX = track.X + fillW - 4;
+        batch.Draw(pixel, new Rectangle(knobX, (int)rect.Y + 4, 8, (int)rect.Height - 8), Color.White);
+    }
+
+    static void DrawButton(SpriteBatch batch, Texture2D pixel, OverlayRect rect, string label, Color accent)
+    {
+        var box = new Rectangle((int)rect.X, (int)rect.Y, (int)rect.Width, (int)rect.Height);
+        batch.Draw(pixel, new Rectangle(box.X - 2, box.Y - 2, box.Width + 4, box.Height + 4), accent * 0.75f);
+        batch.Draw(pixel, box, new Color(20, 28, 46));
+        PixelFont.DrawCentered(batch, pixel, label, box.X + box.Width / 2, box.Y + (box.Height - 21) / 2, 3, Color.White);
     }
 
     public static string FormatTime(float seconds)
@@ -274,6 +321,7 @@ internal static class GameOverlays
         DrawVirtualStick(batch, pixel, layout.RightStick, state.RightStickX, state.RightStickY, state.RightStickHeld, new Color(255, 160, 110));
         DrawVirtualButton(batch, pixel, layout.JumpButton, "JUMP", state.JumpHeld, new Color(120, 240, 170));
         DrawVirtualButton(batch, pixel, layout.CycleWeaponButton, "WPN", state.CycleWeaponHeld, new Color(255, 220, 110));
+        DrawVirtualButton(batch, pixel, layout.PauseButton, "MENU", false, new Color(180, 210, 255));
     }
 
     static void DrawVirtualStick(

@@ -9,9 +9,14 @@ public sealed class OverlayController
     public const int SettingsRowCount = 8;
     public const float VolumeStep = 0.05f;
 
-    readonly OverlaySettings _settings = new();
+    readonly OverlaySettings _settings;
     OverlayRawInput _prevInput;
     bool _wasDraftOpen;
+
+    public OverlayController(bool supportsDisplaySettings = true)
+    {
+        _settings = new OverlaySettings(supportsDisplaySettings);
+    }
 
     public bool IsSettingsOpen => _settings.IsOpen;
     public int SettingsIndex => _settings.Index;
@@ -57,6 +62,7 @@ public sealed class OverlayController
         var cancel = JustPressed(input.Cancel, _prevInput.Cancel);
         var draftSelect = JustPressed(input.DraftSelect, _prevInput.DraftSelect);
         var restart = JustPressed(input.Restart, _prevInput.Restart);
+        var touchJustPressed = JustPressed(input.TouchDown, _prevInput.TouchDown);
         _prevInput = input;
 
         var delta = (left ? -1 : 0) + (right ? 1 : 0);
@@ -68,9 +74,11 @@ public sealed class OverlayController
         return active switch
         {
             ActiveOverlay.Settings => _settings.Handle(
-                active, settings, isDraftOpen, isRunOver, GetActiveOverlay, up, down, delta, activate, cancel),
+                active, settings, isDraftOpen, isRunOver, GetActiveOverlay,
+                up, down, delta, activate, cancel,
+                input.TouchDown, touchJustPressed, input.TouchCanvasX, input.TouchCanvasY),
             ActiveOverlay.UpgradeDraft => HandleDraft(active, draftChoiceCount, delta, draftSelect),
-            ActiveOverlay.RunOver => HandleRunOver(active, restart),
+            ActiveOverlay.RunOver => HandleRunOver(active, restart, touchJustPressed, input.TouchCanvasX, input.TouchCanvasY),
             _ => NoEffect(active),
         };
     }
@@ -78,6 +86,7 @@ public sealed class OverlayController
     public SettingsOverlayView GetSettingsView(GameSettings settings) =>
         OverlayViewProjection.BuildSettingsView(
             settings,
+            _settings.VisibleRows,
             _settings.Index,
             _settings.IsNewRunConfirmOpen,
             _settings.IsNewRunConfirmSelected);
@@ -105,14 +114,34 @@ public sealed class OverlayController
             StartNewRun: false);
     }
 
-    static OverlayStepResult HandleRunOver(ActiveOverlay active, bool restart) => new(
-        ActiveOverlay: active,
-        IsSimulationPaused: true,
-        SelectedDraftIndex: null,
-        ApplyAudio: false,
-        ApplyDisplay: false,
-        SaveSettings: false,
-        StartNewRun: restart);
+    OverlayStepResult HandleRunOver(
+        ActiveOverlay active,
+        bool restart,
+        bool touchJustPressed,
+        float touchCanvasX,
+        float touchCanvasY)
+    {
+        if (touchJustPressed)
+        {
+            if (OverlayLayout.RunOverSettingsRect.Contains(touchCanvasX, touchCanvasY))
+            {
+                _settings.Toggle();
+                return NoEffect(ActiveOverlay.Settings);
+            }
+
+            if (OverlayLayout.RunOverRestartRect.Contains(touchCanvasX, touchCanvasY))
+                restart = true;
+        }
+
+        return new OverlayStepResult(
+            ActiveOverlay: active,
+            IsSimulationPaused: true,
+            SelectedDraftIndex: null,
+            ApplyAudio: false,
+            ApplyDisplay: false,
+            SaveSettings: false,
+            StartNewRun: restart);
+    }
 
     internal static OverlayStepResult NoEffect(ActiveOverlay active) => new(
         ActiveOverlay: active,

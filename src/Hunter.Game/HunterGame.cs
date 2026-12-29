@@ -35,7 +35,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
     BestRunRecord? _bestRun;
     RunSummary? _endSummary;
     bool _isNewBest;
-    readonly OverlayController _overlay = new();
+    readonly OverlayController _overlay = new(supportsDisplaySettings: !OperatingSystem.IsAndroid());
 
     public HunterGame(string? dataDirectory = null)
     {

@@ -22,7 +22,9 @@ public class VirtualTouchControlsTests
         Assert.True(layout.RightStick.CenterX > canvasRight);
 
         // All controls stay within vertical safe area and do not overlap each other
-        TouchCircle[] controls = [layout.LeftStick, layout.RightStick, layout.JumpButton, layout.CycleWeaponButton];
+        TouchCircle[] controls = [layout.LeftStick, layout.RightStick, layout.JumpButton, layout.CycleWeaponButton, layout.PauseButton];
+        Assert.True(layout.PauseButton.CenterX > layout.LeftStick.CenterX);
+        Assert.True(layout.PauseButton.CenterY < layout.RightStick.CenterY);
         foreach (var c in controls)
         {
             Assert.True(c.CenterY - c.Radius >= safeArea.Top);
