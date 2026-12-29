@@ -1,13 +1,13 @@
 namespace Hunter.Sim;
 
-/// <summary>Glow and core draw dimensions (in world units) for a player Weapon projectile.</summary>
+/// <summary>Glow and core draw dimensions (in world units) for a Hunter Weapon projectile.</summary>
 public readonly record struct ProjectileVisualScale(
     float GlowLength,
     float GlowThickness,
     float CoreLength,
     float CoreThickness);
 
-/// <summary>Pure visual sizing for player Weapon projectiles, independent of collision geometry.</summary>
+/// <summary>Pure visual sizing for Hunter Weapon projectiles, independent of collision geometry.</summary>
 public static class ProjectileVisuals
 {
     public static ProjectileVisualScale GetScale(WeaponKind weaponKind) => weaponKind switch
