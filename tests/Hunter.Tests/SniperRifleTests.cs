@@ -14,7 +14,7 @@ public class SniperRifleTests
     };
 
     [Fact]
-    public void Applying_UnlockSniperRifle_unlocks_and_equips_sniperRifle()
+    public void Applying_UnlockSniperRifle_unlocks_and_equips_sniper_rifle()
     {
         var w = Build(Corridor);
         Assert.False(w.IsWeaponUnlocked(WeaponKind.SniperRifle));
@@ -100,7 +100,7 @@ public class SniperRifleTests
     }
 
     [Fact]
-    public void Firing_sniperRifle_spawns_high_velocity_slug_with_slower_fire_interval()
+    public void Firing_sniper_rifle_spawns_high_velocity_slug_with_slower_fire_interval()
     {
         var w = Build(Corridor);
         w.UnlockWeapon(WeaponKind.SniperRifle);
@@ -112,7 +112,7 @@ public class SniperRifleTests
         Assert.Equal(Tuning.SniperRifleDamage, proj.Damage);
         Assert.Equal(1, w.ShotsFired);
 
-        // Holding fire for AssaultRifleFireInterval ticks should NOT fire a second sniperRifle shot yet.
+        // Holding fire for AssaultRifleFireInterval ticks should NOT fire a second sniper rifle shot yet.
         w.Run(Tuning.AssaultRifleFireInterval, new InputSnapshot { Fire = true, AimX = 1, AimY = 0 });
         Assert.Equal(1, w.ShotsFired);
 

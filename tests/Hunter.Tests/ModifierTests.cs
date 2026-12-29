@@ -451,23 +451,23 @@ public class ModifierTests
         Assert.Equal(baseShotgun.Speed, assaultBoostedShotgun.Speed, 0.01f);
         Assert.Equal(baseShotgun.Shots, assaultBoostedShotgun.Shots);
 
-        var pulseBoostedSniperRifle = MeasureWeapon(
+        var assaultBoostedSniperRifle = MeasureWeapon(
             WeaponKind.SniperRifle,
             ModifierKind.AssaultRifleDamage,
             ModifierKind.AssaultRifleFireRate,
             ModifierKind.AssaultRifleProjectileSpeed);
-        Assert.Equal(baseSniperRifle.Damage, pulseBoostedSniperRifle.Damage, 0.01f);
-        Assert.Equal(baseSniperRifle.Speed, pulseBoostedSniperRifle.Speed, 0.01f);
-        Assert.Equal(baseSniperRifle.Shots, pulseBoostedSniperRifle.Shots);
+        Assert.Equal(baseSniperRifle.Damage, assaultBoostedSniperRifle.Damage, 0.01f);
+        Assert.Equal(baseSniperRifle.Speed, assaultBoostedSniperRifle.Speed, 0.01f);
+        Assert.Equal(baseSniperRifle.Shots, assaultBoostedSniperRifle.Shots);
 
-        var pulseBoostedGrenade = MeasureWeapon(
+        var assaultBoostedGrenade = MeasureWeapon(
             WeaponKind.GrenadeLauncher,
             ModifierKind.AssaultRifleDamage,
             ModifierKind.AssaultRifleFireRate,
             ModifierKind.AssaultRifleProjectileSpeed);
-        Assert.Equal(baseGrenade.Damage, pulseBoostedGrenade.Damage, 0.01f);
-        Assert.Equal(baseGrenade.Speed, pulseBoostedGrenade.Speed, 0.01f);
-        Assert.Equal(baseGrenade.Shots, pulseBoostedGrenade.Shots);
+        Assert.Equal(baseGrenade.Damage, assaultBoostedGrenade.Damage, 0.01f);
+        Assert.Equal(baseGrenade.Speed, assaultBoostedGrenade.Speed, 0.01f);
+        Assert.Equal(baseGrenade.Shots, assaultBoostedGrenade.Shots);
 
         // Boosting Shotgun, SniperRifle, GrenadeLauncher affects each target weapon but not AssaultRifle
         var boostedShotgun = MeasureWeapon(
@@ -500,7 +500,7 @@ public class ModifierTests
         Assert.Equal(baseGrenade.Speed * (1f + Tuning.WeaponProjectileSpeedPerStack), boostedGrenade.Speed, 0.01f);
         Assert.True(boostedGrenade.Shots > baseGrenade.Shots);
 
-        var otherBoostedPulse = MeasureWeapon(
+        var otherBoostedAssaultRifle = MeasureWeapon(
             WeaponKind.AssaultRifle,
             ModifierKind.ShotgunDamage,
             ModifierKind.ShotgunFireRate,
@@ -511,9 +511,9 @@ public class ModifierTests
             ModifierKind.GrenadeLauncherDamage,
             ModifierKind.GrenadeLauncherFireRate,
             ModifierKind.GrenadeLauncherProjectileSpeed);
-        Assert.Equal(baseAssaultRifle.Damage, otherBoostedPulse.Damage, 0.01f);
-        Assert.Equal(baseAssaultRifle.Speed, otherBoostedPulse.Speed, 0.01f);
-        Assert.Equal(baseAssaultRifle.Shots, otherBoostedPulse.Shots);
+        Assert.Equal(baseAssaultRifle.Damage, otherBoostedAssaultRifle.Damage, 0.01f);
+        Assert.Equal(baseAssaultRifle.Speed, otherBoostedAssaultRifle.Speed, 0.01f);
+        Assert.Equal(baseAssaultRifle.Shots, otherBoostedAssaultRifle.Shots);
     }
 
     [Fact]
