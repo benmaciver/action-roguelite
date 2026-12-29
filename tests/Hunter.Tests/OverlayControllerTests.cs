@@ -204,6 +204,32 @@ public sealed class OverlayControllerTests
         Assert.False(settings.VSync);
         Assert.True(res.ApplyDisplay);
 
+        // CameraZoom adjusts in 5% steps within [0.75, 1.25] and emits ApplyCamera without ApplyDisplay.
+        controller.Update(down, settings, false, 0, false);
+        res = controller.Update(left, settings, false, 0, false);
+        Assert.Equal(0.95f, settings.CameraZoom, precision: 3);
+        Assert.True(res.ApplyCamera);
+        Assert.False(res.ApplyDisplay);
+        Assert.True(res.SaveSettings);
+
+        res = controller.Update(activate, settings, false, 0, false);
+        Assert.False(res.ApplyCamera);
+        Assert.False(res.SaveSettings);
+
+        for (var i = 0; i < 6; i++)
+        {
+            controller.Update(default, settings, false, 0, false);
+            controller.Update(left, settings, false, 0, false);
+        }
+        Assert.Equal(GameSettings.MinCameraZoom, settings.CameraZoom, precision: 3);
+
+        for (var i = 0; i < 12; i++)
+        {
+            controller.Update(default, settings, false, 0, false);
+            controller.Update(right, settings, false, 0, false);
+        }
+        Assert.Equal(GameSettings.MaxCameraZoom, settings.CameraZoom, precision: 3);
+
         // Difficulty cycles: Normal -> Hard -> Brutal -> Normal, and Normal -1 -> Brutal.
         controller.Update(down, settings, false, 0, false);
         controller.Update(right, settings, false, 0, false);
@@ -270,6 +296,7 @@ public sealed class OverlayControllerTests
             MusicEnabled = false,
             WindowMode = WindowMode.BorderlessFullscreen,
             VSync = false,
+            CameraZoom = 1.15f,
             Difficulty = Difficulty.Brutal,
         };
         var toggle = new OverlayRawInput(ToggleSettings: true, false, false, false, false, false, false, false, false);
@@ -279,7 +306,7 @@ public sealed class OverlayControllerTests
         controller.Update(toggle, settings, false, 0, false);
         var view = controller.GetSettingsView(settings);
 
-        Assert.Equal(8, view.Rows.Count);
+        Assert.Equal(9, view.Rows.Count);
         Assert.Equal("> MASTER VOLUME: 80%", view.Rows[0].Text);
         Assert.True(view.Rows[0].IsCursor);
         Assert.True(view.Rows[0].IsHighlighted);
@@ -288,8 +315,9 @@ public sealed class OverlayControllerTests
         Assert.Equal("  MUSIC:         OFF", view.Rows[3].Text);
         Assert.Equal("  DISPLAY:       BORDERLESS", view.Rows[4].Text);
         Assert.Equal("  VSYNC:         OFF", view.Rows[5].Text);
-        Assert.Equal("  DIFFICULTY:    BRUTAL", view.Rows[6].Text);
-        Assert.Equal("  START NEW RUN", view.Rows[7].Text);
+        Assert.Equal("  CAMERA ZOOM:   115%", view.Rows[6].Text);
+        Assert.Equal("  DIFFICULTY:    BRUTAL", view.Rows[7].Text);
+        Assert.Equal("  START NEW RUN", view.Rows[8].Text);
         Assert.False(view.NewRunConfirm.IsOpen);
         Assert.Contains("[UP/DOWN] SELECT", view.HintText);
 
@@ -297,8 +325,8 @@ public sealed class OverlayControllerTests
         controller.Update(up, settings, false, 0, false);
         controller.Update(activate, settings, false, 0, false);
         var confirmView = controller.GetSettingsView(settings);
-        Assert.True(confirmView.Rows[7].IsCursor);
-        Assert.False(confirmView.Rows[7].IsHighlighted);
+        Assert.True(confirmView.Rows[8].IsCursor);
+        Assert.False(confirmView.Rows[8].IsHighlighted);
         Assert.True(confirmView.NewRunConfirm.IsOpen);
         Assert.True(confirmView.NewRunConfirm.IsCancelSelected);
         Assert.False(confirmView.NewRunConfirm.IsConfirmSelected);

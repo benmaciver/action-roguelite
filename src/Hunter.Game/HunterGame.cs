@@ -80,7 +80,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
             difficulty: _settings.Difficulty,
             spriteMetadata: _hunterAssets.Metadata);
         _bestRun = UserDataStore.LoadBestRun(_world.Difficulty);
-        _camera = new Camera2D(room.Map.Width * Tuning.TileSize, room.Map.Height * Tuning.TileSize);
+        _camera = new Camera2D(room.Map.Width * Tuning.TileSize, room.Map.Height * Tuning.TileSize, _settings.CameraZoom);
         _camera.Snap(room.Spawn.X, room.Spawn.Y);
         _particles.Clear();
         _trail.Clear();
@@ -111,7 +111,7 @@ public sealed partial class HunterGame : Microsoft.Xna.Framework.Game
 
     void OnRoomTransitioned()
     {
-        _camera = new Camera2D(_world.Map.Width * Tuning.TileSize, _world.Map.Height * Tuning.TileSize);
+        _camera = new Camera2D(_world.Map.Width * Tuning.TileSize, _world.Map.Height * Tuning.TileSize, _settings.CameraZoom);
         _camera.Snap(_world.Hunter.X, _world.Hunter.Y);
         _particles.Clear();
         _trail.Clear();

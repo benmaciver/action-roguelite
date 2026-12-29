@@ -17,6 +17,7 @@ internal static class OverlayViewProjection
             $"MUSIC:         {(settings.MusicEnabled ? "ON" : "OFF")}",
             $"DISPLAY:       {(settings.WindowMode == WindowMode.BorderlessFullscreen ? "BORDERLESS" : "WINDOWED")}",
             $"VSYNC:         {(settings.VSync ? "ON" : "OFF")}",
+            $"CAMERA ZOOM:   {(int)MathF.Round(settings.CameraZoom * 100)}%",
             $"DIFFICULTY:    {settings.Difficulty.ToString().ToUpperInvariant()}",
             "START NEW RUN",
         };

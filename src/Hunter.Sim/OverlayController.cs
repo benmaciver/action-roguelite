@@ -6,7 +6,7 @@ namespace Hunter.Sim;
 /// </summary>
 public sealed class OverlayController
 {
-    public const int SettingsRowCount = 8;
+    public const int SettingsRowCount = 9;
     public const float VolumeStep = 0.05f;
 
     readonly OverlaySettings _settings = new();
@@ -101,6 +101,7 @@ public sealed class OverlayController
             SelectedDraftIndex: draftSelect ? DraftIndex : null,
             ApplyAudio: false,
             ApplyDisplay: false,
+            ApplyCamera: false,
             SaveSettings: false,
             StartNewRun: false);
     }
@@ -111,6 +112,7 @@ public sealed class OverlayController
         SelectedDraftIndex: null,
         ApplyAudio: false,
         ApplyDisplay: false,
+        ApplyCamera: false,
         SaveSettings: false,
         StartNewRun: restart);
 
@@ -120,6 +122,7 @@ public sealed class OverlayController
         SelectedDraftIndex: null,
         ApplyAudio: false,
         ApplyDisplay: false,
+        ApplyCamera: false,
         SaveSettings: false,
         StartNewRun: false);
 

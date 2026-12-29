@@ -20,6 +20,7 @@ public sealed partial class HunterGame
         if (result.StartNewRun) StartNewRun();
         if (result.ApplyAudio) ApplyAudioSettings();
         if (result.ApplyDisplay) ApplyDisplaySettings(applyChanges: true);
+        if (result.ApplyCamera) _camera.SetZoomScale(_settings.CameraZoom);
         if (result.SaveSettings) UserDataStore.SaveSettings(_settings);
 
         return result.IsSimulationPaused;

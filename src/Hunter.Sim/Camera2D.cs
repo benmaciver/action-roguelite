@@ -17,6 +17,7 @@ public sealed class Camera2D
 
     readonly float _worldWidth;
     readonly float _worldHeight;
+    float _zoomScale;
     float _velX;
     float _velY;
     float _velZoom;
@@ -25,18 +26,29 @@ public sealed class Camera2D
     public float Y { get; private set; }
     public float Zoom { get; private set; } = BaseZoom;
 
-    public Camera2D(float worldWidth, float worldHeight)
+    public Camera2D(float worldWidth, float worldHeight, float zoomScale = 1f)
     {
         _worldWidth = worldWidth;
         _worldHeight = worldHeight;
-        Zoom = BaseZoom;
+        _zoomScale = ClampZoomScale(zoomScale);
+        Zoom = BaseZoom * _zoomScale;
         X = ClampX(_worldWidth / 2f);
         Y = ClampY(_worldHeight / 2f);
     }
 
+    public void SetZoomScale(float zoomScale)
+    {
+        var nextScale = ClampZoomScale(zoomScale);
+        var ratio = nextScale / _zoomScale;
+        _zoomScale = nextScale;
+        Zoom = Math.Clamp(Zoom * ratio, MinZoom * _zoomScale, BaseZoom * _zoomScale);
+        X = ClampX(X);
+        Y = ClampY(Y);
+    }
+
     public void Snap(float x, float y)
     {
-        Zoom = BaseZoom;
+        Zoom = BaseZoom * _zoomScale;
         _velX = 0f;
         _velY = 0f;
         _velZoom = 0f;
@@ -48,10 +60,12 @@ public sealed class Camera2D
     {
         if (dt <= 0f) return;
 
+        var baseZoom = BaseZoom * _zoomScale;
+        var minZoom = MinZoom * _zoomScale;
         var speedFactor = Math.Clamp(MathF.Abs(hunterVX) / (Tuning.RunSpeed * 1.2f), 0f, 1f);
         var zoomFactor = Math.Max(Math.Clamp(flow, 0f, 1f), speedFactor);
-        var targetZoom = BaseZoom - (BaseZoom - MinZoom) * zoomFactor;
-        Zoom = Math.Clamp(SmoothDamp(Zoom, targetZoom, ref _velZoom, ZoomSmoothTime, dt), MinZoom, BaseZoom);
+        var targetZoom = baseZoom - (baseZoom - minZoom) * zoomFactor;
+        Zoom = Math.Clamp(SmoothDamp(Zoom, targetZoom, ref _velZoom, ZoomSmoothTime, dt), minZoom, baseZoom);
 
         var velAhead = Math.Clamp(hunterVX * VelocityLookAheadSec, -MaxVelocityLookAhead, MaxVelocityLookAhead);
         var aimAhead = Math.Clamp(aimX / AimNormalizeRange, -1f, 1f) * MaxAimLookAhead;
@@ -80,6 +94,9 @@ public sealed class Camera2D
         if (worldSize <= halfView * 2f) return worldSize / 2f;
         return Math.Clamp(pos, halfView, worldSize - halfView);
     }
+
+    static float ClampZoomScale(float zoomScale)
+        => Math.Clamp(zoomScale, GameSettings.MinCameraZoom, GameSettings.MaxCameraZoom);
 
     static float SmoothDamp(float current, float target, ref float velocity, float smoothTime, float dt)
     {

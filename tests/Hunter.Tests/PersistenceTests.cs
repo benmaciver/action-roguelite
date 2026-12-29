@@ -18,6 +18,7 @@ public class PersistenceTests
             MusicEnabled = false,
             WindowMode = WindowMode.BorderlessFullscreen,
             VSync = false,
+            CameraZoom = 1.15f,
             Difficulty = Difficulty.Brutal,
         };
 
@@ -31,7 +32,21 @@ public class PersistenceTests
         Assert.False(loaded.MusicEnabled);
         Assert.Equal(WindowMode.BorderlessFullscreen, loaded.WindowMode);
         Assert.False(loaded.VSync);
+        Assert.Equal(1.15f, loaded.CameraZoom, 0.001f);
         Assert.Equal(Difficulty.Brutal, loaded.Difficulty);
+    }
+
+    [Fact]
+    public void Settings_clamps_camera_zoom_to_valid_range_and_defaults_to_one()
+    {
+        var defaults = new GameSettings();
+        Assert.Equal(1f, defaults.CameraZoom, 0.001f);
+
+        var low = new GameSettings { CameraZoom = 0.2f }.Clamped();
+        Assert.Equal(0.75f, low.CameraZoom, 0.001f);
+
+        var high = new GameSettings { CameraZoom = 2.0f }.Clamped();
+        Assert.Equal(1.25f, high.CameraZoom, 0.001f);
     }
 
     [Fact]

@@ -178,4 +178,39 @@ public class CameraTests
         // Zoom = 1.29 -> halfViewY = 1080 / (2 * 1.29) ≈ 418.60
         Assert.Equal(CanvasViewport.CanvasHeight / (2f * 1.29f), cam.Y, 1);
     }
+
+    [Fact]
+    public void Zoom_scale_scales_base_and_flow_zoom_proportionally()
+    {
+        var wideCam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f, zoomScale: 0.75f);
+        wideCam.Snap(x: 2880f, y: 540f);
+        Assert.Equal(1.5f * 0.75f, wideCam.Zoom, 3);
+
+        for (var i = 0; i < 240; i++)
+            wideCam.Update(hunterX: 2880f, hunterY: 540f, hunterVX: 0f, aimX: 0f, flow: 1.0f, dt: Tuning.Dt);
+        Assert.Equal(1.29f * 0.75f, wideCam.Zoom, 0.001f);
+
+        var tightCam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f, zoomScale: 1.25f);
+        tightCam.Snap(x: 2880f, y: 540f);
+        Assert.Equal(1.5f * 1.25f, tightCam.Zoom, 3);
+
+        for (var i = 0; i < 240; i++)
+            tightCam.Update(hunterX: 2880f, hunterY: 540f, hunterVX: 0f, aimX: 0f, flow: 1.0f, dt: Tuning.Dt);
+        Assert.Equal(1.29f * 1.25f, tightCam.Zoom, 0.001f);
+    }
+
+    [Fact]
+    public void SetZoomScale_updates_zoom_immediately_and_reclamps_position()
+    {
+        var cam = new Camera2D(worldWidth: 5760f, worldHeight: 1080f, zoomScale: 1.25f);
+        // At 1.25x scale (zoom 1.875), min X is 1920 / (2 * 1.875) = 512
+        cam.Snap(x: 512f, y: 540f);
+        Assert.Equal(512f, cam.X, 1);
+
+        // Live zoom out to 0.75x scale (zoom 1.125) without calling Update()
+        cam.SetZoomScale(0.75f);
+        Assert.Equal(1.5f * 0.75f, cam.Zoom, 3);
+        // halfViewX at 1.125 zoom is 1920 / (2 * 1.125) = 853.33
+        Assert.Equal(CanvasViewport.CanvasWidth / (2f * 1.5f * 0.75f), cam.X, 1);
+    }
 }

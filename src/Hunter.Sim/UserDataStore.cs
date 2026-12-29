@@ -14,6 +14,8 @@ public enum WindowMode
 public sealed class GameSettings
 {
     public const int CurrentVersion = 1;
+    public const float MinCameraZoom = 0.75f;
+    public const float MaxCameraZoom = 1.25f;
 
     public int Version { get; set; } = CurrentVersion;
     public float MasterVolume { get; set; } = 1f;
@@ -22,6 +24,7 @@ public sealed class GameSettings
     public bool MusicEnabled { get; set; } = true;
     public WindowMode WindowMode { get; set; } = WindowMode.Windowed;
     public bool VSync { get; set; } = true;
+    public float CameraZoom { get; set; } = 1f;
     public Difficulty Difficulty { get; set; } = Difficulty.Normal;
 
     public GameSettings Clamped() => new()
@@ -33,6 +36,7 @@ public sealed class GameSettings
         MusicEnabled = MusicEnabled,
         WindowMode = Enum.IsDefined(WindowMode) ? WindowMode : WindowMode.Windowed,
         VSync = VSync,
+        CameraZoom = Math.Clamp(CameraZoom, MinCameraZoom, MaxCameraZoom),
         Difficulty = Tuning.NormalizeDifficulty(Difficulty),
     };
 }

@@ -53,7 +53,13 @@ internal sealed class OverlaySettings
             return OverlayController.NoEffect(active);
         }
 
-        var changed = ApplyRowEdit(row, settings, Math.Sign(delta), activate, out var displayChanged);
+        var changed = ApplyRowEdit(
+            row,
+            settings,
+            Math.Sign(delta),
+            activate,
+            out var displayChanged,
+            out var cameraChanged);
 
         return new OverlayStepResult(
             ActiveOverlay: active,
@@ -61,6 +67,7 @@ internal sealed class OverlaySettings
             SelectedDraftIndex: null,
             ApplyAudio: changed,
             ApplyDisplay: displayChanged,
+            ApplyCamera: cameraChanged,
             SaveSettings: changed,
             StartNewRun: false);
     }
@@ -81,10 +88,11 @@ internal sealed class OverlaySettings
         GameSettings settings,
         int clampedDelta,
         bool activate,
-        out bool displayChanged)
+        out bool displayChanged,
+        out bool cameraChanged)
     {
         displayChanged = false;
-        if (TryAdjustVolume(row, settings, clampedDelta))
+        if (TryAdjustSlider(row, settings, clampedDelta, out cameraChanged))
             return true;
 
         if (clampedDelta != 0 || activate)
@@ -93,21 +101,34 @@ internal sealed class OverlaySettings
         return false;
     }
 
-    static bool TryAdjustVolume(SettingsRow row, GameSettings settings, int clampedDelta)
+    static bool TryAdjustSlider(
+        SettingsRow row,
+        GameSettings settings,
+        int clampedDelta,
+        out bool cameraChanged)
     {
+        cameraChanged = false;
         if (clampedDelta == 0)
             return false;
 
         switch (row)
         {
             case SettingsRow.MasterVolume:
-                settings.MasterVolume = AdjustVolume(settings.MasterVolume, clampedDelta);
+                settings.MasterVolume = AdjustClamped(settings.MasterVolume, clampedDelta, 0f, 1f);
                 return true;
             case SettingsRow.SfxVolume:
-                settings.SfxVolume = AdjustVolume(settings.SfxVolume, clampedDelta);
+                settings.SfxVolume = AdjustClamped(settings.SfxVolume, clampedDelta, 0f, 1f);
                 return true;
             case SettingsRow.MusicVolume:
-                settings.MusicVolume = AdjustVolume(settings.MusicVolume, clampedDelta);
+                settings.MusicVolume = AdjustClamped(settings.MusicVolume, clampedDelta, 0f, 1f);
+                return true;
+            case SettingsRow.CameraZoom:
+                settings.CameraZoom = AdjustClamped(
+                    settings.CameraZoom,
+                    clampedDelta,
+                    GameSettings.MinCameraZoom,
+                    GameSettings.MaxCameraZoom);
+                cameraChanged = true;
                 return true;
             default:
                 return false;
@@ -167,6 +188,7 @@ internal sealed class OverlaySettings
                 SelectedDraftIndex: null,
                 ApplyAudio: false,
                 ApplyDisplay: false,
+                ApplyCamera: false,
                 SaveSettings: false,
                 StartNewRun: confirmed);
         }
@@ -174,6 +196,6 @@ internal sealed class OverlaySettings
         return OverlayController.NoEffect(active);
     }
 
-    static float AdjustVolume(float current, int delta)
-        => Math.Clamp(current + delta * OverlayController.VolumeStep, 0f, 1f);
+    static float AdjustClamped(float current, int delta, float min, float max)
+        => Math.Clamp(current + delta * OverlayController.VolumeStep, min, max);
 }

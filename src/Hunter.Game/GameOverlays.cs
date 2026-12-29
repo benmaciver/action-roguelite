@@ -215,13 +215,13 @@ internal static class GameOverlays
     {
         const int centerX = CanvasViewport.CanvasWidth / 2;
         batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.8f);
-        PixelFont.DrawCentered(batch, pixel, "SETTINGS", centerX, 180, 7, new Color(120, 220, 255));
+        PixelFont.DrawCentered(batch, pixel, "SETTINGS", centerX, 160, 7, new Color(120, 220, 255));
 
         for (var i = 0; i < view.Rows.Count; i++)
         {
             var row = view.Rows[i];
             var color = row.IsHighlighted ? new Color(255, 225, 100) : Color.White * 0.85f;
-            PixelFont.DrawString(batch, pixel, row.Text, centerX - 340, 280 + i * 58, 4, color);
+            PixelFont.DrawString(batch, pixel, row.Text, centerX - 340, 254 + i * 54, 4, color);
         }
 
         if (view.NewRunConfirm.IsOpen)
