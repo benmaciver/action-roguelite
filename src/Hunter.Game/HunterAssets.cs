@@ -27,15 +27,11 @@ internal sealed class HunterAssets : IDisposable
 
     public static HunterAssets Load(GraphicsDevice graphicsDevice)
     {
-        var assetsDir = Path.Combine(AppContext.BaseDirectory, "Assets");
-        var pngPath = Path.Combine(assetsDir, "hunter-sheet.png");
-        var jsonPath = Path.Combine(assetsDir, "hunter-sheet.json");
+        const string pngAsset = "Assets/hunter-sheet.png";
+        const string jsonAsset = "Assets/hunter-sheet.json";
 
-        EnsureFileExists(pngPath, "sprite sheet asset");
-        EnsureFileExists(jsonPath, "sprite sheet metadata");
-
-        var sheetTexture = LoadTextureFromFile(graphicsDevice, pngPath);
-        return LoadWithSheetTexture(graphicsDevice, sheetTexture, jsonPath);
+        var sheetTexture = LoadTextureFromAsset(graphicsDevice, pngAsset);
+        return LoadWithSheetTexture(graphicsDevice, sheetTexture, jsonAsset);
     }
 
     public Rectangle GetHunterBodyFrame(HunterSpriteSelection selection)
@@ -48,24 +44,20 @@ internal sealed class HunterAssets : IDisposable
 
     public Rectangle GetMuzzleFlashFrame(int frameIndex) => Metadata.MuzzleFlash.Frames[frameIndex].ToXnaRectangle();
 
-    static void EnsureFileExists(string path, string description)
+    static Texture2D LoadTextureFromAsset(GraphicsDevice graphicsDevice, string assetPath)
     {
-        if (!File.Exists(path))
-            throw new FileNotFoundException($"Missing required {description}: {path}", path);
-    }
-
-    static Texture2D LoadTextureFromFile(GraphicsDevice graphicsDevice, string pngPath)
-    {
-        using var stream = File.OpenRead(pngPath);
+        using var stream = TitleContainer.OpenStream(assetPath);
         return Texture2D.FromStream(graphicsDevice, stream);
     }
 
-    static HunterAssets LoadWithSheetTexture(GraphicsDevice graphicsDevice, Texture2D sheetTexture, string jsonPath)
+    static HunterAssets LoadWithSheetTexture(GraphicsDevice graphicsDevice, Texture2D sheetTexture, string jsonAsset)
     {
         try
         {
-            var json = File.ReadAllText(jsonPath);
-            var metadata = HunterSheetMetadata.ParseAndValidate(json, sheetTexture.Width, sheetTexture.Height, jsonPath);
+            using var stream = TitleContainer.OpenStream(jsonAsset);
+            using var reader = new StreamReader(stream);
+            var json = reader.ReadToEnd();
+            var metadata = HunterSheetMetadata.ParseAndValidate(json, sheetTexture.Width, sheetTexture.Height, jsonAsset);
             var maskTexture = CreateWhiteAlphaMask(graphicsDevice, sheetTexture);
             return new HunterAssets(sheetTexture, maskTexture, metadata);
         }

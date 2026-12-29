@@ -4,8 +4,8 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace Hunter.Game;
 
-/// <summary>Renders the screen-space HUD, hit vignette, Upgrade Draft overlay, End screen, and Settings overlay.</summary>
-internal static class GameOverlays
+/// <summary>Renders the screen-space HUD, hit vignette, and modal overlay dispatch.</summary>
+internal static partial class GameOverlays
 {
     const int HudMarginX = 40;
     const int HudBarWidth = 300;
@@ -18,18 +18,6 @@ internal static class GameOverlays
 
     const int VignetteDurationTicks = 30;
     const int VignetteBorderPx = 120;
-
-    const int DraftCardWidth = 440;
-    const int DraftCardHeight = 320;
-    const int DraftCardGap = 50;
-    const int DraftCardTopY = 340;
-
-    static Rectangle GetDraftCardRect(int index)
-    {
-        const int totalWidth = DraftCardWidth * 3 + DraftCardGap * 2;
-        const int startX = (CanvasViewport.CanvasWidth - totalWidth) / 2;
-        return new Rectangle(startX + index * (DraftCardWidth + DraftCardGap), DraftCardTopY, DraftCardWidth, DraftCardHeight);
-    }
 
     public static void DrawHudAndOverlays(
         SpriteBatch batch,
@@ -48,7 +36,7 @@ internal static class GameOverlays
         switch (overlay.GetActiveOverlay(world.IsDraftOpen, world.IsRunOver))
         {
             case ActiveOverlay.UpgradeDraft:
-                DrawUpgradeDraftOverlay(batch, pixel, world, overlay.DraftIndex);
+                DrawUpgradeDraftOverlay(batch, pixel, world, overlay.DraftIndex, overlay.HasDraftTouchSelection, overlay.IsDraftTouchLocked);
                 break;
             case ActiveOverlay.RunOver when endSummary.HasValue:
                 DrawEndScreen(batch, pixel, endSummary.Value, bestRun, isNewBest);
@@ -92,7 +80,8 @@ internal static class GameOverlays
         DrawWeaponHud(batch, pixel, world);
         if (world.IsPortalOpen)
             PixelFont.DrawCentered(batch, pixel, "EXIT PORTAL OPEN - HEAD RIGHT", CanvasViewport.CanvasWidth / 2, 46, 3, new Color(120, 240, 255));
-        PixelFont.DrawString(batch, pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
+        if (!OperatingSystem.IsAndroid())
+            PixelFont.DrawString(batch, pixel, "[TAB] SETTINGS", CanvasViewport.CanvasWidth - 310, 40, 3, Color.White * 0.65f);
     }
 
     static void DrawWeaponHud(SpriteBatch batch, Texture2D pixel, SimulationWorld world)
@@ -143,124 +132,4 @@ internal static class GameOverlays
         batch.Draw(pixel, new Rectangle(0, VignetteBorderPx, VignetteBorderPx, canvasH - 2 * VignetteBorderPx), red);
         batch.Draw(pixel, new Rectangle(canvasW - VignetteBorderPx, VignetteBorderPx, VignetteBorderPx, canvasH - 2 * VignetteBorderPx), red);
     }
-
-    static void DrawUpgradeDraftOverlay(SpriteBatch batch, Texture2D pixel, SimulationWorld world, int draftIndex)
-    {
-        const int centerX = CanvasViewport.CanvasWidth / 2;
-        batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.78f);
-
-        PixelFont.DrawCentered(batch, pixel, "UPGRADE DRAFT", centerX, 170, 7, new Color(110, 230, 255));
-        PixelFont.DrawCentered(batch, pixel, $"WAVE {world.WaveNumber} CLEARED - CHOOSE 1 MODIFIER", centerX, 250, 3, Color.White * 0.85f);
-
-        var choices = world.DraftChoices;
-        for (var i = 0; i < choices.Count; i++)
-        {
-            var kind = choices[i];
-            var rect = GetDraftCardRect(i);
-            var selected = i == draftIndex;
-            var groupColor = GetGroupColor(ModifierCatalog.GetGroup(kind));
-            var borderColor = selected ? new Color(255, 225, 100) : groupColor * 0.7f;
-
-            batch.Draw(pixel, new Rectangle(rect.X - 4, rect.Y - 4, rect.Width + 8, rect.Height + 8), borderColor);
-            batch.Draw(pixel, rect, selected ? new Color(28, 36, 60) : new Color(18, 22, 38));
-            batch.Draw(pixel, new Rectangle(rect.X, rect.Y, rect.Width, 8), groupColor);
-
-            var cardCenterX = rect.X + rect.Width / 2;
-            PixelFont.DrawCentered(batch, pixel, GetGroupLabel(ModifierCatalog.GetGroup(kind)), cardCenterX, rect.Y + 78, 3, groupColor);
-
-            var (title, desc) = ModifierCatalog.GetDisplayText(kind);
-            PixelFont.DrawCentered(batch, pixel, title, cardCenterX, rect.Y + 140, 4, Color.White);
-            PixelFont.DrawCentered(batch, pixel, desc, cardCenterX, rect.Y + 195, 3, new Color(190, 215, 240));
-
-            var stacks = world.GetModifierStacks(kind);
-            PixelFont.DrawCentered(batch, pixel, $"STACKS: {stacks}", cardCenterX, rect.Y + 258, 3, new Color(255, 220, 120));
-        }
-
-        PixelFont.DrawCentered(batch, pixel, "[LEFT/RIGHT] CHOOSE   [ENTER/X] SELECT",
-            centerX, 740, 3, Color.White * 0.75f);
-    }
-
-    static void DrawEndScreen(
-        SpriteBatch batch,
-        Texture2D pixel,
-        RunSummary summary,
-        BestRunRecord? bestRun,
-        bool isNewBest)
-    {
-        const int centerX = CanvasViewport.CanvasWidth / 2;
-        batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.72f);
-
-        PixelFont.DrawCentered(batch, pixel, "RUN OVER", centerX, 220, 8, new Color(255, 100, 90));
-        if (isNewBest)
-            PixelFont.DrawCentered(batch, pixel, "NEW BEST RUN!", centerX, 300, 4, new Color(255, 225, 100));
-
-        PixelFont.DrawCentered(batch, pixel, $"TIME: {FormatTime(summary.SurvivalTimeSeconds)}", centerX, 390, 5, Color.White);
-        PixelFont.DrawCentered(batch, pixel, $"WAVES CLEARED: {summary.WavesCleared}", centerX, 460, 5, Color.White);
-        PixelFont.DrawCentered(batch, pixel, $"SEED: {summary.Seed}", centerX, 530, 5, new Color(150, 220, 255));
-
-        if (bestRun != null)
-        {
-            PixelFont.DrawCentered(batch, pixel,
-                $"BEST: WAVES {bestRun.WavesCleared}   TIME {FormatTime(bestRun.SurvivalTimeSeconds)}",
-                centerX, 620, 4, new Color(255, 220, 120));
-        }
-
-        PixelFont.DrawCentered(batch, pixel, "[R / ENTER] RESTART    [TAB] SETTINGS", centerX, 740, 4, new Color(180, 240, 255));
-    }
-
-    static void DrawSettingsOverlay(
-        SpriteBatch batch,
-        Texture2D pixel,
-        SettingsOverlayView view)
-    {
-        const int centerX = CanvasViewport.CanvasWidth / 2;
-        batch.Draw(pixel, new Rectangle(0, 0, CanvasViewport.CanvasWidth, CanvasViewport.CanvasHeight), Color.Black * 0.8f);
-        PixelFont.DrawCentered(batch, pixel, "SETTINGS", centerX, 160, 7, new Color(120, 220, 255));
-
-        for (var i = 0; i < view.Rows.Count; i++)
-        {
-            var row = view.Rows[i];
-            var color = row.IsHighlighted ? new Color(255, 225, 100) : Color.White * 0.85f;
-            PixelFont.DrawString(batch, pixel, row.Text, centerX - 340, 254 + i * 54, 4, color);
-        }
-
-        if (view.NewRunConfirm.IsOpen)
-        {
-            var confirm = view.NewRunConfirm;
-            PixelFont.DrawString(batch, pixel, "CONFIRM NEW RUN:", centerX - 340, 756, 4, new Color(255, 160, 120));
-            PixelFont.DrawString(batch, pixel, confirm.CancelText, centerX + 68, 756, 4,
-                confirm.IsCancelSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
-            PixelFont.DrawString(batch, pixel, confirm.ConfirmText, centerX + 284, 756, 4,
-                confirm.IsConfirmSelected ? new Color(255, 225, 100) : Color.White * 0.75f);
-        }
-
-        PixelFont.DrawCentered(batch, pixel, view.HintText, centerX, 836, 3, Color.White * 0.7f);
-    }
-
-    public static string FormatTime(float seconds)
-    {
-        var totalCentis = (int)MathF.Round(Math.Max(0f, seconds) * 100f);
-        var mins = totalCentis / 6000;
-        var secs = (totalCentis / 100) % 60;
-        var centis = totalCentis % 100;
-        return $"{mins:D2}:{secs:D2}.{centis:D2}";
-    }
-
-    static Color GetGroupColor(ModifierGroup group) => group switch
-    {
-        ModifierGroup.Weapon => new Color(255, 130, 90),
-        ModifierGroup.Flow => new Color(90, 230, 255),
-        ModifierGroup.Survival => new Color(100, 235, 140),
-        ModifierGroup.Mobility => new Color(220, 140, 255),
-        _ => Color.White,
-    };
-
-    static string GetGroupLabel(ModifierGroup group) => group switch
-    {
-        ModifierGroup.Weapon => "WEAPON",
-        ModifierGroup.Flow => "FLOW",
-        ModifierGroup.Survival => "SURVIVAL",
-        ModifierGroup.Mobility => "MOBILITY",
-        _ => "MODIFIER",
-    };
 }

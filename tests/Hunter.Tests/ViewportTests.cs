@@ -33,4 +33,23 @@ public class ViewportTests
         Assert.Equal(960, lx, 2);
         Assert.Equal(540, ly, 2);
     }
+
+    [Fact]
+    public void TryWindowToCanvas_maps_inside_canvas_and_rejects_letterbox_margins()
+    {
+        var wide = CanvasViewport.Fit(2400, 1080); // OffsetX = 240, Scale = 1.0
+
+        Assert.False(wide.TryWindowToCanvas(100, 540, out _, out _));
+        Assert.False(wide.TryWindowToCanvas(2300, 540, out _, out _));
+
+        Assert.True(wide.TryWindowToCanvas(240 + 960, 540, out var cx, out var cy));
+        Assert.Equal(960, cx, 2);
+        Assert.Equal(540, cy, 2);
+
+        var tall = CanvasViewport.Fit(1280, 800); // Scale = 2/3, OffsetY = 40
+        Assert.False(tall.TryWindowToCanvas(640, 20, out _, out _));
+        Assert.True(tall.TryWindowToCanvas(640, 40 + 360, out var lx, out var ly));
+        Assert.Equal(960, lx, 2);
+        Assert.Equal(540, ly, 2);
+    }
 }

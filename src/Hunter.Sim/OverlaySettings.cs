@@ -1,18 +1,50 @@
 namespace Hunter.Sim;
 
 /// <summary>Owns settings menu cursor, value editing, and Start New Run confirmation state.</summary>
-internal sealed class OverlaySettings
+internal sealed partial class OverlaySettings
 {
+    static readonly SettingsRow[] DesktopRows =
+    [
+        SettingsRow.MasterVolume,
+        SettingsRow.SfxVolume,
+        SettingsRow.MusicVolume,
+        SettingsRow.MusicEnabled,
+        SettingsRow.WindowMode,
+        SettingsRow.VSync,
+        SettingsRow.CameraZoom,
+        SettingsRow.Difficulty,
+        SettingsRow.StartNewRun,
+    ];
+
+    static readonly SettingsRow[] MobileRows =
+    [
+        SettingsRow.MasterVolume,
+        SettingsRow.SfxVolume,
+        SettingsRow.MusicVolume,
+        SettingsRow.MusicEnabled,
+        SettingsRow.CameraZoom,
+        SettingsRow.Difficulty,
+        SettingsRow.StartNewRun,
+    ];
+
+    public IReadOnlyList<SettingsRow> VisibleRows { get; }
     public bool IsOpen { get; private set; }
     public int Index { get; private set; }
     public bool IsNewRunConfirmOpen { get; private set; }
     public bool IsNewRunConfirmSelected { get; private set; }
+    SettingsRow? _activeSliderRow;
+
+    public OverlaySettings(bool supportsDisplaySettings = true)
+    {
+        VisibleRows = supportsDisplaySettings ? DesktopRows : MobileRows;
+    }
 
     public void Toggle()
     {
         IsOpen = !IsOpen;
         IsNewRunConfirmOpen = false;
         IsNewRunConfirmSelected = false;
+        _activeSliderRow = null;
     }
 
     public void Reset()
@@ -20,6 +52,7 @@ internal sealed class OverlaySettings
         IsOpen = false;
         IsNewRunConfirmOpen = false;
         IsNewRunConfirmSelected = false;
+        _activeSliderRow = null;
     }
 
     public OverlayStepResult Handle(
@@ -32,8 +65,19 @@ internal sealed class OverlaySettings
         bool down,
         int delta,
         bool activate,
-        bool cancel)
+        bool cancel,
+        OverlayTouchInput touch = default)
     {
+        if (!touch.IsDown)
+            _activeSliderRow = null;
+
+        if (touch.IsDown)
+        {
+            var touchResult = HandleTouch(active, settings, isDraftOpen, isRunOver, getActiveOverlay, touch);
+            if (touchResult.HasValue)
+                return touchResult.Value;
+        }
+
         if (IsNewRunConfirmOpen)
             return HandleNewRunConfirm(active, delta, activate, cancel);
 
@@ -45,7 +89,7 @@ internal sealed class OverlaySettings
 
         MoveCursor(up, down);
 
-        var row = (SettingsRow)Index;
+        var row = VisibleRows[Index];
         if (row == SettingsRow.StartNewRun && activate)
         {
             IsNewRunConfirmOpen = true;
@@ -76,7 +120,7 @@ internal sealed class OverlaySettings
 
     void MoveCursor(bool up, bool down)
     {
-        const int rowCount = OverlayController.SettingsRowCount;
+        var rowCount = VisibleRows.Count;
         var index = ((Index % rowCount) + rowCount) % rowCount;
         if (up)
             index = (index + rowCount - 1) % rowCount;
@@ -185,15 +229,7 @@ internal sealed class OverlaySettings
             var confirmed = IsNewRunConfirmSelected;
             IsNewRunConfirmOpen = false;
             IsNewRunConfirmSelected = false;
-            return new OverlayStepResult(
-                ActiveOverlay: active,
-                IsSimulationPaused: true,
-                SelectedDraftIndex: null,
-                ApplyAudio: false,
-                ApplyDisplay: false,
-                ApplyCamera: false,
-                SaveSettings: false,
-                StartNewRun: confirmed);
+            return OverlayController.NoEffect(active) with { StartNewRun = confirmed };
         }
 
         return OverlayController.NoEffect(active);
