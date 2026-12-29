@@ -129,7 +129,7 @@ public class HunterMovementTests
     }
 
     [Fact]
-    public void Releasing_jump_cuts_upward_velocity_to_jump_cut_speed()
+    public void Releasing_jump_does_not_cut_upward_velocity()
     {
         var (movement, hunter, collision) = Create(
             ".....",
@@ -139,10 +139,10 @@ public class HunterMovementTests
         movement.ResetCoyote();
 
         Step(movement, hunter, collision, new InputSnapshot { JumpHeld = true });
-        Assert.True(hunter.VY < -Tuning.JumpCutSpeed);
+        var vyAfterJump = hunter.VY;
 
         Step(movement, hunter, collision, new InputSnapshot { JumpHeld = false });
-        Assert.Equal(-Tuning.JumpCutSpeed + Tuning.Gravity * Tuning.Dt, hunter.VY, 0.01f);
+        Assert.Equal(vyAfterJump + Tuning.Gravity * Tuning.Dt, hunter.VY, 0.01f);
     }
 
     [Fact]

@@ -258,12 +258,12 @@ public class ChunkReachabilityTests
     [Fact]
     public void Requires_releasing_jump_after_one_way_drop_for_immediate_double_jump()
     {
-        // OneWay floor cols 0..3 at row 10; col 2 wall (rows 0..8) blocks walking right (head 520 < 540).
-        // Must drop through OneWay+right (Y=634 clears col 2) and immediately double-jump on tick 8 to reach row 8 (480px).
-        // Waiting an extra 8 ticks to reset JumpHeld drops to Y=712, where double-jump peaks at 524px > 480px.
+        // OneWay floor cols 0..3 at row 10; col 3 wall (rows 0..8) blocks walking right (head 520 < 540).
+        // Must drop through OneWay+right (Y=634 clears col 3) and immediately double-jump on tick 8 to reach row 8 (480px).
+        // Waiting an extra 8 ticks drops to Y=712, where double-jump peaks at 524px > 480px.
         var map = new TileMap(16, 18);
         for (var c = 0; c <= 3; c++) map[c, 10] = Tile.OneWay;
-        for (var r = 0; r <= 8; r++) map[2, r] = Tile.Solid;
+        for (var r = 0; r <= 8; r++) map[3, r] = Tile.Solid;
         for (var c = 4; c < 16; c++) map[c, 8] = Tile.OneWay;
 
         Assert.True(ChunkReachability.IsReachable(map, anchorRow: 10, startCol: 1));
@@ -294,8 +294,8 @@ public class ChunkReachabilityTests
     [Fact]
     public void Returns_false_when_goal_is_reached_on_2501st_dequeued_state()
     {
-        const int wallCol = 52;
-        const int width = 138;
+        const int wallCol = 90;
+        const int width = 180;
         var map = new TileMap(width, 18);
         for (var c = 0; c < width; c++) map[c, 16] = Tile.Solid;
         for (var c = 3; c <= wallCol; c++) map[c, 5] = Tile.Solid;

@@ -30,9 +30,6 @@ internal sealed class HunterMovement
         HandleJumpPress(hunter, input, collision);
         var wallKicked = ApplyBufferedJump(hunter, doubleJumpHeightStacks);
 
-        if (!input.JumpHeld && hunter.VY < -Tuning.JumpCutSpeed)
-            hunter.VY = -Tuning.JumpCutSpeed;
-
         UpdateAim(input);
         UpdateHorizontalVelocity(hunter, input.MoveX);
         hunter.VY = Math.Min(hunter.VY + Tuning.Gravity * Tuning.Dt, Tuning.MaxFallSpeed);

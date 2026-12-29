@@ -16,7 +16,6 @@ public static class Tuning
     public const float DoubleJumpSpeed = 950;
     public const float WallKickSpeedX = 600;
     public const float WallKickSpeedY = 950;
-    public const float JumpCutSpeed = 300;
 
     public const float RunSpeed = 600;
     public const float GroundAccel = 6000;
