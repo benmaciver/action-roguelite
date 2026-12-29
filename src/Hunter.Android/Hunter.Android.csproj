@@ -27,10 +27,17 @@
     <Compile Include="..\Hunter.Game\GameOverlays.Menus.cs" Link="Shared\GameOverlays.Menus.cs" />
     <Compile Include="..\Hunter.Game\GameRenderer.cs" Link="Shared\GameRenderer.cs" />
     <Compile Include="..\Hunter.Game\GameRenderer.Entities.cs" Link="Shared\GameRenderer.Entities.cs" />
+    <Compile Include="..\Hunter.Game\GameRenderer.Hunter.cs" Link="Shared\GameRenderer.Hunter.cs" />
+    <Compile Include="..\Hunter.Game\HunterAssets.cs" Link="Shared\HunterAssets.cs" />
     <Compile Include="..\Hunter.Game\HunterGame.cs" Link="Shared\HunterGame.cs" />
     <Compile Include="..\Hunter.Game\HunterGame.Menus.cs" Link="Shared\HunterGame.Menus.cs" />
     <Compile Include="..\Hunter.Game\PixelFont.cs" Link="Shared\PixelFont.cs" />
     <Compile Include="..\Hunter.Game\VirtualTouchOverlay.cs" Link="Shared\VirtualTouchOverlay.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AndroidAsset Include="..\Hunter.Game\Assets\hunter-sheet.png" Link="Assets\hunter-sheet.png" />
+    <AndroidAsset Include="..\Hunter.Game\Assets\hunter-sheet.json" Link="Assets\hunter-sheet.json" />
   </ItemGroup>
 
 </Project>
