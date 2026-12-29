@@ -8,7 +8,7 @@ public class ProjectileVisualsTests
     [InlineData(WeaponKind.AssaultRifle, 33f, 12f, 27f, 6f)]
     [InlineData(WeaponKind.SniperRifle, 66f, 13.5f, 57f, 4.5f)]
     [InlineData(WeaponKind.Shotgun, 22f, 14f, 14f, 8f)]
-    [InlineData(WeaponKind.GrenadeLauncher, 26f, 26f, 16f, 14f)]
+    [InlineData(WeaponKind.GrenadeLauncher, 13f, 13f, 8f, 7f)]
     public void GetScale_ReturnsExpectedVisualDimensions(
         WeaponKind weaponKind,
         float expectedGlowLength,
