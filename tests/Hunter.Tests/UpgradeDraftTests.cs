@@ -71,7 +71,7 @@ public class UpgradeDraftTests
 
         WalkToPortalToOpenDraft(w);
 
-        Assert.False(w.IsPortalOpen);
+        Assert.True(w.IsPortalOpen);
         Assert.True(w.IsDraftOpen);
         Assert.True(w.FlowFrozen);
         Assert.NotNull(openedChoices);
@@ -101,6 +101,7 @@ public class UpgradeDraftTests
         w.SelectDraftChoice(1);
 
         Assert.False(w.IsDraftOpen);
+        Assert.False(w.IsPortalOpen);
         Assert.Empty(w.DraftChoices);
         Assert.Equal(1, w.GetModifierStacks(chosen));
     }
@@ -131,7 +132,7 @@ public class UpgradeDraftTests
         // Walk/jump right to reach the portal at the right end of the room
         WalkToPortalToOpenDraft(w);
 
-        Assert.False(w.IsPortalOpen);
+        Assert.True(w.IsPortalOpen);
         Assert.True(w.IsDraftOpen);
         Assert.True(w.FlowFrozen);
         Assert.Equal(0, transitionedWave);
@@ -231,7 +232,7 @@ public class UpgradeDraftTests
         }
 
         Assert.True(w.IsDraftOpen);
-        Assert.False(w.IsPortalOpen);
+        Assert.True(w.IsPortalOpen);
         Assert.Equal(hunterWallX, w.Hunter.X, 0.001);
         Assert.Equal(floorY, w.Hunter.Y, 0.001);
 
@@ -454,15 +455,16 @@ public class UpgradeDraftTests
         Assert.NotEmpty(w.BlastEffects);
         Assert.True(w.BlastEffects[0].TicksRemaining > 5);
 
-        for (var tick = 0; tick < 120 && w.IsPortalOpen; tick++)
+        for (var tick = 0; tick < 120 && !w.IsDraftOpen; tick++)
         {
             Assert.NotEmpty(w.BlastEffects);
             w.Tick(Right);
         }
 
-        Assert.False(w.IsPortalOpen);
+        Assert.True(w.IsPortalOpen);
         Assert.True(w.IsDraftOpen);
         w.SelectDraftChoice(0);
+        Assert.False(w.IsPortalOpen);
         Assert.Equal(2, w.WaveNumber);
         Assert.Empty(w.BlastEffects);
     }

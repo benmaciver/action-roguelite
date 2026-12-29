@@ -254,10 +254,11 @@ public class RunProgressionTests
         hunter.X = DefaultPortal.X;
         hunter.Y = DefaultPortal.Y;
         Assert.True(progression.TryEnterPortal(hunter, unlockedFlags));
-        Assert.False(progression.IsPortalOpen);
+        Assert.True(progression.IsPortalOpen);
         Assert.True(progression.IsDraftOpen);
         Assert.True(progression.FlowFrozen);
         Assert.Equal(3, progression.DraftChoices.Count);
+        Assert.False(progression.TryEnterPortal(hunter, unlockedFlags));
 
         hunter.VX = 200f;
         hunter.VY = -50f;
@@ -266,6 +267,7 @@ public class RunProgressionTests
         var result = progression.SelectDraftChoice(hunter, 0);
         var room = result.NextRoom;
         Assert.False(progression.IsDraftOpen);
+        Assert.False(progression.IsPortalOpen);
         Assert.False(progression.FlowFrozen);
         Assert.Equal(room.Portal, progression.PortalPosition);
         Assert.Equal(room.Spawn.X, hunter.X);

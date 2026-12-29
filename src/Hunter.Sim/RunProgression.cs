@@ -89,7 +89,7 @@ public sealed class RunProgression
         return ModifierCatalog.TryGetUnlockWeapon(kind, out var weapon) ? weapon : null;
     }
 
-    /// <summary>Selects one of the 3 offered Upgrade Draft choices, closes the draft, unfreezes Flow, and generates the next room.</summary>
+    /// <summary>Selects one of the 3 offered Upgrade Draft choices, closes the draft and portal, unfreezes Flow, and generates the next room.</summary>
     public DraftSelectionResult SelectDraftChoice(HunterState hunter, int index)
     {
         if (!IsDraftOpen)
@@ -101,6 +101,7 @@ public sealed class RunProgression
         var unlocked = ApplyModifier(hunter, chosen);
         _draftChoices.Clear();
         IsDraftOpen = false;
+        IsPortalOpen = false;
         FlowFrozen = false;
 
         var nextRoom = RoomGenerator.Generate(_rng.Next());
@@ -194,13 +195,12 @@ public sealed class RunProgression
         return _draftChoices;
     }
 
-    /// <summary>If the exit portal is open and the hunter is inside it, closes the portal and opens an Upgrade Draft.</summary>
+    /// <summary>If the exit portal is open and the hunter is inside it, opens an Upgrade Draft while keeping the portal open.</summary>
     public bool TryEnterPortal(HunterState hunter, IReadOnlyList<bool> unlockedWeapons)
     {
-        if (!IsPortalOpen || !IsHunterInPortal(hunter))
+        if (!IsPortalOpen || IsDraftOpen || !IsHunterInPortal(hunter))
             return false;
 
-        IsPortalOpen = false;
         OpenDraft(unlockedWeapons);
         return true;
     }
