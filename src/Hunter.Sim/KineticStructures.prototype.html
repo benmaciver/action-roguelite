@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>PROTOTYPE (throwaway): Kinetic structure feel</title>
+<!--
+  PROTOTYPE - THROWAWAY. Answers ticket 06 (.cursor/tickets/complex-levels/06-*.md):
+  how should Moving Platform / Launch Pad / Crumble Platform / Spike Strip / Pulse Beam FEEL?
+  Mirrors Tuning.cs / HunterMovement.cs (60 Hz, 60px tiles, gravity 2400, jump 1000, run 600).
+  Not mirrored: wall-kick, Flow-based damage, enemies. Works on desktop (keys+mouse) and phones (touch).
+  Open the file directly in a browser. No build step.
+-->
+<style>
+  :root{color-scheme:dark}
+  html,body{margin:0;height:100%;background:#0b0e14;overflow:hidden;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif;color:#dfe6f3}
+  canvas{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none}
+  #hud{position:fixed;left:max(8px,env(safe-area-inset-left));top:max(6px,env(safe-area-inset-top));
+    font:11px/1.35 ui-monospace,monospace;background:#000a;padding:5px 8px;border-radius:6px;pointer-events:none;white-space:pre}
+  #menuBtn{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(6px,env(safe-area-inset-top));
+    padding:10px 14px;font-size:15px;border-radius:10px;border:1px solid #567;background:#123c;color:#fff}
+  .btn{position:fixed;display:flex;align-items:center;justify-content:center;border-radius:50%;
+    border:2px solid #8ac;background:#1a2a44aa;color:#fff;font:700 14px system-ui;touch-action:none;opacity:.85}
+  .btn.on{background:#4af;color:#012}
+  #bL{left:max(10px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:76px;height:76px}
+  #bR{left:calc(max(10px,env(safe-area-inset-left)) + 86px);bottom:calc(14px + env(safe-area-inset-bottom));width:76px;height:76px}
+  #bD{left:calc(max(10px,env(safe-area-inset-left)) + 43px);bottom:calc(98px + env(safe-area-inset-bottom));width:64px;height:64px;font-size:12px}
+  #bJ{right:max(12px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:92px;height:92px;border-color:#6f9}
+  #bF{right:calc(max(12px,env(safe-area-inset-right)) + 100px);bottom:calc(14px + env(safe-area-inset-bottom));width:72px;height:72px;border-color:#f86}
+  #panel{position:fixed;inset:0;background:#0b0e14f2;overflow:auto;padding:12px;display:none;
+    padding-top:max(12px,env(safe-area-inset-top));touch-action:pan-y;-webkit-overflow-scrolling:touch}
+  #panel.open{display:block}
+  #panel h3{margin:14px 0 6px;font-size:14px;color:#8cf}
+  .row{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px}
+  .row label{flex:0 0 46%}.row input[type=range]{flex:1;min-height:28px}.row span{flex:0 0 52px;text-align:right;font-family:monospace}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button,#panel .act{padding:12px 14px;font-size:14px;border-radius:10px;border:1px solid #567;background:#1b2a44;color:#fff}
+  textarea{width:100%;height:90px;background:#000;color:#9f9;font:11px monospace}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<button id="menuBtn">☰ Tune</button>
+<div class="btn" id="bL">◀</div><div class="btn" id="bR">▶</div><div class="btn" id="bD">DOWN</div>
+<div class="btn" id="bF">FIRE</div><div class="btn" id="bJ">JUMP</div>
+<div id="panel">
+  <button class="act" id="closeBtn">✕ Close &amp; play</button>
+  <h3>Teleport to scenario (Down+Jump = drop-through on one-ways)</h3>
+  <div class="chips" id="scen"></div>
+  <h3>Tuning (live)</h3><div id="sliders"></div>
+  <h3>Toggles</h3><div id="toggles"></div>
+  <h3>Lock values</h3>
+  <button class="act" id="dump">Show tuning JSON</button> <button class="act" id="reset">Reset defaults</button>
+  <textarea id="json" readonly></textarea>
+  <p style="font-size:12px;color:#9ab">Keys: A/D move, W/Space jump, S down, mouse aim, click/J fire. Touch: buttons + drag on screen to aim.</p>
+</div>
+<script>
+'use strict';
+// ---------- constants mirrored from Tuning.cs ----------
+const TS=60,DT=1/60,G=2400,MAXF=1500,JUMP=1000,DJUMP=950,RUN=600,GACC=6000,GTURN=12000,GDEC=6000,AACC=2400,ADRAG=150;
+const HW=20,HH=80,DROPT=10,DROPK=100,RECOIL=25,FIRE_INT=6,SHOT_SPEED=2400,INVULN=60;
+
+// ---------- tunables (the things this prototype exists to lock) ----------
+const DEFAULTS={
+  coyote:6, buffer:6,
+  hPlatSpeed:130, hPlatPause:0.6, vPlatSpeed:110, vPlatPause:0.6,
+  padVertReach:11, padDiagW:12, padDiagH:7, padCooldown:0.25, flowBurst:0.12, flowCooldown:2.5,
+  crumbleTele:0.55, crumbleBroken:3.5,
+  spikeDmg:15, spikePop:520,
+  beamDormant:1.8, beamTele:0.75, beamActive:1.0, beamDmg:20,
+  inheritX:1, inheritY:1,
+};
+const T=Object.assign({},DEFAULTS);
+const SL=[ // key,label,min,max,step
+ ['coyote','Coyote ticks',0,12,1],['buffer','Jump buffer ticks',0,12,1],
+ ['hPlatSpeed','H platform speed px/s',40,300,5],['hPlatPause','H endpoint pause s',0,2,.05],
+ ['vPlatSpeed','V platform speed px/s',40,300,5],['vPlatPause','V endpoint pause s',0,2,.05],
+ ['inheritX','Inherit platform vx (0-1)',0,1,.25],['inheritY','Inherit upward vy (0-1)',0,1,.25],
+ ['padVertReach','Pad vertical reach tiles',6,16,.5],['padDiagW','Diag pad reach W tiles',6,18,.5],['padDiagH','Diag pad reach H tiles',3,12,.5],
+ ['padCooldown','Pad retrigger s',0,1,.05],['flowBurst','Pad Flow burst',0,.4,.01],['flowCooldown','Pad Flow cooldown s',0,6,.25],
+ ['crumbleTele','Crumble telegraph s',.2,1.5,.05],['crumbleBroken','Crumble broken s',1,8,.25],
+ ['spikeDmg','Spike dmg',0,40,1],['spikePop','Spike recoil pop px/s',0,1000,20],
+ ['beamDormant','Beam dormant s',.5,4,.1],['beamTele','Beam telegraph s',.25,1.5,.05],['beamActive','Beam active s',.3,2.5,.1],['beamDmg','Beam dmg',0,40,1],
+];
+const padVertImpulse=()=>Math.sqrt(2*G*T.padVertReach*TS);
+const padDiag=()=>{const vy=Math.sqrt(2*G*T.padDiagH*TS);return{vy,vx:T.padDiagW*TS/(2*vy/G)}};
+
+// ---------- level (tiles -> px) ----------
+const R=(x,y,w,h)=>({x:x*TS,y:y*TS,w:w*TS,h:h*TS});
+const FLOOR=20, KILL=(FLOOR+7)*TS;
+const solids=[R(-2,FLOOR,38,8),R(57,FLOOR,50,8),R(57,10,6,10),R(72,10,10,10),R(84,10,10,10),R(-3,-10,1,40),R(100,-10,1,40)];
+const airs=[R(24,17,3,.33)];      // static Air Platform (comparison)
+const spikes=[R(6,FLOOR-.4,3,.4),R(14.5,FLOOR-.4,1,.4)];
+const pads=[ // vertical pad at x=13; diagonal at x=20
+  {...R(12,FLOOR-.25,2,.25),dir:0,cd:0,flowCd:0},
+  {...R(20,FLOOR-.25,2,.25),dir:1,cd:0,flowCd:0}];
+const ledges=[R(28,14,6,.5)]; // reference ledge (solid) to land diagonal pad
+solids.push(...ledges);
+const movers=[
+  {k:'h',x:37*TS,y:18*TS,w:3*TS,L:9*TS,s:0,dir:1,pause:0,dx:0,dy:0,vx:0,vy:0,speedKey:'hPlatSpeed',pauseKey:'hPlatPause'},
+  {k:'v',x:53*TS,y:10*TS,w:3*TS,L:9*TS,s:9*TS,dir:-1,pause:0,dx:0,dy:0,vx:0,vy:0,speedKey:'vPlatSpeed',pauseKey:'vPlatPause'}];
+const crumbles=[64,66,68,70].map(x=>({x:x*TS,y:10*TS,w:TS,h:.33*TS,st:0,t:0})); // st 0 intact,1 telegraph,2 broken
+const beams=[ // v beam above block x=76; h beam above block 84-94
+  {x:76*TS-14,y:2*TS,w:28,h:8*TS,ph:0,v:true},
+  {x:86*TS,y:8.2*TS,w:8*TS,h:.9*TS,ph:1.2,v:false}];
+const SCEN={
+  'Spikes':[3,FLOOR],'Launch pads':[10,FLOOR],'Air + drop-through':[25,17],
+  'H platform':[34,FLOOR],'V platform (from ledge)':[58.5,10],'Crumbles':[59,10],'Pulse beams':[73,10]};
+ledges.length=0; // (kept in solids)
+
+for(const m of movers)m.mv=m; // self-ref so ground.mv identifies moving platforms
+
+// ---------- state ----------
+const H={x:3*TS,y:FLOOR*TS,vx:0,vy:0,grounded:false,ground:null,dbl:true,coy:0,coyPlat:null,buf:0,drop:0,
+  prevJ:false,hp:100,sh:50,shDelay:0,inv:0,flow:0,aim:[1,0],fireCd:0,safe:[3*TS,FLOOR*TS]};
+const bullets=[];const stats={carryDrops:0,riding:0,peakY:0,launchY:0,launchX:0,lastLaunch:'-',lastHit:'-',jumpInfo:'-'};
+const inp={l:0,r:0,d:0,j:0,f:0,ax:1,ay:0,aimSet:false};
+
+function tele(x,y){Object.assign(H,{x:x*TS,y:y*TS,vx:0,vy:0,grounded:false,ground:null,coy:0});H.safe=[H.x,H.y];stats._wasG=false;}
+
+// ---------- simulation ----------
+function stepMovers(){
+  for(const m of movers){
+    const ox=m.x,oy=m.y,sp=T[m.speedKey];
+    if(m.pause>0){m.pause-=DT;}
+    else{m.s+=m.dir*sp*DT;
+      if(m.s>=m.L){m.s=m.L;m.dir=-1;m.pause=T[m.pauseKey];}
+      else if(m.s<=0){m.s=0;m.dir=1;m.pause=T[m.pauseKey];}}
+    if(m.k==='h')m.x=(37*TS)+m.s;else m.y=(10*TS)+m.s;
+    m.dx=m.x-ox;m.dy=m.y-oy;m.vx=m.dx/DT;m.vy=m.dy/DT;
+  }
+}
+function stepCrumbles(){
+  for(const c of crumbles){
+    if(c.st===1){c.t-=DT;if(c.t<=0){c.st=2;c.t=T.crumbleBroken;if(H.ground===c){H.grounded=false;H.ground=null;}}}
+    else if(c.st===2){c.t-=DT;if(c.t<=0)c.st=0;}
+  }
+}
+const beamState=b=>{const cyc=T.beamDormant+T.beamTele+T.beamActive;const t=((performance.now()/1000+b.ph)%cyc);
+  return t<T.beamDormant?0:t<T.beamDormant+T.beamTele?1:2;};
+const simT=()=>simTick*DT;let simTick=0;
+function beamS(b){const cyc=T.beamDormant+T.beamTele+T.beamActive;const t=((simT()+b.ph)%cyc);
+  return t<T.beamDormant?0:t<T.beamDormant+T.beamTele?1:2;}
+const ov=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+const hbox=()=>({x:H.x-HW,y:H.y-HH,w:HW*2,h:HH});
+function damage(n,src){
+  if(H.inv>0)return false;H.inv=INVULN;H.flow=Math.max(0,H.flow-.3);H.shDelay=180;
+  const a=Math.min(H.sh,n);H.sh-=a;H.hp-=n-a;stats.lastHit=src+' -'+n;
+  if(H.hp<=0){H.hp=100;H.sh=50;stats.lastHit+=' (dead: restored)';} return true;}
+
+function oneWays(){ // list of {top,x,w,ref,dy}
+  const l=[];for(const a of airs)l.push({top:a.y,x:a.x,w:a.w,ref:a,dy:0});
+  for(const m of movers)l.push({top:m.y,x:m.x,w:m.w,ref:m,dy:m.dy,mv:m});
+  for(const c of crumbles)if(c.st<2)l.push({top:c.y,x:c.x,w:c.w,ref:c,dy:0});
+  return l;}
+
+function stepHunter(){
+  // carry rider with platform before anything else
+  const wasGround=H.ground;
+  if(H.grounded&&wasGround&&wasGround.mv){H.x+=wasGround.mv.dx;H.y+=wasGround.mv.dy;stats.riding++;}
+  // jump press
+  const jp=inp.j&&!H.prevJ;H.prevJ=!!inp.j;
+  if(jp){
+    if(inp.d&&H.grounded&&H.ground&&!isSolidGround(H.ground)){H.drop=DROPT;H.vy=DROPK;H.grounded=false;H.coy=0;H.ground=null;}
+    else if(!inp.d)H.buf=T.buffer;
+  }
+  if(H.buf>0){
+    if(H.coy>0){
+      H.vy=-JUMP;
+      const p=H.coyPlat&&H.coyPlat.mv;
+      if(p){H.vx+=p.vx*T.inheritX;H.vy+=Math.min(0,p.vy)*T.inheritY;}
+      stats.jumpInfo=p?`from platform: +vx ${(p.vx*T.inheritX)|0}, +vy ${(Math.min(0,p.vy)*T.inheritY)|0}`:'from ground';
+      H.buf=0;H.coy=0;H.grounded=false;H.ground=null;
+    }else if(!H.grounded&&H.dbl){H.vy=-DJUMP;H.dbl=false;H.buf=0;}
+    else H.buf--;
+  }
+  // aim + fire
+  const L=Math.hypot(inp.ax,inp.ay);if(L>1e-4)H.aim=[inp.ax/L,inp.ay/L];
+  if(H.fireCd>0)H.fireCd--;
+  if(inp.f&&H.fireCd===0){H.fireCd=FIRE_INT;
+    bullets.push({x:H.x,y:H.y-HH*.6,vx:H.aim[0]*SHOT_SPEED,vy:H.aim[1]*SHOT_SPEED,t:.35});
+    H.vx-=H.aim[0]*RECOIL;}
+  // horizontal
+  const mx=(inp.r?1:0)-(inp.l?1:0),tgt=mx*RUN;let acc;
+  if(H.grounded)acc=tgt===0?GDEC:(Math.sign(tgt)!==Math.sign(H.vx)&&H.vx!==0?GTURN:GACC);
+  else{const over=tgt!==0&&Math.sign(H.vx)===Math.sign(tgt)&&Math.abs(H.vx)>Math.abs(tgt);acc=tgt===0||over?ADRAG:AACC;}
+  const st=acc*DT;H.vx=H.vx<tgt?Math.min(H.vx+st,tgt):Math.max(H.vx-st,tgt);
+  H.vy=Math.min(H.vy+G*DT,MAXF);if(H.drop>0)H.drop--;
+  // move X vs solids
+  H.x+=H.vx*DT;let b=hbox();
+  for(const s of solids)if(ov(b,s)){if(H.vx>0)H.x=s.x-HW;else if(H.vx<0)H.x=s.x+s.w+HW;else H.x=H.x<s.x+s.w/2?s.x-HW:s.x+s.w+HW;H.vx=0;b=hbox();}
+  // move Y
+  const prevFeet=H.y;H.y+=H.vy*DT;H.grounded=false;H.ground=null;b=hbox();
+  for(const s of solids)if(ov(b,s)){
+    if(H.vy>=0&&prevFeet<=s.y+8){H.y=s.y;H.vy=0;H.grounded=true;H.ground=s;}
+    else if(H.vy<0){H.y=s.y+s.h+HH;H.vy=0;}
+    b=hbox();}
+  if(!H.grounded&&H.vy>=0&&H.drop===0){
+    for(const o of oneWays()){
+      if(b.x+b.w>o.x&&b.x<o.x+o.w&&H.y>=o.top&&prevFeet<=o.top+6+Math.abs(o.dy)){
+        H.y=o.top;H.vy=0;H.grounded=true;H.ground=o.mv?o.mv:o.ref;
+        if(o.mv)H.ground=o.mv; if(o.ref&&o.ref.st===0){o.ref.st=1;o.ref.t=T.crumbleTele;}
+        break;}}}
+  // contact bookkeeping
+  if(H.grounded){H.dbl=true;H.coy=T.coyote;H.coyPlat=H.ground;
+    if(isSolidGround(H.ground)&&!H.ground.mv){H.safe=[H.x,H.y];stats._wasG=false;}
+    if(H.ground&&H.ground.st===1){/* committed */}
+  }else{
+    if(wasGround&&wasGround.mv&&!H.drop&&H.vy>=0&&H.coy>0&&!jp&&stats._wasG)stats.carryDrops++;
+    H.coy=Math.max(0,H.coy-1);}
+  stats._wasG=H.grounded&&H.ground&&H.ground.mv;
+  if(H.grounded&&H.ground&&H.ground.st===1&&H.ground.t>0){}
+  // structures vs hunter
+  const hb=hbox();
+  for(const p of pads){p.cd=Math.max(0,p.cd-DT);p.flowCd=Math.max(0,p.flowCd-DT);
+    if(p.cd===0&&ov(hb,p)){
+      const ft=H.y;stats.launchY=H.y;stats.launchX=H.x;stats.peakY=H.y;
+      if(p.dir===0){H.vy=-padVertImpulse();}
+      else{const d=padDiag();H.vy=-d.vy;H.vx=d.vx;}
+      H.dbl=true;H.grounded=false;H.ground=null;H.coy=0;p.cd=T.padCooldown;
+      if(p.flowCd===0){H.flow=Math.min(1,H.flow+T.flowBurst);p.flowCd=T.flowCooldown;}
+      stats.lastLaunch='launched';}}
+  if(!H.grounded&&stats.launchY&&H.y<stats.peakY)stats.peakY=H.y;
+  for(const s of spikes)if(ov(hb,s)){if(damage(T.spikeDmg,'Spike'))H.vy=Math.min(H.vy,-T.spikePop);}
+  for(const bm of beams)if(beamS(bm)===2&&ov(hb,bm))damage(T.beamDmg,'Beam');
+  if(H.inv>0)H.inv--;
+  if(H.shDelay>0)H.shDelay--;else H.sh=Math.min(50,H.sh+25*DT);
+  H.flow=Math.max(0,H.flow-.15*DT);
+  if(H.y>KILL){H.x=H.safe[0];H.y=H.safe[1];H.vx=H.vy=0;damage(10,'Pit');H.inv=0;}
+  for(let i=bullets.length-1;i>=0;i--){const q=bullets[i];q.x+=q.vx*DT;q.y+=q.vy*DT;q.t-=DT;
+    if(q.t<=0||solids.some(s=>q.x>s.x&&q.x<s.x+s.w&&q.y>s.y&&q.y<s.y+s.h))bullets.splice(i,1);}
+}
+const isSolidGround=g=>solids.includes(g);
+
+let simTickAcc=0;
+function tick(){simTick++;stepMovers();stepCrumbles();stepHunter();}
+
+// ---------- rendering ----------
+const cv=document.getElementById('c'),cx=cv.getContext('2d');let W=0,Hh=0,dpr=1,cam={x:H.x,y:H.y};
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;Hh=innerHeight;cv.width=W*dpr;cv.height=Hh*dpr;}
+addEventListener('resize',resize);resize();
+const tilesWide=()=>W<Hh?11:18;
+function draw(){
+  const sc=W/(tilesWide()*TS);
+  cam.x+=(H.x-cam.x)*.12;cam.y+=((H.y-HH/2)-cam.y)*.12;
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.fillStyle='#0b0e14';cx.fillRect(0,0,W,Hh);
+  cx.save();cx.translate(W/2,Hh*.55);cx.scale(sc,sc);cx.translate(-cam.x,-cam.y);
+  // height ruler on vertical pad
+  cx.strokeStyle='#2a3a55';cx.fillStyle='#4a6';cx.font='20px monospace';cx.lineWidth=2;
+  for(const n of [8,10,12]){const y=FLOOR*TS-n*TS;cx.beginPath();cx.moveTo(8*TS,y);cx.lineTo(18*TS,y);cx.stroke();cx.fillText(n+' tiles',8*TS,y-4);}
+  cx.fillStyle='#2b3a55';for(const s of solids)cx.fillRect(s.x,s.y,s.w,s.h);
+  cx.fillStyle='#6cf';for(const a of airs)cx.fillRect(a.x,a.y,a.w,a.h);
+  for(const m of movers){cx.fillStyle='#fd5';cx.fillRect(m.x,m.y,m.w,.33*TS);
+    cx.fillStyle='#000';cx.font='bold 22px sans-serif';cx.fillText(m.k==='h'?'◀▶':'▲▼',m.x+m.w/2-20,m.y+18);}
+  for(const c of crumbles){if(c.st===2){cx.strokeStyle='#a52';cx.setLineDash([6,6]);cx.strokeRect(c.x,c.y,c.w,c.h);cx.setLineDash([]);continue;}
+    const sh=c.st===1?(Math.random()-.5)*5:0;cx.fillStyle=c.st===1?'#f84':'#c93';cx.fillRect(c.x+sh,c.y,c.w,c.h);}
+  cx.fillStyle='#f33';for(const s of spikes){for(let x=s.x;x<s.x+s.w;x+=20){cx.beginPath();cx.moveTo(x,s.y+s.h);cx.lineTo(x+10,s.y);cx.lineTo(x+20,s.y+s.h);cx.fill();}}
+  for(const p of pads){cx.fillStyle=p.cd>0?'#fff':'#3d6';cx.fillRect(p.x,p.y,p.w,p.h);cx.fillStyle='#fff';cx.font='bold 26px sans-serif';cx.fillText(p.dir?'↗':'↑',p.x+p.w/2-10,p.y-6);}
+  for(const b of beams){const s=beamS(b);
+    cx.fillStyle='#614';cx.fillRect(b.v?b.x-6:b.x-14,b.v?b.y-14:b.y,b.v?b.w+12:14,b.v?14:b.h);
+    if(s===1){cx.fillStyle=Math.floor(simT()*12)%2?'#f6a8':'#f6a3';cx.fillRect(b.x,b.y,b.w,b.h);}
+    else if(s===2){cx.fillStyle='#f4c';cx.fillRect(b.x,b.y,b.w,b.h);}
+    else{cx.fillStyle='#f6a2';cx.fillRect(b.x,b.y,b.w,b.h);}}
+  cx.strokeStyle='#ff8';cx.lineWidth=3;for(const q of bullets){cx.beginPath();cx.moveTo(q.x,q.y);cx.lineTo(q.x-q.vx*.012,q.y-q.vy*.012);cx.stroke();}
+  // hunter
+  cx.globalAlpha=H.inv>0&&Math.floor(H.inv/4)%2?.35:1;
+  cx.fillStyle='#fff';cx.fillRect(H.x-HW,H.y-HH,HW*2,HH);
+  cx.strokeStyle='#4af';cx.lineWidth=5;cx.beginPath();cx.moveTo(H.x,H.y-HH*.6);cx.lineTo(H.x+H.aim[0]*50,H.y-HH*.6+H.aim[1]*50);cx.stroke();
+  cx.globalAlpha=1;cx.restore();
+  // hud
+  const g=H.ground,gn=!g?'air':g.mv?'moving':isSolidGround(g)?'solid':g.st!==undefined?'crumble':'air-plat';
+  document.getElementById('hud').textContent=
+   `HP ${Math.ceil(H.hp)}  SH ${Math.ceil(H.sh)}  FLOW ${(H.flow*100)|0}%\n`+
+   `ground: ${gn}  coy ${H.coy}  dbl ${H.dbl?'Y':'-'}\n`+
+   `last jump: ${stats.jumpInfo}\n`+
+   `hit: ${stats.lastHit}\n`+
+   `launch peak: ${stats.launchY?(((stats.launchY-stats.peakY)/TS).toFixed(1)):'-'} tiles up, dx ${stats.launchX?(((H.x-stats.launchX)/TS)|0):'-'}\n`+
+   `ride ticks ${stats.riding}  carry drops ${stats.carryDrops}`;
+}
+
+// ---------- input ----------
+const keys={};
+function recompute(){inp.l=keys.a||keys.ArrowLeft||inp._l;inp.r=keys.d||keys.ArrowRight||inp._r;
+  inp.d=keys.s||keys.ArrowDown||inp._d;inp.j=keys.w||keys[' ']||keys.ArrowUp||inp._j;inp.f=keys.j||inp._f||inp._mouse;}
+addEventListener('keydown',e=>{keys[e.key.length>1?e.key:e.key.toLowerCase()]=1;recompute();if(' '.includes(e.key)||e.key.startsWith('Arrow'))e.preventDefault();});
+addEventListener('keyup',e=>{keys[e.key.length>1?e.key:e.key.toLowerCase()]=0;recompute();});
+function bindBtn(id,prop){const el=document.getElementById(id);
+  const on=e=>{e.preventDefault();el.setPointerCapture(e.pointerId);inp[prop]=1;el.classList.add('on');recompute();};
+  const off=e=>{inp[prop]=0;el.classList.remove('on');recompute();};
+  el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off);
+  el.addEventListener('contextmenu',e=>e.preventDefault());}
+bindBtn('bL','_l');bindBtn('bR','_r');bindBtn('bD','_d');bindBtn('bJ','_j');bindBtn('bF','_f');
+function aimFrom(e){const sc=W/(tilesWide()*TS);const hx=W/2+(H.x-cam.x)*sc,hy=Hh*.55+(H.y-HH*.6-cam.y)*sc;inp.ax=e.clientX-hx;inp.ay=e.clientY-hy;}
+cv.addEventListener('pointerdown',e=>{aimFrom(e);if(e.pointerType==='mouse'){inp._mouse=1;recompute();}else cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons||e.pressure>0)aimFrom(e);});
+cv.addEventListener('pointerup',e=>{inp._mouse=0;recompute();});
+addEventListener('contextmenu',e=>e.preventDefault());
+
+// ---------- panel ----------
+const panel=document.getElementById('panel');
+document.getElementById('menuBtn').onclick=()=>panel.classList.add('open');
+document.getElementById('closeBtn').onclick=()=>panel.classList.remove('open');
+const sc=document.getElementById('scen');
+for(const[k,v]of Object.entries(SCEN)){const b=document.createElement('button');b.textContent=k;b.onclick=()=>{tele(v[0],v[1]);panel.classList.remove('open');};sc.appendChild(b);}
+const sl=document.getElementById('sliders'),vals={};
+function buildSliders(){sl.innerHTML='';for(const[k,l,mn,mx,st]of SL){const r=document.createElement('div');r.className='row';
+  r.innerHTML=`<label>${l}</label><input type="range" min="${mn}" max="${mx}" step="${st}" value="${T[k]}"><span>${T[k]}</span>`;
+  const i=r.querySelector('input'),s=r.querySelector('span');i.oninput=()=>{T[k]=parseFloat(i.value);s.textContent=T[k];};sl.appendChild(r);}}
+buildSliders();
+document.getElementById('toggles').innerHTML='<div class="row"><button class="act" id="heal">Full heal</button></div>';
+document.getElementById('heal').onclick=()=>{H.hp=100;H.sh=50;};
+document.getElementById('dump').onclick=()=>{document.getElementById('json').value=JSON.stringify(T,null,1);};
+document.getElementById('reset').onclick=()=>{Object.assign(T,DEFAULTS);buildSliders();stats.carryDrops=0;stats.riding=0;};
+
+// ---------- loop ----------
+let last=performance.now(),acc=0;
+function frame(now){acc+=Math.min(.1,(now-last)/1000);last=now;while(acc>=DT){tick();acc-=DT;}draw();requestAnimationFrame(frame);}
+tele(3,FLOOR);requestAnimationFrame(frame);
+</script>
+</body>
+</html>
