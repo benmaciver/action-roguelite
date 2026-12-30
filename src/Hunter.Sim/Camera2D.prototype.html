@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Prototype 05 — Vertical Camera Framing & Sightline Feel</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #0b1020;
+      --card: #111827;
+      --border: #334155;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --primary-foreground: #082f49;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --success: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+      cursor: crosshair;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .touch-control {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    button {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="range"] { width: 100%; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-2 sm:p-4">
+  <div class="max-w-7xl mx-auto space-y-2.5 sm:space-y-3">
+    <!-- Compact Header & Question -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 text-xs font-semibold rounded bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0">PROTOTYPE · 05</span>
+          <h1 class="text-sm sm:text-lg font-semibold m-0 truncate">Vertical Camera Framing &amp; Sightline Feel</h1>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnToggleTouch" class="px-2 py-1 text-xs font-medium rounded border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+            Touch Pad
+          </button>
+          <button id="btnCopyConfig" class="px-2 py-1 text-xs font-medium rounded border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+            Copy Tuning
+          </button>
+          <span id="copyToast" class="text-xs text-[var(--success)] hidden">Copied!</span>
+        </div>
+      </div>
+      <p class="hidden sm:block text-xs sm:text-sm text-[var(--muted-foreground)] mt-1.5 mb-0 max-w-4xl">
+        <strong>Question:</strong> How should <code>Camera2D</code> behave inside tall <code>96 × 18–90</code> tile <strong>Level</strong>s (1–5 rows of <code>32 × 18</code> <strong>Chunk</strong>s) so climbing, dropping through vertical seams, 360° aiming, and top/bottom world-edge clamping feel readable and responsive?
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-3">
+      <!-- Left / Primary Column: Presets + Canvas + Touch Controls + Scenarios + Telemetry -->
+      <div class="lg:col-span-8 space-y-2.5 sm:space-y-3 min-w-0">
+        <!-- Preset Switcher & Level Height -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2 sm:p-2.5 space-y-2">
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5" id="presetButtons"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]">
+            <div class="flex items-center gap-1">
+              <span class="text-xs text-[var(--muted-foreground)] mr-0.5">Rows:</span>
+              <button data-rows="1" class="row-btn px-2 py-1 text-xs rounded border border-[var(--border)]">1 (18t)</button>
+              <button data-rows="3" class="row-btn px-2 py-1 text-xs rounded border border-[var(--border)]">3 (54t)</button>
+              <button data-rows="5" class="row-btn px-2 py-1 text-xs rounded border border-[var(--border)]">5 (90t)</button>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <button id="btnAutopilot" class="px-2.5 py-1 text-xs font-medium rounded border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)]">
+                Auto-Pilot: OFF
+              </button>
+              <button id="btnResetScenario" class="px-2 py-1 text-xs font-medium rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Viewport Canvas -->
+        <div class="relative rounded-lg overflow-hidden border border-[var(--border)] bg-[#0b1020]">
+          <canvas id="gameCanvas" width="1920" height="1080" class="w-full aspect-video"></canvas>
+          <div id="presetBanner" class="absolute top-2 left-2 pointer-events-none px-2 py-0.5 rounded text-xs font-mono bg-black/75 text-cyan-200 border border-cyan-500/30">
+            Preset
+          </div>
+          <div id="blindWarning" class="hidden absolute top-2 right-2 pointer-events-none px-2 py-0.5 rounded text-xs font-mono font-semibold bg-red-950/90 text-red-200 border border-red-400/60">
+            LOW SIGHTLINE
+          </div>
+          <!-- Compact live sightline pill at bottom-left of canvas so mobile users see it without scrolling -->
+          <div id="canvasQuickHud" class="absolute bottom-2 left-2 pointer-events-none px-2 py-0.5 rounded text-xs font-mono tabular-nums bg-black/75 text-slate-200 border border-slate-500/30">
+            Below: — · Zoom: —
+          </div>
+        </div>
+
+        <!-- Mobile Multi-Touch Control Deck (directly under canvas so viewport stays 100% unobstructed) -->
+        <div id="touchDeck" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 sm:p-3 touch-control">
+          <div class="flex items-center justify-between gap-2 sm:gap-4">
+            <!-- Left Thumb: Continuous Horizontal Move Pad -->
+            <div class="flex flex-col items-center gap-1.5 flex-1 max-w-[155px]">
+              <div id="movePad" class="touch-control relative w-full h-24 rounded-xl border-2 border-[var(--border)] bg-[var(--background)] flex items-center justify-between px-3 overflow-hidden">
+                <span id="moveLeftInd" class="text-lg font-bold text-[var(--muted-foreground)] pointer-events-none">◀</span>
+                <div class="w-px h-10 bg-[var(--border)] pointer-events-none"></div>
+                <span id="moveRightInd" class="text-lg font-bold text-[var(--muted-foreground)] pointer-events-none">▶</span>
+                <div id="moveThumb" class="hidden absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-10 h-10 rounded-full bg-[var(--primary)]/35 border-2 border-[var(--primary)] pointer-events-none"></div>
+              </div>
+              <span class="text-xs text-[var(--muted-foreground)]">Slide Move</span>
+            </div>
+
+            <!-- Center: 360° Aim Thumbstick -->
+            <div class="flex flex-col items-center gap-1.5 shrink-0">
+              <div id="aimStick" class="touch-control relative w-24 h-24 rounded-full border-2 border-[var(--border)] bg-[var(--background)] flex items-center justify-center">
+                <div class="w-2 h-2 rounded-full bg-[var(--muted-foreground)]/40 pointer-events-none"></div>
+                <div id="aimKnob" class="absolute w-9 h-9 rounded-full bg-[var(--primary)]/30 border-2 border-[var(--primary)] pointer-events-none" style="left:50%; top:50%; transform:translate(-50%,-50%);"></div>
+              </div>
+              <span class="text-xs text-[var(--muted-foreground)]">360° Aim</span>
+            </div>
+
+            <!-- Right Thumb: Jump + 1-Tap Drop Through -->
+            <div class="flex flex-col gap-1.5 flex-1 max-w-[140px]">
+              <button id="btnJumpTouch" type="button" class="touch-control w-full h-14 rounded-xl border-2 border-[var(--primary)] bg-[var(--primary)]/20 text-[var(--foreground)] font-semibold text-sm active:bg-[var(--primary)] active:text-[var(--primary-foreground)]">
+                JUMP
+              </button>
+              <button id="btnDropTouch" type="button" class="touch-control w-full h-9 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium text-xs active:bg-[var(--primary)] active:text-[var(--primary-foreground)]">
+                DROP HATCH
+              </button>
+              <span class="text-xs text-center text-[var(--muted-foreground)]">Tap / Wall-Kick</span>
+            </div>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-2 text-center">
+            Tip: You can also drag directly on the game canvas to aim, or toggle <strong>Auto-Pilot</strong> to compare models hands-free.
+          </div>
+        </div>
+
+        <!-- Guided Feel Scenarios + Display Toggles -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 sm:p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold">Guided Feel Scenarios (tap to teleport):</span>
+            <div class="flex items-center gap-3 shrink-0">
+              <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="chkDebug" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>Debug</span>
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                <input id="chkMinimap" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>Minimap</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-1.5 sm:gap-2" id="scenarioButtons"></div>
+          <p id="scenarioDesc" class="text-xs text-[var(--muted-foreground)] m-0"></p>
+
+          <div class="hidden sm:block border-t border-[var(--border)] pt-2 text-xs text-[var(--muted-foreground)]">
+            <strong class="text-[var(--foreground)]">Keyboard/Mouse:</strong>
+            <code>A/D</code> Move · <code>W/Space</code> Jump / Double-Jump / Wall-Kick · <code>S + Space</code> Drop Hatch · <code>Mouse</code> Aim &amp; Fire · <code>1–4</code> Model · <code>R</code> Reset
+          </div>
+        </div>
+
+        <!-- Live Camera State Readout -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-2.5 sm:p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">Live Camera State &amp; Sightline Metrics</span>
+            <span id="stateClampBadge" class="text-xs font-mono px-2 py-0.5 rounded border border-[var(--border)]">FREE</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 text-xs font-mono tabular-nums" id="telemetryGrid">
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">Visible (tiles)</div>
+              <div id="mVisible" class="text-sm font-semibold mt-0.5">—</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">Above / Below Feet</div>
+              <div id="mAboveBelow" class="text-sm font-semibold mt-0.5">—</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">Drop Reaction</div>
+              <div id="mDropTime" class="text-sm font-semibold mt-0.5">—</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">Zoom / VY</div>
+              <div id="mZoomVy" class="text-sm font-semibold mt-0.5">—</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">Vel Lead (X, Y)</div>
+              <div id="mVelLead" class="text-sm font-semibold mt-0.5">—</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">Aim Lead (X, Y)</div>
+              <div id="mAimLead" class="text-sm font-semibold mt-0.5">—</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">Camera Offset Y</div>
+              <div id="mLagY" class="text-sm font-semibold mt-0.5">—</div>
+            </div>
+            <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]">
+              <div class="text-[var(--muted-foreground)]">Flow / Chunk</div>
+              <div id="mFlowChunk" class="text-sm font-semibold mt-0.5">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Tuning Sliders (collapsible on mobile, open on desktop) -->
+      <div class="lg:col-span-4 space-y-3 min-w-0">
+        <details id="tuningDetails" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3" open>
+          <summary class="cursor-pointer list-none flex items-center justify-between border-b border-[var(--border)] pb-2">
+            <div>
+              <h2 class="text-sm font-semibold m-0">Camera Tuning Knobs</h2>
+              <p id="presetSummary" class="text-xs text-[var(--muted-foreground)] m-0 mt-0.5"></p>
+            </div>
+            <span class="text-xs text-[var(--muted-foreground)] lg:hidden ml-2 shrink-0">Tap to toggle</span>
+          </summary>
+          <div id="slidersContainer" class="space-y-3 text-xs pt-3"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       PORTABLE PURE MODULE: Camera2DPrototype
+       Zero DOM dependencies. Mirrors src/Hunter.Sim/Camera2D.cs 1:1 so the
+       validated model and constants lift straight into Camera2D.cs.
+       ========================================================================= -->
+  <script id="camera-module">
+    const CANVAS_WIDTH = 1920;
+    const CANVAS_HEIGHT = 1080;
+    const TILE_SIZE = 60;
+    const HUNTER_HEIGHT = 80;
+    const RUN_SPEED = 600;
+    const MAX_FALL_SPEED = 1500;
+
+    function clamp(v, min, max) {
+      return v < min ? min : (v > max ? max : v);
+    }
+
+    function smoothDamp(current, target, velRef, smoothTime, dt) {
+      const omega = 2 / Math.max(0.0001, smoothTime);
+      const x = omega * dt;
+      const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+      const change = current - target;
+      const temp = (velRef.v + omega * change) * dt;
+      velRef.v = (velRef.v - omega * temp) * exp;
+      return target + (change + temp) * exp;
+    }
+
+    function clampAxis(pos, worldSize, viewportSize, zoom, minPadPx, maxPadPx) {
+      const halfView = viewportSize / (2 * zoom);
+      const minBound = halfView - minPadPx;
+      const maxBound = worldSize - halfView + maxPadPx;
+      if (minBound >= maxBound) {
+        return { value: worldSize / 2, clampedMin: true, clampedMax: true };
+      }
+      if (pos <= minBound) return { value: minBound, clampedMin: true, clampedMax: false };
+      if (pos >= maxBound) return { value: maxBound, clampedMin: false, clampedMax: true };
+      return { value: pos, clampedMin: false, clampedMax: false };
+    }
+
+    function createCameraState(worldWidth, worldHeight, params, startX, startY) {
+      const zoom = params.baseZoom * params.zoomScale;
+      const cx = clampAxis(startX, worldWidth, CANVAS_WIDTH, zoom, 0, 0).value;
+      const cy = clampAxis(
+        startY,
+        worldHeight,
+        CANVAS_HEIGHT,
+        zoom,
+        params.topClampPadTiles * TILE_SIZE,
+        params.bottomClampPadTiles * TILE_SIZE
+      ).value;
+      return {
+        x: cx,
+        y: cy,
+        anchorY: startY,
+        zoom,
+        velX: 0,
+        velY: 0,
+        velZoom: 0,
+        worldWidth,
+        worldHeight,
+        lastTelemetry: {
+          velLeadX: 0, velLeadY: 0,
+          aimLeadX: 0, aimLeadY: 0,
+          targetX: cx, targetY: cy,
+          clampedTop: false, clampedBottom: false,
+          deadzoneActive: false,
+        },
+      };
+    }
+
+    function snapCamera(state, x, y, params) {
+      state.zoom = params.baseZoom * params.zoomScale;
+      state.velX = 0;
+      state.velY = 0;
+      state.velZoom = 0;
+      state.anchorY = y;
+      state.x = clampAxis(x, state.worldWidth, CANVAS_WIDTH, state.zoom, 0, 0).value;
+      state.y = clampAxis(
+        y + params.staticBiasY,
+        state.worldHeight,
+        CANVAS_HEIGHT,
+        state.zoom,
+        params.topClampPadTiles * TILE_SIZE,
+        params.bottomClampPadTiles * TILE_SIZE
+      ).value;
+    }
+
+    function updateCamera(state, input, params, dt) {
+      if (dt <= 0) return state;
+
+      // 1. Dynamic Zoom
+      const baseZoom = params.baseZoom * params.zoomScale;
+      const minZoom = Math.min(baseZoom, params.minZoom * params.zoomScale);
+      const horizSpeedFactor = clamp(Math.abs(input.hunterVX) / (RUN_SPEED * 1.2), 0, 1);
+      const vertSpeedFactor = params.zoomUsesVerticalSpeed
+        ? clamp(Math.abs(input.hunterVY) / (MAX_FALL_SPEED * 0.72), 0, 1)
+        : 0;
+      const speedFactor = Math.max(horizSpeedFactor, vertSpeedFactor);
+      const zoomFactor = Math.max(clamp(input.flow, 0, 1), speedFactor);
+      const targetZoom = baseZoom - (baseZoom - minZoom) * zoomFactor;
+
+      const vzRef = { v: state.velZoom };
+      state.zoom = clamp(smoothDamp(state.zoom, targetZoom, vzRef, params.zoomSmoothTime, dt), minZoom, baseZoom);
+      state.velZoom = vzRef.v;
+
+      // 2. Aim Look-Ahead (X + Y, optional elliptical clamp so diagonals don't overshoot)
+      const normAimX = clamp(input.aimX / params.aimNormalizeRange, -1, 1);
+      const normAimY = clamp(input.aimY / params.aimNormalizeRange, -1, 1);
+      let aimLeadX = normAimX * params.maxAimAheadX;
+      let aimLeadY = normAimY * params.maxAimAheadY;
+      if (params.radialAimClamp && params.maxAimAheadX > 0 && params.maxAimAheadY > 0) {
+        const ex = aimLeadX / params.maxAimAheadX;
+        const ey = aimLeadY / params.maxAimAheadY;
+        const mag = Math.hypot(ex, ey);
+        if (mag > 1) {
+          aimLeadX /= mag;
+          aimLeadY /= mag;
+        }
+      }
+
+      // 3. Horizontal Velocity Look-Ahead & Smooth
+      const velLeadX = clamp(input.hunterVX * params.velAheadSecX, -params.maxVelAheadX, params.maxVelAheadX);
+      const rawTargetX = input.hunterX + velLeadX + aimLeadX;
+      const targetX = clampAxis(rawTargetX, state.worldWidth, CANVAS_WIDTH, state.zoom, 0, 0).value;
+      const vxRef = { v: state.velX };
+      state.x = clampAxis(
+        smoothDamp(state.x, targetX, vxRef, params.posSmoothX, dt),
+        state.worldWidth,
+        CANVAS_WIDTH,
+        state.zoom,
+        0,
+        0
+      ).value;
+      state.velX = vxRef.v;
+
+      // 4. Vertical Anchor (optional deadzone + landing snap + fall breakout)
+      const hunterCenterY = input.hunterY - HUNTER_HEIGHT / 2;
+      let deadzoneActive = false;
+      const hasDeadzone = params.deadzoneUp > 0 || params.deadzoneDown > 0;
+      if (!hasDeadzone) {
+        state.anchorY = hunterCenterY;
+      } else {
+        const fallingFast = input.hunterVY >= params.fallBreakoutVy;
+        if (fallingFast || input.grounded) {
+          state.anchorY = hunterCenterY;
+        } else {
+          const delta = hunterCenterY - state.anchorY;
+          if (delta < -params.deadzoneUp) {
+            state.anchorY = hunterCenterY + params.deadzoneUp;
+          } else if (delta > params.deadzoneDown) {
+            state.anchorY = hunterCenterY - params.deadzoneDown;
+          } else {
+            deadzoneActive = true;
+          }
+        }
+      }
+
+      // 5. Vertical Velocity Look-Ahead (asymmetric up vs down + drop bias)
+      let velLeadY = 0;
+      if (input.hunterVY > 0) {
+        velLeadY = clamp(input.hunterVY * params.velAheadSecDown, 0, params.maxVelAheadDown);
+      } else if (input.hunterVY < 0) {
+        velLeadY = clamp(input.hunterVY * params.velAheadSecUp, -params.maxVelAheadUp, 0);
+      }
+
+      // 6. Vertical Target, Asymmetric Smoothing, and World-Edge Clamping
+      const topPad = params.topClampPadTiles * TILE_SIZE;
+      const botPad = params.bottomClampPadTiles * TILE_SIZE;
+      const rawTargetY = state.anchorY + params.staticBiasY + velLeadY + aimLeadY;
+      const clampedTargetY = clampAxis(rawTargetY, state.worldHeight, CANVAS_HEIGHT, state.zoom, topPad, botPad);
+
+      const movingDown = clampedTargetY.value > state.y || input.hunterVY > 250;
+      const smoothY = movingDown ? params.posSmoothDown : params.posSmoothUp;
+
+      const vyRef = { v: state.velY };
+      const nextY = smoothDamp(state.y, clampedTargetY.value, vyRef, smoothY, dt);
+      const clampedNextY = clampAxis(nextY, state.worldHeight, CANVAS_HEIGHT, state.zoom, topPad, botPad);
+      state.y = clampedNextY.value;
+      state.velY = (clampedNextY.clampedMin || clampedNextY.clampedMax) ? 0 : vyRef.v;
+
+      state.lastTelemetry = {
+        velLeadX,
+        velLeadY,
+        aimLeadX,
+        aimLeadY,
+        targetX,
+        targetY: clampedTargetY.value,
+        clampedTop: clampedNextY.clampedMin,
+        clampedBottom: clampedNextY.clampedMax,
+        deadzoneActive,
+      };
+      return state;
+    }
+
+    function worldToScreen(state, wx, wy) {
+      return {
+        x: (wx - state.x) * state.zoom + CANVAS_WIDTH / 2,
+        y: (wy - state.y) * state.zoom + CANVAS_HEIGHT / 2,
+      };
+    }
+
+    function screenToWorld(state, sx, sy) {
+      return {
+        x: (sx - CANVAS_WIDTH / 2) / state.zoom + state.x,
+        y: (sy - CANVAS_HEIGHT / 2) / state.zoom + state.y,
+      };
+    }
+
+    const CAMERA_PRESETS = {
+      A: {
+        name: 'A: Baseline',
+        short: 'Current Camera2D.cs — no vertical look-ahead or drop bias. Notice blind drops!',
+        params: {
+          baseZoom: 1.50,
+          minZoom: 1.29,
+          zoomScale: 1.00,
+          zoomUsesVerticalSpeed: false,
+          zoomSmoothTime: 0.35,
+          posSmoothX: 0.16,
+          posSmoothUp: 0.16,
+          posSmoothDown: 0.16,
+          velAheadSecX: 0.22,
+          maxVelAheadX: 180,
+          velAheadSecUp: 0.00,
+          maxVelAheadUp: 0,
+          velAheadSecDown: 0.00,
+          maxVelAheadDown: 0,
+          staticBiasY: 40,
+          maxAimAheadX: 120,
+          maxAimAheadY: 0,
+          aimNormalizeRange: 400,
+          radialAimClamp: false,
+          deadzoneUp: 0,
+          deadzoneDown: 0,
+          fallBreakoutVy: 500,
+          topClampPadTiles: 0,
+          bottomClampPadTiles: 0,
+        },
+      },
+      B: {
+        name: 'B: Drop-Bias',
+        short: 'Asymmetric Y look-ahead (strong downward lead, light climb lead), faster fall smooth, 2D speed zoom, radial aim.',
+        params: {
+          baseZoom: 1.50,
+          minZoom: 1.18,
+          zoomScale: 1.00,
+          zoomUsesVerticalSpeed: true,
+          zoomSmoothTime: 0.30,
+          posSmoothX: 0.16,
+          posSmoothUp: 0.16,
+          posSmoothDown: 0.08,
+          velAheadSecX: 0.22,
+          maxVelAheadX: 180,
+          velAheadSecUp: 0.08,
+          maxVelAheadUp: 80,
+          velAheadSecDown: 0.28,
+          maxVelAheadDown: 280,
+          staticBiasY: 30,
+          maxAimAheadX: 120,
+          maxAimAheadY: 110,
+          aimNormalizeRange: 400,
+          radialAimClamp: true,
+          deadzoneUp: 0,
+          deadzoneDown: 0,
+          fallBreakoutVy: 450,
+          topClampPadTiles: 0,
+          bottomClampPadTiles: 0,
+        },
+      },
+      C: {
+        name: 'C: Deadzone',
+        short: 'Calm vertical deadzone on small hops, snaps down fast on sustained drops, +1 tile bottom breathing room.',
+        params: {
+          baseZoom: 1.42,
+          minZoom: 1.15,
+          zoomScale: 1.00,
+          zoomUsesVerticalSpeed: true,
+          zoomSmoothTime: 0.30,
+          posSmoothX: 0.16,
+          posSmoothUp: 0.20,
+          posSmoothDown: 0.08,
+          velAheadSecX: 0.22,
+          maxVelAheadX: 180,
+          velAheadSecUp: 0.04,
+          maxVelAheadUp: 50,
+          velAheadSecDown: 0.26,
+          maxVelAheadDown: 260,
+          staticBiasY: 20,
+          maxAimAheadX: 120,
+          maxAimAheadY: 130,
+          aimNormalizeRange: 400,
+          radialAimClamp: true,
+          deadzoneUp: 110,
+          deadzoneDown: 40,
+          fallBreakoutVy: 420,
+          topClampPadTiles: 0,
+          bottomClampPadTiles: 1.0,
+        },
+      },
+      D: {
+        name: 'D: Wide Combat',
+        short: 'Slightly zoomed-out base framing (1.35→1.10) for multi-story awareness with gentler camera travel.',
+        params: {
+          baseZoom: 1.35,
+          minZoom: 1.10,
+          zoomScale: 1.00,
+          zoomUsesVerticalSpeed: true,
+          zoomSmoothTime: 0.32,
+          posSmoothX: 0.16,
+          posSmoothUp: 0.15,
+          posSmoothDown: 0.10,
+          velAheadSecX: 0.22,
+          maxVelAheadX: 180,
+          velAheadSecUp: 0.10,
+          maxVelAheadUp: 100,
+          velAheadSecDown: 0.22,
+          maxVelAheadDown: 220,
+          staticBiasY: 40,
+          maxAimAheadX: 140,
+          maxAimAheadY: 120,
+          aimNormalizeRange: 400,
+          radialAimClamp: true,
+          deadzoneUp: 0,
+          deadzoneDown: 0,
+          fallBreakoutVy: 450,
+          topClampPadTiles: 0,
+          bottomClampPadTiles: 0.5,
+        },
+      },
+    };
+  </script>
+
+  <!-- =========================================================================
+       THROWAWAY SHELL: Exact Hunter.Sim Physics + 3xR Chunk Level + Touch UI
+       ========================================================================= -->
+  <script>
+    const DT = 1 / 60;
+    const HALF_W = 20;
+    const GRAVITY = 2400;
+    const JUMP_SPEED = 1000;
+    const DOUBLE_JUMP_SPEED = 950;
+    const WALL_KICK_X = 600;
+    const WALL_KICK_Y = 950;
+    const GROUND_ACCEL = 6000;
+    const GROUND_TURN_ACCEL = 12000;
+    const GROUND_DECEL = 6000;
+    const AIR_ACCEL = 2400;
+    const AIR_DRAG = 150;
+    const EPS = 0.01;
+
+    const TILE_EMPTY = 0;
+    const TILE_SOLID = 1;
+    const TILE_ONEWAY = 2;
+
+    let levelRows = 3;
+    let activePresetKey = 'B';
+    let params = { ...CAMERA_PRESETS[activePresetKey].params };
+    let autopilot = false;
+    let autopilotTime = 0;
+
+    let mapW = 96;
+    let mapH = 54;
+    let tiles = [];
+    let spikes = [];
+    let targets = [];
+    let portal = { x: 0, y: 0 };
+    let shots = [];
+    let respawnFlash = 0;
+
+    const hunter = {
+      x: 0, y: 0, vx: 0, vy: 0,
+      grounded: false, canDoubleJump: true,
+      coyote: 0, buffer: 0, wallGrace: 0, wallDir: 0, dropTimer: 0,
+      prevJumpHeld: false,
+      flow: 0,
+      lastSafeX: 0, lastSafeY: 0,
+      aimX: 1, aimY: 0,
+    };
+
+    let camera = null;
+    let activeScenarioId = 'shaftDrop';
+
+    // Desktop + Multi-Touch Input State
+    const keys = {};
+    const mouse = { canvasX: CANVAS_WIDTH * 0.65, canvasY: CANVAS_HEIGHT * 0.5, down: false, fireCd: 0 };
+    const touchInput = {
+      moveX: 0,
+      jumpHeld: false,
+      dropPulse: false,
+      useStickAim: false,
+      stickAimX: 0, // -1..1
+      stickAimY: 0, // -1..1
+      stickFiring: false,
+    };
+
+    function disableAutopilotIfActive() {
+      if (autopilot) {
+        autopilot = false;
+        updateAutopilotBtn();
+      }
+    }
+
+    function buildLevel(rows) {
+      levelRows = rows;
+      mapW = 96;
+      mapH = rows * 18;
+      tiles = new Array(mapW * mapH).fill(TILE_EMPTY);
+      spikes = [];
+      targets = [];
+
+      const setTile = (c, r, t) => {
+        if (c >= 0 && c < mapW && r >= 0 && r < mapH) tiles[r * mapW + c] = t;
+      };
+      const fillRect = (c0, r0, w, h, t) => {
+        for (let r = r0; r < r0 + h; r++)
+          for (let c = c0; c < c0 + w; c++) setTile(c, r, t);
+      };
+
+      fillRect(0, 0, 1, mapH, TILE_SOLID);
+      fillRect(mapW - 1, 0, 1, mapH, TILE_SOLID);
+
+      for (let gr = 0; gr < rows; gr++) {
+        const y0 = gr * 18;
+        const isBottom = gr === rows - 1;
+        const isTop = gr === 0;
+
+        if (isBottom) {
+          fillRect(1, y0 + 17, 44, 1, TILE_SOLID);
+          fillRect(51, y0 + 17, 44, 1, TILE_SOLID);
+          for (let c = 36; c <= 40; c++) spikes.push({ col: c, row: y0 + 16 });
+          for (let c = 54; c <= 57; c++) spikes.push({ col: c, row: y0 + 16 });
+        } else {
+          // Col 0: Center Air Platform hatch
+          fillRect(1, y0 + 17, 11, 1, TILE_SOLID);
+          fillRect(12, y0 + 17, 8, 1, TILE_ONEWAY);
+          fillRect(20, y0 + 17, 12, 1, TILE_SOLID);
+
+          // Col 1: Left hatch Air Platform + Center OPEN-AIR DROP SHAFT
+          fillRect(32, y0 + 17, 3, 1, TILE_SOLID);
+          fillRect(35, y0 + 17, 7, 1, TILE_ONEWAY);
+          fillRect(42, y0 + 17, 3, 1, TILE_SOLID);
+          fillRect(52, y0 + 17, 12, 1, TILE_SOLID);
+
+          // Col 2: Left + Right Air Platform hatches
+          fillRect(64, y0 + 17, 4, 1, TILE_SOLID);
+          fillRect(68, y0 + 17, 7, 1, TILE_ONEWAY);
+          fillRect(75, y0 + 17, 7, 1, TILE_SOLID);
+          fillRect(82, y0 + 17, 7, 1, TILE_ONEWAY);
+          fillRect(89, y0 + 17, 6, 1, TILE_SOLID);
+        }
+
+        // Col 0: Chimney + terraces
+        fillRect(10, y0 + 6, 1, 8, TILE_SOLID);
+        fillRect(21, y0 + 4, 1, 9, TILE_SOLID);
+        fillRect(3, y0 + 12, 6, 1, TILE_ONEWAY);
+        fillRect(3, y0 + 7, 6, 1, TILE_ONEWAY);
+        fillRect(13, y0 + 12, 5, 1, TILE_ONEWAY);
+        fillRect(14, y0 + 7, 5, 1, TILE_ONEWAY);
+        fillRect(23, y0 + 11, 7, 1, TILE_ONEWAY);
+        fillRect(23, y0 + 5, 7, 1, TILE_ONEWAY);
+        targets.push({ x: 16 * TILE_SIZE, y: (y0 + 5.5) * TILE_SIZE, kind: 'Drone' });
+
+        // Col 1: Drop shaft + side platforms
+        fillRect(34, y0 + 12, 8, 1, TILE_ONEWAY);
+        fillRect(34, y0 + 6, 8, 1, TILE_ONEWAY);
+        fillRect(53, y0 + 11, 8, 1, TILE_ONEWAY);
+        fillRect(53, y0 + 5, 8, 1, TILE_ONEWAY);
+        if (!isBottom && gr === rows - 2) {
+          for (let c = 54; c <= 57; c++) spikes.push({ col: c, row: y0 + 16 });
+        }
+        if (!isTop) targets.push({ x: 38 * TILE_SIZE, y: (y0 + 15.5) * TILE_SIZE, kind: 'Walker' });
+        targets.push({ x: 57 * TILE_SIZE, y: (y0 + 9.5) * TILE_SIZE, kind: 'Turret' });
+
+        // Col 2: Arena
+        if (rows >= 2 && gr % 2 === 1) {
+          fillRect(64, y0 + 1, 1, 6, TILE_SOLID);
+          fillRect(64, y0 + 13, 1, 4, TILE_SOLID);
+        }
+        fillRect(67, y0 + 12, 9, 1, TILE_ONEWAY);
+        fillRect(79, y0 + 9, 10, 1, TILE_ONEWAY);
+        fillRect(68, y0 + 5, 8, 1, TILE_ONEWAY);
+        fillRect(83, y0 + 4, 8, 1, TILE_SOLID);
+        targets.push({ x: 84 * TILE_SIZE, y: (y0 + 7.5) * TILE_SIZE, kind: 'Drone' });
+        targets.push({ x: 72 * TILE_SIZE, y: (y0 + 16) * TILE_SIZE, kind: 'Brute' });
+      }
+
+      portal = { x: 87 * TILE_SIZE, y: 4 * TILE_SIZE };
+      camera = createCameraState(mapW * TILE_SIZE, mapH * TILE_SIZE, params, 48 * TILE_SIZE, 12 * TILE_SIZE);
+      applyScenario(activeScenarioId);
+    }
+
+    const SCENARIOS = [
+      {
+        id: 'shaftDrop',
+        label: '1. Shaft Drop',
+        desc: 'Top of the open-air drop shaft above spikes & a bottom pit. Slide right into the shaft and watch how early you see landings and hazards below.',
+        getSpawn: () => ({ x: 43.5 * TILE_SIZE, y: (levelRows > 1 ? 17 : 6) * TILE_SIZE }),
+      },
+      {
+        id: 'chimneyClimb',
+        label: '2. Wall-Kick Climb',
+        desc: 'Base of the left chimney. Chain jumps, double-jumps, and wall-kicks upward while aiming up. Watch for vertical whiplash vs seeing upper ledges.',
+        getSpawn: () => ({ x: 15.5 * TILE_SIZE, y: (mapH - 1) * TILE_SIZE }),
+      },
+      {
+        id: 'hatchAimDown',
+        label: '3. Hatch & Aim 360°',
+        desc: 'Perched on an Air Platform hatch in the arena. Sweep the 360° Aim stick down and up, then tap DROP HATCH to fall through.',
+        getSpawn: () => ({ x: 71.5 * TILE_SIZE, y: (levelRows > 1 ? 17 : 12) * TILE_SIZE }),
+      },
+      {
+        id: 'worldEdges',
+        label: '4. Pit & World Edges',
+        desc: 'Bottom-row floor beside the pit and Spike Strips (or jump to ceiling on 1-row). Inspect clamping at world top/bottom edges.',
+        getSpawn: () => ({ x: 42.5 * TILE_SIZE, y: (mapH - 1) * TILE_SIZE }),
+      },
+    ];
+
+    function applyScenario(id) {
+      activeScenarioId = id;
+      const sc = SCENARIOS.find(s => s.id === id) || SCENARIOS[0];
+      const sp = sc.getSpawn();
+      hunter.x = sp.x;
+      hunter.y = sp.y;
+      hunter.vx = 0;
+      hunter.vy = 0;
+      hunter.grounded = false;
+      hunter.canDoubleJump = true;
+      hunter.flow = 0.25;
+      hunter.lastSafeX = sp.x;
+      hunter.lastSafeY = sp.y;
+      snapCamera(camera, hunter.x, hunter.y - HUNTER_HEIGHT / 2, params);
+
+      document.getElementById('scenarioDesc').textContent = sc.desc;
+      document.querySelectorAll('.scenario-btn').forEach(btn => {
+        const active = btn.dataset.scenario === id;
+        btn.className = active
+          ? 'scenario-btn px-2 py-1.5 text-xs font-medium rounded text-left border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'scenario-btn px-2 py-1.5 text-xs font-medium rounded text-left border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:opacity-90';
+      });
+    }
+
+    function tileAt(c, r) {
+      if (c < 0 || c >= mapW) return TILE_SOLID;
+      if (r < 0) return TILE_SOLID;
+      if (r >= mapH) return TILE_EMPTY;
+      return tiles[r * mapW + c];
+    }
+
+    function hasSolidInCol(col, top, bot) {
+      for (let r = top; r <= bot; r++) if (tileAt(col, r) === TILE_SOLID) return true;
+      return false;
+    }
+
+    function hasFloorInRow(c0, c1, row, allowOneWay) {
+      for (let c = c0; c <= c1; c++) {
+        const t = tileAt(c, row);
+        if (t === TILE_SOLID || (allowOneWay && t === TILE_ONEWAY)) return true;
+      }
+      return false;
+    }
+
+    function standingOnlyOnOneWay(x, y) {
+      const row = Math.floor((y + EPS) / TILE_SIZE);
+      const c0 = Math.floor((x - HALF_W + EPS) / TILE_SIZE);
+      const c1 = Math.floor((x + HALF_W - EPS) / TILE_SIZE);
+      let sawOneWay = false;
+      for (let c = c0; c <= c1; c++) {
+        const t = tileAt(c, row);
+        if (t === TILE_SOLID) return false;
+        if (t === TILE_ONEWAY) sawOneWay = true;
+      }
+      return sawOneWay;
+    }
+
+    function touchingWall(x, y) {
+      const top = Math.floor((y - HUNTER_HEIGHT + EPS) / TILE_SIZE);
+      const bot = Math.floor((y - EPS) / TILE_SIZE);
+      if (hasSolidInCol(Math.floor((x - HALF_W - 1) / TILE_SIZE), top, bot)) return -1;
+      if (hasSolidInCol(Math.floor((x + HALF_W + 1) / TILE_SIZE), top, bot)) return 1;
+      return 0;
+    }
+
+    function isTileSpiked(col, row) {
+      return spikes.some(s => s.col === col && s.row === row - 1);
+    }
+
+    function stepSimulation() {
+      let moveX = 0;
+      let jumpHeld = false;
+      let down = false;
+      let forceDropNow = false;
+
+      if (autopilot) {
+        autopilotTime += DT;
+        const cycle = autopilotTime % 8.5;
+        if (cycle < 0.05) {
+          hunter.x = 43.2 * TILE_SIZE;
+          hunter.y = (levelRows > 1 ? 17 : 6) * TILE_SIZE;
+          hunter.vx = 0; hunter.vy = 0;
+          snapCamera(camera, hunter.x, hunter.y - HUNTER_HEIGHT / 2, params);
+        }
+        if (cycle < 1.3) {
+          moveX = 1;
+          touchInput.useStickAim = false;
+          mouse.canvasX = CANVAS_WIDTH * 0.54;
+          mouse.canvasY = CANVAS_HEIGHT * 0.85;
+        } else if (cycle < 3.4) {
+          moveX = hunter.y > (mapH - 8) * TILE_SIZE ? 1 : 0;
+          mouse.canvasX = CANVAS_WIDTH * 0.52;
+          mouse.canvasY = CANVAS_HEIGHT * 0.90;
+        } else if (cycle < 5.5) {
+          moveX = -1;
+          jumpHeld = (Math.floor(cycle * 2.5) % 2 === 0);
+          mouse.canvasX = CANVAS_WIDTH * 0.35;
+          mouse.canvasY = CANVAS_HEIGHT * 0.22;
+        } else {
+          moveX = 1;
+          jumpHeld = (cycle > 6.0 && cycle < 6.4);
+          mouse.canvasX = CANVAS_WIDTH * 0.72;
+          mouse.canvasY = CANVAS_HEIGHT * (0.5 + 0.38 * Math.sin(cycle * 3));
+        }
+      } else {
+        if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+        if (touchInput.moveX !== 0) moveX = clamp(moveX + touchInput.moveX, -1, 1);
+        down = !!(keys['KeyS'] || keys['ArrowDown']);
+        jumpHeld = !!(keys['Space'] || keys['KeyW'] || keys['ArrowUp'] || touchInput.jumpHeld);
+        if (touchInput.dropPulse) {
+          forceDropNow = true;
+          touchInput.dropPulse = false;
+        }
+      }
+
+      const jumpPressed = jumpHeld && !hunter.prevJumpHeld;
+      hunter.prevJumpHeld = jumpHeld;
+
+      if (forceDropNow && hunter.grounded && standingOnlyOnOneWay(hunter.x, hunter.y)) {
+        hunter.dropTimer = 10;
+        hunter.vy = 100;
+        hunter.grounded = false;
+        hunter.coyote = 0;
+      } else if (jumpPressed) {
+        if (down && hunter.grounded && standingOnlyOnOneWay(hunter.x, hunter.y)) {
+          hunter.dropTimer = 10;
+          hunter.vy = 100;
+          hunter.grounded = false;
+          hunter.coyote = 0;
+        } else if (!down) {
+          hunter.buffer = 6;
+        }
+      }
+
+      let wallKicked = false;
+      if (hunter.buffer > 0) {
+        if (hunter.coyote > 0) {
+          hunter.vy = -JUMP_SPEED;
+          hunter.buffer = 0;
+          hunter.coyote = 0;
+          hunter.grounded = false;
+        } else if (!hunter.grounded && hunter.wallGrace > 0) {
+          hunter.vx = -hunter.wallDir * WALL_KICK_X;
+          hunter.vy = -WALL_KICK_Y;
+          hunter.canDoubleJump = true;
+          hunter.buffer = 0;
+          hunter.wallGrace = 0;
+          wallKicked = true;
+        } else if (!hunter.grounded && hunter.canDoubleJump) {
+          hunter.vy = -DOUBLE_JUMP_SPEED;
+          hunter.canDoubleJump = false;
+          hunter.buffer = 0;
+        } else {
+          hunter.buffer--;
+        }
+      }
+
+      const targetVx = moveX * RUN_SPEED;
+      let accel;
+      if (hunter.grounded) {
+        if (targetVx === 0) accel = GROUND_DECEL;
+        else accel = (Math.sign(targetVx) !== Math.sign(hunter.vx) && hunter.vx !== 0) ? GROUND_TURN_ACCEL : GROUND_ACCEL;
+      } else {
+        const overspeedSameDir = targetVx !== 0 && Math.sign(hunter.vx) === Math.sign(targetVx) && Math.abs(hunter.vx) > Math.abs(targetVx);
+        accel = (targetVx === 0 || overspeedSameDir) ? AIR_DRAG : AIR_ACCEL;
+      }
+      const step = accel * DT;
+      hunter.vx = hunter.vx < targetVx ? Math.min(hunter.vx + step, targetVx) : Math.max(hunter.vx - step, targetVx);
+
+      hunter.vy = Math.min(hunter.vy + GRAVITY * DT, MAX_FALL_SPEED);
+      if (hunter.dropTimer > 0) hunter.dropTimer--;
+
+      const nextX = hunter.x + hunter.vx * DT;
+      const top = Math.floor((hunter.y - HUNTER_HEIGHT + EPS) / TILE_SIZE);
+      const bot = Math.floor((hunter.y - EPS) / TILE_SIZE);
+      if (hunter.vx > 0) {
+        const col = Math.floor((nextX + HALF_W) / TILE_SIZE);
+        if (hasSolidInCol(col, top, bot)) { hunter.x = col * TILE_SIZE - HALF_W; hunter.vx = 0; }
+        else hunter.x = nextX;
+      } else if (hunter.vx < 0) {
+        const col = Math.floor((nextX - HALF_W) / TILE_SIZE);
+        if (hasSolidInCol(col, top, bot)) { hunter.x = (col + 1) * TILE_SIZE + HALF_W; hunter.vx = 0; }
+        else hunter.x = nextX;
+      }
+
+      const allowOneWay = hunter.dropTimer === 0;
+      const nextY = hunter.y + hunter.vy * DT;
+      const c0 = Math.floor((hunter.x - HALF_W + EPS) / TILE_SIZE);
+      const c1 = Math.floor((hunter.x + HALF_W - EPS) / TILE_SIZE);
+      if (hunter.vy >= 0) {
+        const row = Math.floor(nextY / TILE_SIZE);
+        const floorY = row * TILE_SIZE;
+        if (nextY >= floorY && hunter.y <= floorY + EPS && hasFloorInRow(c0, c1, row, allowOneWay)) {
+          hunter.y = floorY;
+          hunter.vy = 0;
+          hunter.grounded = true;
+        } else {
+          hunter.y = nextY;
+          hunter.grounded = false;
+        }
+      } else {
+        const row = Math.floor((nextY - HUNTER_HEIGHT) / TILE_SIZE);
+        if (hasFloorInRow(c0, c1, row, false)) {
+          hunter.y = (row + 1) * TILE_SIZE + HUNTER_HEIGHT;
+          hunter.vy = 0;
+          hunter.grounded = false;
+        } else {
+          hunter.y = nextY;
+          hunter.grounded = false;
+        }
+      }
+
+      hunter.coyote = hunter.grounded ? 6 : Math.max(0, hunter.coyote - 1);
+      if (hunter.grounded) {
+        hunter.canDoubleJump = true;
+        hunter.wallGrace = 0;
+        hunter.wallDir = 0;
+        const centerCol = Math.floor(hunter.x / TILE_SIZE);
+        const floorRow = Math.floor((hunter.y + EPS) / TILE_SIZE);
+        if (tileAt(centerCol, floorRow) === TILE_SOLID && !isTileSpiked(centerCol, floorRow)) {
+          hunter.lastSafeX = hunter.x;
+          hunter.lastSafeY = hunter.y;
+        }
+      } else {
+        const wall = touchingWall(hunter.x, hunter.y);
+        if (wall !== 0) { hunter.wallDir = wall; hunter.wallGrace = 6; }
+        else if (hunter.wallGrace > 0) hunter.wallGrace--;
+      }
+
+      const hCol = Math.floor(hunter.x / TILE_SIZE);
+      const hFootRow = Math.floor((hunter.y - 4) / TILE_SIZE);
+      if (spikes.some(s => s.col === hCol && s.row === hFootRow)) {
+        hunter.vy = -520;
+        hunter.grounded = false;
+        respawnFlash = 14;
+      }
+
+      if (hunter.y > (mapH + 1) * TILE_SIZE) {
+        hunter.x = hunter.lastSafeX;
+        hunter.y = hunter.lastSafeY;
+        hunter.vx = 0;
+        hunter.vy = 0;
+        hunter.coyote = 6;
+        respawnFlash = 20;
+      }
+      if (respawnFlash > 0) respawnFlash--;
+
+      if (wallKicked) hunter.flow = Math.min(1, hunter.flow + 0.15);
+      const movingFast = Math.hypot(hunter.vx, hunter.vy) >= 100;
+      if (movingFast) {
+        hunter.flow = Math.min(1, hunter.flow + (0.25 + (hunter.grounded ? 0 : 0.20)) * DT);
+      } else {
+        hunter.flow = Math.max(0, hunter.flow - 0.40 * DT);
+      }
+
+      // Resolve 360° Aim (touch stick OR mouse/canvas touch)
+      let aimWorldX, aimWorldY;
+      if (touchInput.useStickAim && !autopilot) {
+        aimWorldX = touchInput.stickAimX * params.aimNormalizeRange;
+        aimWorldY = touchInput.stickAimY * params.aimNormalizeRange;
+      } else {
+        const wMouse = screenToWorld(camera, mouse.canvasX, mouse.canvasY);
+        aimWorldX = wMouse.x - hunter.x;
+        aimWorldY = wMouse.y - (hunter.y - HUNTER_HEIGHT / 2);
+      }
+      const aimLen = Math.hypot(aimWorldX, aimWorldY);
+      if (aimLen > 1) {
+        hunter.aimX = aimWorldX / aimLen;
+        hunter.aimY = aimWorldY / aimLen;
+      }
+
+      if (mouse.fireCd > 0) mouse.fireCd--;
+      const firing = (mouse.down || touchInput.stickFiring) && !autopilot;
+      if (firing && mouse.fireCd === 0) {
+        mouse.fireCd = 6;
+        shots.push({
+          x0: hunter.x + hunter.aimX * 26,
+          y0: hunter.y - 44 + hunter.aimY * 26,
+          x1: hunter.x + hunter.aimX * 680,
+          y1: hunter.y - 44 + hunter.aimY * 680,
+          ttl: 4,
+        });
+      }
+      for (let i = shots.length - 1; i >= 0; i--) {
+        if (--shots[i].ttl <= 0) shots.splice(i, 1);
+      }
+
+      updateCamera(camera, {
+        hunterX: hunter.x,
+        hunterY: hunter.y,
+        hunterVX: hunter.vx,
+        hunterVY: hunter.vy,
+        grounded: hunter.grounded,
+        aimX: aimWorldX,
+        aimY: aimWorldY,
+        flow: hunter.flow,
+      }, params, DT);
+    }
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function draw() {
+      ctx.save();
+      ctx.fillStyle = '#0b1020';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      ctx.save();
+      ctx.translate(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2);
+      ctx.scale(camera.zoom, camera.zoom);
+      ctx.translate(-camera.x, -camera.y);
+
+      ctx.fillStyle = '#060913';
+      ctx.fillRect(-1200, -1200, mapW * TILE_SIZE + 2400, mapH * TILE_SIZE + 2400);
+      ctx.fillStyle = '#0e1629';
+      ctx.fillRect(0, 0, mapW * TILE_SIZE, mapH * TILE_SIZE);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 2;
+      for (let c = 0; c <= mapW; c += 32) {
+        ctx.beginPath();
+        ctx.moveTo(c * TILE_SIZE, 0);
+        ctx.lineTo(c * TILE_SIZE, mapH * TILE_SIZE);
+        ctx.stroke();
+      }
+      for (let r = 0; r <= mapH; r += 18) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * TILE_SIZE);
+        ctx.lineTo(mapW * TILE_SIZE, r * TILE_SIZE);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
+      ctx.font = 'bold 28px monospace';
+      const colNames = ['CHIMNEY', 'DROP SHAFT', 'ARENA'];
+      for (let gr = 0; gr < levelRows; gr++) {
+        for (let gc = 0; gc < 3; gc++) {
+          ctx.fillText(`ROW ${gr + 1}/${levelRows} · ${colNames[gc]}`, (gc * 32 + 2) * TILE_SIZE, (gr * 18 + 2.2) * TILE_SIZE);
+        }
+      }
+
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(mapW * TILE_SIZE, 0);
+      ctx.moveTo(0, mapH * TILE_SIZE);
+      ctx.lineTo(mapW * TILE_SIZE, mapH * TILE_SIZE);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const halfW = CANVAS_WIDTH / (2 * camera.zoom);
+      const halfH = CANVAS_HEIGHT / (2 * camera.zoom);
+      const minC = Math.max(0, Math.floor((camera.x - halfW) / TILE_SIZE) - 1);
+      const maxC = Math.min(mapW - 1, Math.ceil((camera.x + halfW) / TILE_SIZE) + 1);
+      const minR = Math.max(0, Math.floor((camera.y - halfH) / TILE_SIZE) - 1);
+      const maxR = Math.min(mapH - 1, Math.ceil((camera.y + halfH) / TILE_SIZE) + 1);
+
+      for (let r = minR; r <= maxR; r++) {
+        for (let c = minC; c <= maxC; c++) {
+          const t = tiles[r * mapW + c];
+          if (t === TILE_SOLID) {
+            ctx.fillStyle = '#24304a';
+            ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = '#3b4d71';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(c * TILE_SIZE + 1, r * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          } else if (t === TILE_ONEWAY) {
+            ctx.fillStyle = '#22d3ee';
+            ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, 14);
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.25)';
+            ctx.fillRect(c * TILE_SIZE, r * TILE_SIZE + 14, TILE_SIZE, 8);
+          }
+        }
+      }
+
+      for (const s of spikes) {
+        const sx = s.col * TILE_SIZE;
+        const sy = (s.row + 1) * TILE_SIZE;
+        ctx.fillStyle = '#f97316';
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(sx + i * 20 + 2, sy);
+          ctx.lineTo(sx + i * 20 + 10, sy - 24);
+          ctx.lineTo(sx + i * 20 + 18, sy);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(portal.x, portal.y - 50, 34, 50, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+      ctx.fill();
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = 'bold 18px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('PORTAL', portal.x, portal.y - 110);
+      ctx.restore();
+
+      for (const tg of targets) {
+        ctx.fillStyle = tg.kind === 'Drone' ? '#f43f5e' : tg.kind === 'Turret' ? '#eab308' : '#ef4444';
+        ctx.fillRect(tg.x - 18, tg.y - 44, 36, 44);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.font = '14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(tg.kind, tg.x, tg.y - 50);
+      }
+
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      for (const sh of shots) {
+        ctx.beginPath();
+        ctx.moveTo(sh.x0, sh.y0);
+        ctx.lineTo(sh.x1, sh.y1);
+        ctx.stroke();
+      }
+
+      const hCenterY = hunter.y - HUNTER_HEIGHT / 2;
+      ctx.fillStyle = respawnFlash > 0 ? '#fb7185' : '#38bdf8';
+      ctx.fillRect(hunter.x - HALF_W, hunter.y - HUNTER_HEIGHT, HALF_W * 2, HUNTER_HEIGHT);
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(hunter.x - HALF_W, hunter.y - HUNTER_HEIGHT, HALF_W * 2, HUNTER_HEIGHT);
+
+      // Aim reticle
+      let retX, retY;
+      if (touchInput.useStickAim && !autopilot) {
+        retX = hunter.x + touchInput.stickAimX * 260;
+        retY = hCenterY + touchInput.stickAimY * 260;
+      } else {
+        const wMouse = screenToWorld(camera, mouse.canvasX, mouse.canvasY);
+        retX = wMouse.x;
+        retY = wMouse.y;
+      }
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(hunter.x, hCenterY);
+      ctx.lineTo(retX, retY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(retX, retY, 14, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (document.getElementById('chkDebug').checked) {
+        const tel = camera.lastTelemetry;
+        if (params.deadzoneUp > 0 || params.deadzoneDown > 0) {
+          ctx.fillStyle = tel.deadzoneActive ? 'rgba(34, 197, 94, 0.14)' : 'rgba(250, 204, 21, 0.08)';
+          ctx.fillRect(hunter.x - 140, camera.anchorY - params.deadzoneUp, 280, params.deadzoneUp + params.deadzoneDown);
+          ctx.strokeStyle = tel.deadzoneActive ? '#4ade80' : '#facc15';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(hunter.x - 140, camera.anchorY - params.deadzoneUp, 280, params.deadzoneUp + params.deadzoneDown);
+        }
+
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(hunter.x, camera.anchorY + params.staticBiasY);
+        ctx.lineTo(hunter.x + tel.velLeadX, camera.anchorY + params.staticBiasY + tel.velLeadY);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(hunter.x + tel.velLeadX, camera.anchorY + params.staticBiasY + tel.velLeadY);
+        ctx.lineTo(tel.targetX, tel.targetY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e879f9';
+        ctx.beginPath();
+        ctx.arc(tel.targetX, tel.targetY, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(camera.x - 18, camera.y);
+        ctx.lineTo(camera.x + 18, camera.y);
+        ctx.moveTo(camera.x, camera.y - 18);
+        ctx.lineTo(camera.x, camera.y + 18);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+
+      if (document.getElementById('chkMinimap').checked) {
+        const mmW = 240;
+        const mmH = Math.min(240, mmW * (mapH / mapW));
+        const mmX = CANVAS_WIDTH - mmW - 22;
+        const mmY = CANVAS_HEIGHT - mmH - 22;
+        const sx = mmW / (mapW * TILE_SIZE);
+        const sy = mmH / (mapH * TILE_SIZE);
+
+        ctx.fillStyle = 'rgba(7, 11, 22, 0.84)';
+        ctx.fillRect(mmX - 6, mmY - 6, mmW + 12, mmH + 12);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(mmX - 6, mmY - 6, mmW + 12, mmH + 12);
+
+        for (let r = 0; r < mapH; r++) {
+          for (let c = 0; c < mapW; c++) {
+            const t = tiles[r * mapW + c];
+            if (t === TILE_SOLID) {
+              ctx.fillStyle = '#475569';
+              ctx.fillRect(mmX + c * TILE_SIZE * sx, mmY + r * TILE_SIZE * sy, Math.max(2, TILE_SIZE * sx), Math.max(2, TILE_SIZE * sy));
+            } else if (t === TILE_ONEWAY) {
+              ctx.fillStyle = '#22d3ee';
+              ctx.fillRect(mmX + c * TILE_SIZE * sx, mmY + r * TILE_SIZE * sy, Math.max(2, TILE_SIZE * sx), Math.max(1.5, TILE_SIZE * sy * 0.5));
+            }
+          }
+        }
+        ctx.fillStyle = '#f97316';
+        for (const sp of spikes) {
+          ctx.fillRect(mmX + sp.col * TILE_SIZE * sx, mmY + sp.row * TILE_SIZE * sy, Math.max(3, TILE_SIZE * sx), Math.max(3, TILE_SIZE * sy));
+        }
+
+        const viewW = CANVAS_WIDTH / camera.zoom;
+        const viewH = CANVAS_HEIGHT / camera.zoom;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(
+          mmX + (camera.x - viewW / 2) * sx,
+          mmY + (camera.y - viewH / 2) * sy,
+          viewW * sx,
+          viewH * sy
+        );
+
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(mmX + hunter.x * sx, mmY + (hunter.y - 40) * sy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function updateTelemetryUI() {
+      const tel = camera.lastTelemetry;
+      const viewW = CANVAS_WIDTH / camera.zoom;
+      const viewH = CANVAS_HEIGHT / camera.zoom;
+      const topY = camera.y - viewH / 2;
+      const botY = camera.y + viewH / 2;
+      const tilesAbove = (hunter.y - HUNTER_HEIGHT - topY) / TILE_SIZE;
+      const tilesBelow = (botY - hunter.y) / TILE_SIZE;
+      const pxBelow = Math.max(0, botY - hunter.y);
+      const dropMs = hunter.vy > 120 ? Math.round((pxBelow / hunter.vy) * 1000) : null;
+
+      document.getElementById('mVisible').textContent = `${(viewW / TILE_SIZE).toFixed(1)} × ${(viewH / TILE_SIZE).toFixed(1)}`;
+      document.getElementById('mAboveBelow').textContent = `${tilesAbove.toFixed(1)}t / ${tilesBelow.toFixed(1)}t`;
+      document.getElementById('mDropTime').textContent = dropMs !== null ? `${dropMs} ms` : 'grounded / rising';
+      document.getElementById('mZoomVy').textContent = `${camera.zoom.toFixed(2)}x / ${Math.round(hunter.vy)}`;
+      document.getElementById('mVelLead').textContent = `${Math.round(tel.velLeadX)}, ${Math.round(tel.velLeadY)} px`;
+      document.getElementById('mAimLead').textContent = `${Math.round(tel.aimLeadX)}, ${Math.round(tel.aimLeadY)} px`;
+      document.getElementById('mLagY').textContent = `${Math.round(camera.y - (hunter.y - 40))} px`;
+
+      const chunkC = clamp(Math.floor(hunter.x / (32 * TILE_SIZE)) + 1, 1, 3);
+      const chunkR = clamp(Math.floor(hunter.y / (18 * TILE_SIZE)) + 1, 1, levelRows);
+      document.getElementById('mFlowChunk').textContent = `${Math.round(hunter.flow * 100)}% · C(${chunkC},${chunkR})`;
+
+      const dropStr = dropMs !== null ? ` · ${dropMs}ms` : '';
+      document.getElementById('canvasQuickHud').textContent = `Below: ${tilesBelow.toFixed(1)}t${dropStr} · Zoom: ${camera.zoom.toFixed(2)}x`;
+
+      const clampBadge = document.getElementById('stateClampBadge');
+      clampBadge.textContent = tel.clampedTop && tel.clampedBottom ? 'CLAMPED TOP + BOTTOM'
+        : tel.clampedTop ? 'CLAMPED TOP'
+        : tel.clampedBottom ? 'CLAMPED BOTTOM'
+        : tel.deadzoneActive ? 'IN DEADZONE'
+        : 'FREE';
+
+      const blindWarn = document.getElementById('blindWarning');
+      if (dropMs !== null && dropMs < 280) {
+        blindWarn.textContent = `BLIND: ${tilesBelow.toFixed(1)}t (${dropMs}ms)`;
+        blindWarn.classList.remove('hidden');
+      } else {
+        blindWarn.classList.add('hidden');
+      }
+    }
+
+    const SLIDER_GROUPS = [
+      {
+        title: 'Vertical Velocity & Drop Bias',
+        items: [
+          { key: 'velAheadSecDown', label: 'Downward Look-Ahead (s)', min: 0, max: 0.45, step: 0.01 },
+          { key: 'maxVelAheadDown', label: 'Max Downward Lead (px)', min: 0, max: 420, step: 10 },
+          { key: 'velAheadSecUp', label: 'Upward Look-Ahead (s)', min: 0, max: 0.30, step: 0.01 },
+          { key: 'maxVelAheadUp', label: 'Max Upward Lead (px)', min: 0, max: 220, step: 10 },
+          { key: 'staticBiasY', label: 'Static Vertical Bias (+down px)', min: -60, max: 120, step: 5 },
+        ],
+      },
+      {
+        title: 'Aim Look-Ahead (360°)',
+        items: [
+          { key: 'maxAimAheadX', label: 'Horizontal Aim Limit (px)', min: 0, max: 220, step: 10 },
+          { key: 'maxAimAheadY', label: 'Vertical Aim Limit (px)', min: 0, max: 220, step: 10 },
+          { key: 'radialAimClamp', label: 'Elliptical Radial Clamp', type: 'bool' },
+        ],
+      },
+      {
+        title: 'Smoothing, Deadzone & Zoom',
+        items: [
+          { key: 'posSmoothDown', label: 'Smooth Time Falling (s)', min: 0.04, max: 0.25, step: 0.01 },
+          { key: 'posSmoothUp', label: 'Smooth Time Rising/Idle (s)', min: 0.06, max: 0.30, step: 0.01 },
+          { key: 'deadzoneUp', label: 'Upward Deadzone (px)', min: 0, max: 180, step: 10 },
+          { key: 'deadzoneDown', label: 'Downward Deadzone (px)', min: 0, max: 120, step: 10 },
+          { key: 'baseZoom', label: 'Base Zoom', min: 1.10, max: 1.70, step: 0.01 },
+          { key: 'minZoom', label: 'Min Dynamic Zoom', min: 0.95, max: 1.50, step: 0.01 },
+          { key: 'zoomScale', label: 'User ZoomScale Setting', min: 0.75, max: 1.25, step: 0.05 },
+          { key: 'zoomUsesVerticalSpeed', label: 'Vertical Speed Triggers Zoom-Out', type: 'bool' },
+        ],
+      },
+      {
+        title: 'World-Edge Clamping Margins',
+        items: [
+          { key: 'topClampPadTiles', label: 'Top Overscan Margin (tiles)', min: 0, max: 2.0, step: 0.25 },
+          { key: 'bottomClampPadTiles', label: 'Bottom Overscan Margin (tiles)', min: 0, max: 2.0, step: 0.25 },
+        ],
+      },
+    ];
+
+    function setupTouchControls() {
+      const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 820;
+      const touchDeck = document.getElementById('touchDeck');
+      const btnToggle = document.getElementById('btnToggleTouch');
+      const tuningDetails = document.getElementById('tuningDetails');
+
+      if (!isTouchDevice) {
+        touchDeck.classList.add('hidden');
+      } else {
+        // Keep sliders collapsed initially on phones so controls + telemetry fit cleanly
+        tuningDetails.open = false;
+      }
+
+      const syncToggleBtn = () => {
+        const visible = !touchDeck.classList.contains('hidden');
+        btnToggle.textContent = visible ? 'Hide Touch Pad' : 'Touch Pad';
+      };
+      syncToggleBtn();
+      btnToggle.addEventListener('click', () => {
+        touchDeck.classList.toggle('hidden');
+        syncToggleBtn();
+      });
+
+      // 1. Continuous Horizontal Move Pad (multi-touch via pointerId)
+      const movePad = document.getElementById('movePad');
+      const moveThumb = document.getElementById('moveThumb');
+      const moveLeftInd = document.getElementById('moveLeftInd');
+      const moveRightInd = document.getElementById('moveRightInd');
+      let movePointerId = null;
+
+      function updateMoveFromClientX(clientX) {
+        const rect = movePad.getBoundingClientRect();
+        const rel = clamp((clientX - rect.left) / rect.width, 0, 1);
+        const norm = (rel - 0.5) * 2; // -1..1
+        // Small center deadzone so thumb rest doesn't jitter, crisp full speed past 0.25
+        touchInput.moveX = Math.abs(norm) < 0.12 ? 0 : Math.sign(norm) * clamp(Math.abs(norm) * 1.4, 0.35, 1);
+        moveThumb.classList.remove('hidden');
+        moveThumb.style.left = `${rel * 100}%`;
+        moveLeftInd.style.color = touchInput.moveX < 0 ? 'var(--primary)' : '';
+        moveRightInd.style.color = touchInput.moveX > 0 ? 'var(--primary)' : '';
+      }
+
+      function clearMove() {
+        movePointerId = null;
+        touchInput.moveX = 0;
+        moveThumb.classList.add('hidden');
+        moveLeftInd.style.color = '';
+        moveRightInd.style.color = '';
+      }
+
+      movePad.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        disableAutopilotIfActive();
+        movePointerId = e.pointerId;
+        movePad.setPointerCapture(e.pointerId);
+        updateMoveFromClientX(e.clientX);
+      });
+      movePad.addEventListener('pointermove', e => {
+        if (e.pointerId !== movePointerId) return;
+        e.preventDefault();
+        updateMoveFromClientX(e.clientX);
+      });
+      movePad.addEventListener('pointerup', e => { if (e.pointerId === movePointerId) clearMove(); });
+      movePad.addEventListener('pointercancel', e => { if (e.pointerId === movePointerId) clearMove(); });
+
+      // 2. 360° Aim Thumbstick (multi-touch via pointerId)
+      const aimStick = document.getElementById('aimStick');
+      const aimKnob = document.getElementById('aimKnob');
+      let aimPointerId = null;
+
+      function updateAimStick(clientX, clientY) {
+        const rect = aimStick.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.38;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        aimKnob.style.left = `${50 + (dx / rect.width) * 100}%`;
+        aimKnob.style.top = `${50 + (dy / rect.height) * 100}%`;
+        const normX = dx / maxR;
+        const normY = dy / maxR;
+        touchInput.useStickAim = true;
+        touchInput.stickAimX = normX;
+        touchInput.stickAimY = normY;
+        touchInput.stickFiring = dist > maxR * 0.55;
+      }
+
+      function releaseAimStick() {
+        aimPointerId = null;
+        touchInput.stickFiring = false;
+        // Return knob visually to center and neutralize aim lead gently when released
+        aimKnob.style.left = '50%';
+        aimKnob.style.top = '50%';
+        touchInput.stickAimX = 0;
+        touchInput.stickAimY = 0;
+      }
+
+      aimStick.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        disableAutopilotIfActive();
+        aimPointerId = e.pointerId;
+        aimStick.setPointerCapture(e.pointerId);
+        updateAimStick(e.clientX, e.clientY);
+      });
+      aimStick.addEventListener('pointermove', e => {
+        if (e.pointerId !== aimPointerId) return;
+        e.preventDefault();
+        updateAimStick(e.clientX, e.clientY);
+      });
+      aimStick.addEventListener('pointerup', e => { if (e.pointerId === aimPointerId) releaseAimStick(); });
+      aimStick.addEventListener('pointercancel', e => { if (e.pointerId === aimPointerId) releaseAimStick(); });
+
+      // 3. Jump Button (multi-touch via pointerId)
+      const btnJump = document.getElementById('btnJumpTouch');
+      let jumpPointerId = null;
+      btnJump.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        disableAutopilotIfActive();
+        jumpPointerId = e.pointerId;
+        btnJump.setPointerCapture(e.pointerId);
+        touchInput.jumpHeld = true;
+      });
+      const releaseJump = e => {
+        if (e.pointerId === jumpPointerId) {
+          jumpPointerId = null;
+          touchInput.jumpHeld = false;
+        }
+      };
+      btnJump.addEventListener('pointerup', releaseJump);
+      btnJump.addEventListener('pointercancel', releaseJump);
+
+      // 4. 1-Tap Drop Hatch Button
+      const btnDrop = document.getElementById('btnDropTouch');
+      btnDrop.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        disableAutopilotIfActive();
+        touchInput.dropPulse = true;
+      });
+
+      // 5. Direct Touch-Aim on Canvas (tap or drag on the viewport to aim there)
+      let canvasPointerId = null;
+      function setCanvasPointer(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        mouse.canvasX = ((clientX - rect.left) / rect.width) * CANVAS_WIDTH;
+        mouse.canvasY = ((clientY - rect.top) / rect.height) * CANVAS_HEIGHT;
+        touchInput.useStickAim = false;
+      }
+      canvas.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'touch') {
+          e.preventDefault();
+          disableAutopilotIfActive();
+          canvasPointerId = e.pointerId;
+          canvas.setPointerCapture(e.pointerId);
+          setCanvasPointer(e.clientX, e.clientY);
+          mouse.down = true;
+        } else {
+          setCanvasPointer(e.clientX, e.clientY);
+          mouse.down = true;
+        }
+      });
+      canvas.addEventListener('pointermove', e => {
+        if (e.pointerType === 'touch') {
+          if (e.pointerId !== canvasPointerId) return;
+          e.preventDefault();
+          setCanvasPointer(e.clientX, e.clientY);
+        } else {
+          setCanvasPointer(e.clientX, e.clientY);
+        }
+      });
+      canvas.addEventListener('pointerup', e => {
+        if (e.pointerType === 'touch' && e.pointerId === canvasPointerId) {
+          canvasPointerId = null;
+          mouse.down = false;
+        } else if (e.pointerType !== 'touch') {
+          mouse.down = false;
+        }
+      });
+      canvas.addEventListener('pointercancel', e => {
+        if (e.pointerId === canvasPointerId) {
+          canvasPointerId = null;
+          mouse.down = false;
+        }
+      });
+    }
+
+    function buildUI() {
+      const pWrap = document.getElementById('presetButtons');
+      Object.entries(CAMERA_PRESETS).forEach(([key, preset]) => {
+        const btn = document.createElement('button');
+        btn.dataset.preset = key;
+        btn.textContent = preset.name;
+        btn.addEventListener('click', () => selectPreset(key));
+        pWrap.appendChild(btn);
+      });
+
+      document.querySelectorAll('.row-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          buildLevel(parseInt(btn.dataset.rows, 10));
+          updateRowButtons();
+        });
+      });
+
+      const sWrap = document.getElementById('scenarioButtons');
+      SCENARIOS.forEach(sc => {
+        const btn = document.createElement('button');
+        btn.dataset.scenario = sc.id;
+        btn.textContent = sc.label;
+        btn.addEventListener('click', () => {
+          autopilot = false;
+          updateAutopilotBtn();
+          applyScenario(sc.id);
+        });
+        sWrap.appendChild(btn);
+      });
+
+      document.getElementById('btnResetScenario').addEventListener('click', () => {
+        applyScenario(activeScenarioId);
+      });
+
+      const container = document.getElementById('slidersContainer');
+      SLIDER_GROUPS.forEach(group => {
+        const sec = document.createElement('div');
+        sec.className = 'space-y-2 pb-2 border-b border-[var(--border)] last:border-b-0 last:pb-0';
+        const h = document.createElement('div');
+        h.className = 'font-semibold text-[var(--foreground)]';
+        h.textContent = group.title;
+        sec.appendChild(h);
+
+        group.items.forEach(item => {
+          const row = document.createElement('div');
+          if (item.type === 'bool') {
+            row.className = 'flex items-center justify-between gap-2 py-0.5';
+            const lbl = document.createElement('label');
+            lbl.className = 'text-[var(--muted-foreground)] cursor-pointer select-none';
+            lbl.textContent = item.label;
+            const inp = document.createElement('input');
+            inp.type = 'checkbox';
+            inp.id = `ctrl_${item.key}`;
+            inp.className = 'accent-[var(--primary)] w-4 h-4';
+            inp.addEventListener('change', () => {
+              params[item.key] = inp.checked;
+              markCustomBanner();
+            });
+            row.appendChild(lbl);
+            row.appendChild(inp);
+          } else {
+            const top = document.createElement('div');
+            top.className = 'flex items-center justify-between';
+            const lbl = document.createElement('span');
+            lbl.className = 'text-[var(--muted-foreground)]';
+            lbl.textContent = item.label;
+            const val = document.createElement('span');
+            val.id = `val_${item.key}`;
+            val.className = 'font-mono tabular-nums text-[var(--foreground)]';
+            top.appendChild(lbl);
+            top.appendChild(val);
+
+            const inp = document.createElement('input');
+            inp.type = 'range';
+            inp.id = `ctrl_${item.key}`;
+            inp.min = item.min;
+            inp.max = item.max;
+            inp.step = item.step;
+            inp.className = 'accent-[var(--primary)] h-5';
+            inp.addEventListener('input', () => {
+              params[item.key] = parseFloat(inp.value);
+              val.textContent = formatVal(item.key, params[item.key]);
+              markCustomBanner();
+            });
+            row.appendChild(top);
+            row.appendChild(inp);
+          }
+          sec.appendChild(row);
+        });
+        container.appendChild(sec);
+      });
+
+      document.getElementById('btnAutopilot').addEventListener('click', () => {
+        autopilot = !autopilot;
+        autopilotTime = 0;
+        updateAutopilotBtn();
+      });
+
+      document.getElementById('btnCopyConfig').addEventListener('click', () => {
+        const text = JSON.stringify({ preset: activePresetKey, levelRows, ...params }, null, 2);
+        navigator.clipboard?.writeText(text);
+        const toast = document.getElementById('copyToast');
+        toast.classList.remove('hidden');
+        setTimeout(() => toast.classList.add('hidden'), 1800);
+      });
+    }
+
+    function formatVal(key, v) {
+      if (key.includes('Zoom') || key.includes('Smooth') || key.includes('Sec') || key.includes('Tiles') || key === 'zoomScale') {
+        return Number(v).toFixed(2);
+      }
+      return Math.round(v).toString();
+    }
+
+    function syncSlidersFromParams() {
+      SLIDER_GROUPS.forEach(g => g.items.forEach(item => {
+        const el = document.getElementById(`ctrl_${item.key}`);
+        if (!el) return;
+        if (item.type === 'bool') {
+          el.checked = !!params[item.key];
+        } else {
+          el.value = params[item.key];
+          document.getElementById(`val_${item.key}`).textContent = formatVal(item.key, params[item.key]);
+        }
+      }));
+    }
+
+    function selectPreset(key) {
+      activePresetKey = key;
+      const preset = CAMERA_PRESETS[key];
+      params = { ...preset.params };
+      syncSlidersFromParams();
+      document.getElementById('presetSummary').textContent = preset.short;
+      document.getElementById('presetBanner').textContent = preset.name;
+      document.querySelectorAll('#presetButtons button').forEach(btn => {
+        const active = btn.dataset.preset === key;
+        btn.className = active
+          ? 'px-2.5 py-1.5 text-xs font-medium rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'px-2.5 py-1.5 text-xs font-medium rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:opacity-90';
+      });
+    }
+
+    function markCustomBanner() {
+      document.getElementById('presetBanner').textContent = `${CAMERA_PRESETS[activePresetKey].name} (tuned)`;
+    }
+
+    function updateRowButtons() {
+      document.querySelectorAll('.row-btn').forEach(btn => {
+        const active = parseInt(btn.dataset.rows, 10) === levelRows;
+        btn.className = active
+          ? 'row-btn px-2 py-1 text-xs font-medium rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'row-btn px-2 py-1 text-xs rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]';
+      });
+    }
+
+    function updateAutopilotBtn() {
+      const btn = document.getElementById('btnAutopilot');
+      btn.textContent = autopilot ? 'Auto-Pilot: ON' : 'Auto-Pilot: OFF';
+      btn.className = autopilot
+        ? 'px-2.5 py-1 text-xs font-medium rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+        : 'px-2.5 py-1 text-xs font-medium rounded border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)]';
+    }
+
+    window.addEventListener('keydown', e => {
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (['KeyA', 'KeyD', 'KeyW', 'KeyS', 'Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+        disableAutopilotIfActive();
+      }
+      keys[e.code] = true;
+      if (e.code === 'Digit1') selectPreset('A');
+      if (e.code === 'Digit2') selectPreset('B');
+      if (e.code === 'Digit3') selectPreset('C');
+      if (e.code === 'Digit4') selectPreset('D');
+      if (e.code === 'KeyR') applyScenario(activeScenarioId);
+    });
+
+    window.addEventListener('keyup', e => {
+      keys[e.code] = false;
+    });
+
+    let lastTime = performance.now();
+    let acc = 0;
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      acc += dt;
+      while (acc >= DT) {
+        stepSimulation();
+        acc -= DT;
+      }
+      draw();
+      updateTelemetryUI();
+      requestAnimationFrame(loop);
+    }
+
+    buildUI();
+    setupTouchControls();
+    selectPreset('B');
+    buildLevel(3);
+    updateRowButtons();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
