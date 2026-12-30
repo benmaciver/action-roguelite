@@ -6,11 +6,7 @@ Domain terms for a commercial PC 2D action-roguelite platforming shooter built o
 
 **Run**:
 A single endless survival attempt from spawn until **Health** reaches zero.
-_Avoid_: Match, session
-
-**Level**:
-The playable space for one **Wave**, formed from procedurally generated **Chunk**s.
-_Avoid_: Room, stage, map
+_Avoid_: Match, session, level
 
 **Flow**:
 A continuous 0%–100% momentum meter filled by movement speed, wall-kicks, and airtime that decays when stopping and boosts weapon damage and reload speed.
@@ -21,7 +17,7 @@ A discrete set of enemies spawned during a **Run** whose defeat opens the **Port
 _Avoid_: Stage, round, encounter
 
 **Upgrade Draft**:
-A paused 3-choice upgrade selection presented upon entering the **Portal** before the next **Level** loads.
+A paused 3-choice upgrade selection presented upon entering the **Portal** before the next room loads.
 _Avoid_: Shop, terminal, drop menu
 
 **Shield**:
@@ -33,7 +29,7 @@ The permanent hit-point pool beneath **Shield** whose depletion ends the **Run**
 _Avoid_: HP, life, vitality
 
 **Chunk**:
-A procedurally generated block of a **Level**, either an arena chunk or a traversal chunk, stitched into a 2D grid to form the **Level** for one **Wave**.
+A 32×18-tile procedurally generated block of level, either an arena chunk or a traversal chunk. Three chunks stitched left to right form the room for one **Wave**.
 _Avoid_: Tile, screen, segment
 
 **Hunter**:
@@ -65,7 +61,7 @@ An equippable firearm (`Assault Rifle`, `Shotgun`, `Sniper Rifle`, or `Grenade L
 _Avoid_: Gun, tool, slot
 
 **Portal**:
-The exit that opens after a **Wave** is cleared; entering it triggers an **Upgrade Draft** before leading to the next **Level**.
+The exit that opens after a **Wave** is cleared; entering it triggers an **Upgrade Draft** before leading to the next room.
 _Avoid_: Door, exit gate, teleporter
 
 **Difficulty**:
@@ -75,28 +71,3 @@ _Avoid_: Mode, challenge level, tier
 **Air Platform**:
 A floating cyan one-way platform that **Hunter** and ground enemies can stand on from above and jump through from below.
 _Avoid_: Blue floating platform, ledge, bridge
-
-**Archetype**:
-A macro architectural blueprint (`Crucible`, `Gauntlet`, `Bastion`, or `Spire`) for a **Level** that shapes its connectivity, **Chunk** mix, kinetic structure affinity, and visual palette.
-_Avoid_: Biome, theme, layout, template
-
-**Moving Platform**:
-A one-way platform that travels back and forth along a straight horizontal or vertical track in a **Level**, carrying the **Hunter** and transferring kinetic jump momentum.
-_Avoid_: Elevator, slider, hover platform, shuttle
-
-**Launch Pad**:
-A floor-mounted pad that propels the **Hunter** upward or at a fixed angle on contact, restoring double jump and granting a brief **Flow** burst.
-_Avoid_: Bounce pad, spring, jump pad, booster
-
-**Crumble Platform**:
-A temporary one-way platform that breaks shortly after the **Hunter** stands on it and automatically reforms after a brief delay.
-_Avoid_: Breakable tile, fragile ledge, temporary surface, phase platform
-
-**Spike Strip**:
-An always-active floor hazard that damages the **Hunter** and pops them upward on contact.
-_Avoid_: Spikes, thorns, floor trap
-
-**Pulse Beam**:
-A periodic energy hazard that cycles through dormant, telegraphed, and active phases across open space to damage the **Hunter** on contact.
-_Avoid_: Laser, beam trap, emitter, timed beam
-
