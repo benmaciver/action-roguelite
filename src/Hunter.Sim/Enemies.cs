@@ -9,7 +9,7 @@ public readonly record struct EnemiesUpdateResult(
     IReadOnlyList<EnemyShotRequest> Shots);
 
 /// <summary>Stateful subsystem owning active enemies, spawning, and enemy AI.</summary>
-public sealed class Enemies
+public sealed partial class Enemies
 {
     const float Eps = 0.01f;
     const float HalfHunterWidth = Tuning.HunterWidth / 2f;
@@ -229,43 +229,6 @@ public sealed class Enemies
             }
         }
         return true;
-    }
-
-    static void UpdateDrone(
-        TileMap map,
-        Collision collision,
-        HunterState hunter,
-        Enemy enemy,
-        float damageScale,
-        ref List<float>? hunterDamages,
-        ref List<EnemyShotRequest>? shots)
-    {
-        var targetX = hunter.X;
-        var targetY = hunter.Y - Tuning.HunterHeight * 1.3f;
-        var dx = targetX - enemy.X;
-        var dy = targetY - (enemy.Y - enemy.Height / 2f);
-        var dist = MathF.Sqrt(dx * dx + dy * dy);
-        var targetVx = 0f;
-        var targetVy = 0f;
-        if (dist > Tuning.DronePreferredRange && dist > 1f)
-        {
-            targetVx = dx / dist * Tuning.DroneSpeed;
-            targetVy = dy / dist * Tuning.DroneSpeed;
-        }
-        var step = Tuning.DroneAccel * Tuning.Dt;
-        enemy.VX = Approach(enemy.VX, targetVx, step);
-        enemy.VY = Approach(enemy.VY, targetVy, step);
-
-        var (nextX, nextVx) = collision.MoveBodyX(enemy.X, enemy.Y, enemy.VX, enemy.Width / 2f, enemy.Height);
-        enemy.X = nextX;
-        enemy.VX = nextVx;
-        var (nextY, nextVy, _) = collision.MoveBodyY(enemy.X, enemy.Y, enemy.VY, enemy.Width / 2f, enemy.Height, allowOneWay: false);
-        enemy.Y = nextY;
-        enemy.VY = nextVy;
-        enemy.Grounded = false;
-
-        CheckHunterContactDamage(enemy, hunter, Tuning.DroneContactDamage * damageScale, ref hunterDamages);
-        UpdateEnemyRangedAttack(map, hunter, enemy, Tuning.DroneFireRange, Tuning.DroneFireInterval, Tuning.DroneShotDamage * damageScale, ref shots);
     }
 
     static void UpdateEnemyRangedAttack(

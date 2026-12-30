@@ -491,17 +491,16 @@ public class DroneTurretBruteTests
             ".....#..........",
             ".....#..........",
             ".....#..........",
-            ".....#..........",
-            ".@...#..........",
+            "................",
+            ".@..............",
             "################");
         w.Run(20, Idle);
-        // Wall at col 5 spans X=[300..360]. Spawn drone to the right at X=480 so it flies left toward hunter (X=90).
-        // Distance at wall contact: 381 - 90 = 291 > DronePreferredRange (260), so drone keeps pressing left.
-        var drone = w.SpawnDrone(480f, 3 * Tuning.TileSize);
-
-        w.Run(90, Idle);
-
         var wallRight = 6 * Tuning.TileSize;
+        // Center Y = 197 (bottom Y = 215): top edge (179) overlaps col 5 row 2, while inset clearance (181) sees row 3.
+        var drone = w.SpawnDrone(wallRight + Tuning.DroneWidth / 2f + 1f, 197f + Tuning.DroneHeight / 2f);
+
+        w.Run(3, Idle);
+
         Assert.Equal(wallRight + Tuning.DroneWidth / 2f, drone.X, 0.01f);
         Assert.Equal(0f, drone.VX, 0.01f);
     }
