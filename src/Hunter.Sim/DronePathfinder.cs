@@ -5,6 +5,9 @@ internal static class DronePathfinder
 {
     const float DiagonalCost = 1.4142135f;
 
+    // Small inset so corner rays grazing an open tile boundary do not sample into an adjacent solid tile.
+    const float EdgeEpsilon = 0.01f;
+
     static readonly (int Dc, int Dr, float Cost)[] Neighbors =
     {
         (-1, 0, 1f),
@@ -20,14 +23,10 @@ internal static class DronePathfinder
     public static List<(float X, float Y)>? FindPath(
         TileMap map, float startX, float startY, float goalX, float goalY)
     {
-        var width = map.Width;
-        var height = map.Height;
-        if (width <= 0 || height <= 0) return null;
+        if (map.Width <= 0 || map.Height <= 0) return null;
 
-        var startCol = Math.Clamp((int)Math.Floor(startX / Tuning.TileSize), 0, width - 1);
-        var startRow = Math.Clamp((int)Math.Floor(startY / Tuning.TileSize), 0, height - 1);
-        var goalCol = Math.Clamp((int)Math.Floor(goalX / Tuning.TileSize), 0, width - 1);
-        var goalRow = Math.Clamp((int)Math.Floor(goalY / Tuning.TileSize), 0, height - 1);
+        var (startCol, startRow) = ClampToTile(map, startX, startY);
+        var (goalCol, goalRow) = ClampToTile(map, goalX, goalY);
 
         if (map[startCol, startRow] == Tile.Solid || map[goalCol, goalRow] == Tile.Solid)
             return null;
@@ -35,6 +34,47 @@ internal static class DronePathfinder
         if (startCol == goalCol && startRow == goalRow)
             return new List<(float X, float Y)> { (TileCenter(goalCol), TileCenter(goalRow)) };
 
+        return RunAStar(map, startCol, startRow, goalCol, goalRow);
+    }
+
+    public static bool HasClearFlightPath(TileMap map, Segment path, float halfW, float halfH)
+    {
+        if (Geometry2D.SegmentHitsSolid(map, path, out _, out _))
+            return false;
+
+        var insetW = Math.Max(0f, halfW - EdgeEpsilon);
+        var insetH = Math.Max(0f, halfH - EdgeEpsilon);
+        return !Geometry2D.SegmentHitsSolid(map, OffsetSegment(path, -insetW, -insetH), out _, out _)
+            && !Geometry2D.SegmentHitsSolid(map, OffsetSegment(path, insetW, -insetH), out _, out _)
+            && !Geometry2D.SegmentHitsSolid(map, OffsetSegment(path, -insetW, insetH), out _, out _)
+            && !Geometry2D.SegmentHitsSolid(map, OffsetSegment(path, insetW, insetH), out _, out _);
+    }
+
+    public static (float X, float Y) PickWaypoint(
+        TileMap map, (float X, float Y) from, List<(float X, float Y)> path, float halfW, float halfH)
+    {
+        for (var i = path.Count - 1; i >= 0; i--)
+        {
+            var wp = path[i];
+            if (HasClearFlightPath(map, new Segment(from.X, from.Y, wp.X, wp.Y), halfW, halfH))
+                return wp;
+        }
+
+        for (var i = path.Count - 1; i >= 0; i--)
+        {
+            var wp = path[i];
+            if (!Geometry2D.SegmentHitsSolid(map, new Segment(from.X, from.Y, wp.X, wp.Y), out _, out _))
+                return wp;
+        }
+
+        return path[0];
+    }
+
+    static List<(float X, float Y)>? RunAStar(
+        TileMap map, int startCol, int startRow, int goalCol, int goalRow)
+    {
+        var width = map.Width;
+        var height = map.Height;
         var total = width * height;
         var gScore = new float[total];
         Array.Fill(gScore, float.PositiveInfinity);
@@ -83,37 +123,12 @@ internal static class DronePathfinder
         return null;
     }
 
-    public static bool HasClearFlightPath(
-        TileMap map, float fromX, float fromY, float toX, float toY, float halfW, float halfH)
-    {
-        if (Geometry2D.SegmentHitsSolid(map, new Segment(fromX, fromY, toX, toY), out _, out _))
-            return false;
+    static (int Col, int Row) ClampToTile(TileMap map, float x, float y) => (
+        Math.Clamp((int)Math.Floor(x / Tuning.TileSize), 0, map.Width - 1),
+        Math.Clamp((int)Math.Floor(y / Tuning.TileSize), 0, map.Height - 1));
 
-        var insetW = Math.Max(0f, halfW - 2f);
-        var insetH = Math.Max(0f, halfH - 2f);
-        return !Geometry2D.SegmentHitsSolid(map, new Segment(fromX - insetW, fromY - insetH, toX - insetW, toY - insetH), out _, out _)
-            && !Geometry2D.SegmentHitsSolid(map, new Segment(fromX + insetW, fromY - insetH, toX + insetW, toY - insetH), out _, out _)
-            && !Geometry2D.SegmentHitsSolid(map, new Segment(fromX - insetW, fromY + insetH, toX - insetW, toY + insetH), out _, out _)
-            && !Geometry2D.SegmentHitsSolid(map, new Segment(fromX + insetW, fromY + insetH, toX + insetW, toY + insetH), out _, out _);
-    }
-
-    public static (float X, float Y) PickWaypoint(
-        TileMap map, float fromX, float fromY, List<(float X, float Y)> path, float halfW, float halfH)
-    {
-        for (var i = path.Count - 1; i >= 0; i--)
-        {
-            if (HasClearFlightPath(map, fromX, fromY, path[i].X, path[i].Y, halfW, halfH))
-                return path[i];
-        }
-
-        for (var i = path.Count - 1; i >= 0; i--)
-        {
-            if (!Geometry2D.SegmentHitsSolid(map, new Segment(fromX, fromY, path[i].X, path[i].Y), out _, out _))
-                return path[i];
-        }
-
-        return path[0];
-    }
+    static Segment OffsetSegment(Segment s, float dx, float dy) =>
+        new(s.StartX + dx, s.StartY + dy, s.EndX + dx, s.EndY + dy);
 
     static float Heuristic(int col, int row, int goalCol, int goalRow)
     {

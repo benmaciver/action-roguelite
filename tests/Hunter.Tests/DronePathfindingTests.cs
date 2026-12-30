@@ -154,4 +154,51 @@ public class DronePathfindingTests
         Assert.Equal(0f, drone.VX, 0.01f);
         Assert.Equal(0f, drone.VY, 0.01f);
     }
+
+    [Fact]
+    public void Drone_hovers_at_preferred_range_when_hunter_is_under_low_ceiling()
+    {
+        var w = Build(
+            "################",
+            "................",
+            "..@.............",
+            "################");
+        w.Run(20, Idle);
+        var drone = w.SpawnDrone(11.5f * Tuning.TileSize, 2.5f * Tuning.TileSize);
+
+        w.Run(180, Idle);
+
+        var dx = w.Hunter.X - drone.X;
+        var dy = (w.Hunter.Y - Tuning.HunterHeight / 2f) - (drone.Y - drone.Height / 2f);
+        var dist = MathF.Sqrt(dx * dx + dy * dy);
+        Assert.Null(drone.Path);
+        Assert.InRange(dist, Tuning.DronePreferredRange - 30f, Tuning.DronePreferredRange + 15f);
+    }
+
+    [Fact]
+    public void Drone_repaths_every_drone_repath_interval_ticks()
+    {
+        var w = Build(
+            "................",
+            ".......#........",
+            ".......#........",
+            ".......#........",
+            "..@....#........",
+            "################");
+        w.Run(20, Idle);
+        var drone = w.SpawnDrone(11.5f * Tuning.TileSize, 3.5f * Tuning.TileSize);
+
+        // Tick 0 computes initial path.
+        w.Tick(Idle);
+        var initialPath = drone.Path;
+        Assert.NotNull(initialPath);
+
+        // Next DroneRepathInterval - 1 ticks should reuse the existing path.
+        w.Run(Tuning.DroneRepathInterval - 1, Idle);
+        Assert.Same(initialPath, drone.Path);
+
+        // Tick DroneRepathInterval should recompute the path.
+        w.Tick(Idle);
+        Assert.NotSame(initialPath, drone.Path);
+    }
 }

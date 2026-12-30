@@ -9,7 +9,7 @@ public readonly record struct EnemiesUpdateResult(
     IReadOnlyList<EnemyShotRequest> Shots);
 
 /// <summary>Stateful subsystem owning active enemies, spawning, and enemy AI.</summary>
-public sealed class Enemies
+public sealed partial class Enemies
 {
     const float Eps = 0.01f;
     const float HalfHunterWidth = Tuning.HunterWidth / 2f;
@@ -229,86 +229,6 @@ public sealed class Enemies
             }
         }
         return true;
-    }
-
-    static void UpdateDrone(
-        TileMap map,
-        Collision collision,
-        HunterState hunter,
-        Enemy enemy,
-        float damageScale,
-        ref List<float>? hunterDamages,
-        ref List<EnemyShotRequest>? shots)
-    {
-        var droneCenterX = enemy.X;
-        var droneCenterY = enemy.Y - enemy.Height / 2f;
-        var hoverX = hunter.X;
-        var hoverY = hunter.Y - Tuning.HunterHeight * 1.3f;
-        var hunterCenterX = hunter.X;
-        var hunterCenterY = hunter.Y - Tuning.HunterHeight / 2f;
-        var halfW = enemy.Width / 2f;
-        var halfH = enemy.Height / 2f;
-
-        var hasDirectLos =
-            DronePathfinder.HasClearFlightPath(map, droneCenterX, droneCenterY, hoverX, hoverY, halfW, halfH) &&
-            !Geometry2D.SegmentHitsSolid(map, new Segment(droneCenterX, droneCenterY, hunterCenterX, hunterCenterY), out _, out _);
-
-        var targetVx = 0f;
-        var targetVy = 0f;
-        if (hasDirectLos)
-        {
-            enemy.Path = null;
-            enemy.RepathCooldown = 0;
-
-            var dx = hoverX - droneCenterX;
-            var dy = hoverY - droneCenterY;
-            var dist = MathF.Sqrt(dx * dx + dy * dy);
-            if (dist > Tuning.DronePreferredRange && dist > 1f)
-            {
-                targetVx = dx / dist * Tuning.DroneSpeed;
-                targetVy = dy / dist * Tuning.DroneSpeed;
-            }
-        }
-        else
-        {
-            if (enemy.RepathCooldown <= 0)
-            {
-                enemy.Path = DronePathfinder.FindPath(map, droneCenterX, droneCenterY, hunterCenterX, hunterCenterY);
-                enemy.RepathCooldown = Tuning.DroneRepathInterval;
-            }
-            else
-            {
-                enemy.RepathCooldown--;
-            }
-
-            if (enemy.Path is { Count: > 0 })
-            {
-                var (wpX, wpY) = DronePathfinder.PickWaypoint(map, droneCenterX, droneCenterY, enemy.Path, halfW, halfH);
-                var dx = wpX - droneCenterX;
-                var dy = wpY - droneCenterY;
-                var dist = MathF.Sqrt(dx * dx + dy * dy);
-                if (dist > 1f)
-                {
-                    targetVx = dx / dist * Tuning.DroneSpeed;
-                    targetVy = dy / dist * Tuning.DroneSpeed;
-                }
-            }
-        }
-
-        var step = Tuning.DroneAccel * Tuning.Dt;
-        enemy.VX = Approach(enemy.VX, targetVx, step);
-        enemy.VY = Approach(enemy.VY, targetVy, step);
-
-        var (nextX, nextVx) = collision.MoveBodyX(enemy.X, enemy.Y, enemy.VX, enemy.Width / 2f, enemy.Height);
-        enemy.X = nextX;
-        enemy.VX = nextVx;
-        var (nextY, nextVy, _) = collision.MoveBodyY(enemy.X, enemy.Y, enemy.VY, enemy.Width / 2f, enemy.Height, allowOneWay: false);
-        enemy.Y = nextY;
-        enemy.VY = nextVy;
-        enemy.Grounded = false;
-
-        CheckHunterContactDamage(enemy, hunter, Tuning.DroneContactDamage * damageScale, ref hunterDamages);
-        UpdateEnemyRangedAttack(map, hunter, enemy, Tuning.DroneFireRange, Tuning.DroneFireInterval, Tuning.DroneShotDamage * damageScale, ref shots);
     }
 
     static void UpdateEnemyRangedAttack(
