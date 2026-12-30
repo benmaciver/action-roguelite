@@ -107,7 +107,7 @@ const beams=[ // v beam above block x=76; h beam above block 84-94
   {x:86*TS,y:8.2*TS,w:8*TS,h:.9*TS,ph:1.2,v:false}];
 const SCEN={
   'Spikes':[3,FLOOR],'Launch pads':[10,FLOOR],'Air + drop-through':[25,17],
-  'H platform':[36.5,FLOOR],'V platform (from ledge)':[58.5,10],'Crumbles':[59,10],'Pulse beams':[73,10]};
+  'H platform':[34,FLOOR],'V platform (from ledge)':[58.5,10],'Crumbles':[59,10],'Pulse beams':[73,10]};
 ledges.length=0; // (kept in solids)
 
 for(const m of movers)m.mv=m; // self-ref so ground.mv identifies moving platforms
