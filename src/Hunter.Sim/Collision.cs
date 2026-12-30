@@ -27,7 +27,7 @@ internal sealed class Collision
             var colEnd = (int)Math.Floor((hunter.X + HalfHunterWidth - Eps) / tileSize);
             if (HasFloorInRow(colStart, colEnd, row, allowOneWay: false))
             {
-                var correctedX = TryCornerCorrect(hunter.X, hunter.Y, HalfHunterWidth, Tuning.HunterHeight, row);
+                var correctedX = TryCornerCorrect(hunter.X, hunter.Y, HalfHunterWidth, row);
                 if (correctedX.HasValue)
                     hunter.X = correctedX.Value;
             }
@@ -88,7 +88,7 @@ internal sealed class Collision
         return (nextY, vy, false);
     }
 
-    public float? TryCornerCorrect(float x, float y, float halfWidth, float height, int ceilingRow)
+    public float? TryCornerCorrect(float x, float y, float halfWidth, int ceilingRow)
     {
         var tileSize = Tuning.TileSize;
         var colStart = (int)Math.Floor((x - halfWidth + Eps) / tileSize);

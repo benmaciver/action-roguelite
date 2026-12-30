@@ -117,12 +117,12 @@ public class CollisionTests
         var feetY = 2 * TileSize;
 
         // Right edge overlaps col 2 (x = 120) by 6px -> nudges left to 120 - HalfW = 100
-        var leftCorrected = collision.TryCornerCorrect(2 * TileSize - HalfW + 6f, feetY, HalfW, HunterH, ceilingRow: 0);
+        var leftCorrected = collision.TryCornerCorrect(2 * TileSize - HalfW + 6f, feetY, HalfW, ceilingRow: 0);
         Assert.NotNull(leftCorrected);
         Assert.Equal(2 * TileSize - HalfW, leftCorrected.Value, 0.01f);
 
         // Left edge overlaps col 2 right edge (x = 180) by 6px -> nudges right to 180 + HalfW = 200
-        var rightCorrected = collision.TryCornerCorrect(3 * TileSize + HalfW - 6f, feetY, HalfW, HunterH, ceilingRow: 0);
+        var rightCorrected = collision.TryCornerCorrect(3 * TileSize + HalfW - 6f, feetY, HalfW, ceilingRow: 0);
         Assert.NotNull(rightCorrected);
         Assert.Equal(3 * TileSize + HalfW, rightCorrected.Value, 0.01f);
     }
@@ -142,7 +142,6 @@ public class CollisionTests
             2 * TileSize - HalfW + Tuning.CornerCorrectionPx + 2f,
             feetY,
             HalfW,
-            HunterH,
             ceilingRow: 0);
         Assert.Null(tooFar);
 
@@ -152,7 +151,7 @@ public class CollisionTests
             ".#...",
             "#####");
         var blockedCollision = new Collision(blockedMap);
-        var blocked = blockedCollision.TryCornerCorrect(2 * TileSize - HalfW + 6f, feetY, HalfW, HunterH, ceilingRow: 0);
+        var blocked = blockedCollision.TryCornerCorrect(2 * TileSize - HalfW + 6f, feetY, HalfW, ceilingRow: 0);
         Assert.Null(blocked);
     }
 

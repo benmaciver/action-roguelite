@@ -7,8 +7,6 @@ namespace Hunter.Game;
 internal static class SpriteMetadataExtensions
 {
     public static Rectangle ToXnaRectangle(this SpriteFrameRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
-
-    public static Vector2 ToVector2(this SpritePivotPoint point) => new(point.X, point.Y);
 }
 
 /// <summary>Baked sprite sheet texture, white-alpha silhouette mask, and validated frame metadata.</summary>
